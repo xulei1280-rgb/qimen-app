@@ -2962,7 +2962,7 @@
     var activationStatus=recheck&&recheck.specialLost.length?'特殊格运中受损':(recheck&&recheck.strictFormation&&(statusImproved||fromMain!==toMain)?'运中补格':(statusImproved?'条件改善':(statusWorsened||delta<0?'当前受阻':(delta>0?'发挥提升':'平运维持'))));
     return {gz:luckGz,ruleVersion:LUCK_RECHECK_VERSION,score:score,scoreLedger:scoreLedger,delta:delta,action:action,grade:current,natalGrade:analysis.patternLevelGrade,currentGrade:current,activationStatus:activationStatus,scope:'只调整当前大运发挥，不改写原局结构层次',fromStatus:fromStatus,toStatus:toStatus,fromMain:fromMain,toMain:toMain,conditionReview:recheck,text:'当前大运'+luckGz+'（'+activationStatus+'）：格局状态'+(fromStatus===toStatus?'维持'+fromStatus:'由'+fromStatus+'转为'+toStatus)+mainText+'，层次'+action+'为'+current+'；'+(reasons.length?unique(reasons).join('、'):'第五柱完整复核后未直接补足或破坏主格条件')+'。 原局层次保持'+analysis.patternLevelGrade+'不变。'};
   }
-  var LUCK_OUTLOOK_VERSION='luck-outlook-20261128.9';
+  var LUCK_OUTLOOK_VERSION='luck-outlook-20261128.10';
   var DEFAULT_WEALTH_EXTRA_WEIGHT=0.25;
   function outlookPending(reason){
     return {direction:'pending',assessment:'input-error',summary:reason,evidence:[],reservations:[],uncertainty:[reason],life:[],basis:'资料校验未通过'};
@@ -3617,12 +3617,33 @@
   function hasDecisiveOutlookUncertainty(result){
     return (result.uncertainty||[]).length>0;
   }
+  function annualY5StemRoot(context,actor,roots,verifiedActors){
+    var seasonal=context.strengthScore.seasonal;
+    var pending=[],support=[],residual=[];
+    roots.forEach(function(root){
+      if(!root.temporal&&!actor.temporal&&Math.abs(root.position-actor.position)>2)return;
+      if(root.transformedAway||root.usable===false||!(root.rootPower>0))return;
+      var key=annualActorKey(root);
+      if(outlookRootRestricted(root)){
+        pending.push(key);return;
+      }
+      var inCommand=root.pillar==='month'&&seasonal.available&&seasonal.commander===root.stem;
+      if(root.hiddenIndex<2||inCommand||verifiedActors.has(key))support.push(key);
+      else if(root.pillar==='month'&&!seasonal.available)pending.push(key);
+      else residual.push(key);
+    });
+    // An unproven year task is not evidence that a visible stem has lost its root.
+    if(support.length)return {state:'实透',roots:support};
+    if(pending.length||residual.length>1)return {state:'证据不足',roots:pending.concat(residual)};
+    return {state:'虚透',roots:residual};
+  }
   // Y1–Y8 are project arbitration policies; natal qualification and scores stay frozen.
   function settleTemporalOutlook(before,after,analysis,legacy,annualSettlement,rule5Enabled){
     if(!analysis.useful||legacy.assessment==='input-error')return legacy;
     var day=before.pillars.day[0],useful=analysis.useful||{},layers=[[],[],[],[],[],[]],checked=[],seen={};
     function actorKey(x){return [x.pillar,x.kind||'根',x.stem||x.text,x.god||''].join(':')}
     var elementStates=new Map();
+    var y5RootChecks=[],y5Actors=new Map();
     function element(ctx,wx){
       if(!elementStates.has(ctx))elementStates.set(ctx,{});
       var cache=elementStates.get(ctx);
@@ -4199,6 +4220,18 @@
         climateConflict&&climateConflict.excess===wx&&climateConflict.actors.has(actor)&&(wx===dayWx||wx===resourceWx)||
         saturated&&(wx===dayWx||wx===resourceWx));
     }
+    function y5VerifiedActors(ctx){
+      if(!y5Actors.has(ctx)){
+        var steps=ctx.patternDisease.items.flatMap(function(item){
+          return item.medicines.flatMap(function(medicine){return medicine.steps||[];});
+        }).concat(ctx.interactionFlow.steps||[]);
+        // Count the exact living edge, independently of the overall task's outcome.
+        y5Actors.set(ctx,new Set(steps.filter(function(step){return step.active;}).flatMap(function(step){
+          return (step.action==='制'?[step.left]:[step.left,step.right]).map(annualActorKey);
+        })));
+      }
+      return y5Actors.get(ctx);
+    }
     function usefulLayer(elements,level,sign){
       (elements||[]).forEach(function(wx){
         var role=retiredClimate&&(useful.decision&&useful.decision.elements||[]).find(function(x){return x.element===wx;});
@@ -4211,10 +4244,22 @@
           if(sign<0&&retiredClimate.avoid.includes(wx)&&risks.length&&risks.every(function(x){return x.id==='extreme-climate';}))return;
         }
         function allowed(ctx,actor){return sign<0||conditionalLuckUse(ctx,useful,wx,actor&&annualActorKey(actor));}
-        function roleActors(ctx){return facts(actors(ctx,wx).filter(function(actor){
-          var key=physicalKey(ctx,actor);
-          return allowed(ctx,actor)&&(sign<0||!dynamicUse||!ordinarySupportStopped(key,wx));
-        }));}
+        function roleActors(ctx){
+          var candidates=actors(ctx,wx).filter(function(actor){
+            var key=physicalKey(ctx,actor);
+            return allowed(ctx,actor)&&(sign<0||!dynamicUse||!ordinarySupportStopped(key,wx));
+          });
+          if(!annualSettlement||special||ctx.annualFollowRegular)return facts(candidates);
+          var group=element(ctx,wx),virtual=new Set();
+          group.stems.forEach(function(stem){
+            if(stem.pillar==='day')return;
+            var key=annualActorKey(stem),result=annualY5StemRoot(ctx,stem,group.roots,y5VerifiedActors(ctx));
+            if(result.state==='虚透')virtual.add(key);
+            if(result.state!=='实透')y5RootChecks.push({side:ctx===before?'before':'after',actor:key,state:result.state,roots:result.roots});
+          });
+          // Keep branch actors and independently verified action paths on their own merits.
+          return facts(candidates.filter(function(actor){return !virtual.has(annualActorKey(actor));}));
+        }
         var rootChange=difference(level,'Y5-role-root',(sign>0?'喜用':'忌')+wx+'可用根透',roleActors(before),roleActors(after),sign);
         if(rootChange)rootChange.roleElement=wx;
         // Only concrete reachable one-step actions; no remote five-element-ring inference.
@@ -4340,6 +4385,7 @@
     }
     var review=Object.assign({},legacy.review,{policyVersion:LUCK_OUTLOOK_VERSION,checkedLayers:['Y2','Y3','Y4','Y5-primary','Y5-secondary-avoid','Y6'],checked:checked,layerEvidence:layers,legacyDirection:legacy.direction,legacyTendency:legacy.tendency,legacyAssessment:legacy.assessment});
     review.replacementMedicine=comparisonNotes;
+    if(y5RootChecks.length)review.y5RootChecks=y5RootChecks;
     if(annualSettlement)review.dynamicUse=dynamicUse?dynamicReview:{special:after.specialLost.length?'recheck-first-stage':'follow-qualified'};
     function eligibleLegacySupport(e){
       if(!dynamicUse||e.ruleId!=='LK-05'||!/^carry-/.test(e.taskId)||e.direction!=='positive'||!e.physicalCauses)return e;

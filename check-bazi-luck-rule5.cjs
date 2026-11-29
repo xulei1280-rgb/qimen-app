@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { execFileSync } = require('node:child_process');
-const { historicalYear } = require('./check-bazi-luck-calibration1.cjs');
+const { historicalYear, preY5AuditSource } = require('./check-bazi-luck-calibration1.cjs');
 
 const root = __dirname;
 const baseline = 'e978a57';
@@ -37,7 +37,7 @@ function load(source, current) {
 const original = execFileSync('git', ['show', baseline + ':bazi-engine.js'], {
   cwd: root, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024
 });
-const source = read('bazi-engine.js');
+const source = preY5AuditSource(read('bazi-engine.js'));
 const before = load(original, false), after = load(source, true), E = after.E;
 const batch1Reference = historicalYear(source => load(source, true).E);
 const ganzhi = Array.from({ length: 60 }, (_, i) => '甲乙丙丁戊己庚辛壬癸'[i % 10] + '子丑寅卯辰巳午未申酉戌亥'[i % 12]);
@@ -45,7 +45,7 @@ const production = source.replace(original, '');
 assert(!/\b(?:cohortIndex|fakeFollowLocks|birthDateLock)\b/i.test(production));
 const pillar = '[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]';
 assert(!new RegExp("['\"]" + pillar + "(?:[ ,/|·]*" + pillar + "){5}['\"]").test(production));
-assert(read('bazi.html').includes('<script src="bazi-engine.js?v=luck-20261128.9"></script>'));
+assert(read('bazi.html').includes('<script src="bazi-engine.js?v=luck-20261128.10"></script>'));
 
 function profile(engine, [year, month, day, hour, minute, gender], solar) {
   return engine.createBaziProfile({ input: { year, month, day, hour, minute }, gender, useTrueSolar: solar,

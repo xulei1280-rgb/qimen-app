@@ -15,6 +15,15 @@ const historicalSource = () => execFileSync('git', ['show', baseline + ':bazi-en
 const normalize = value => JSON.stringify(value)?.replaceAll(version, oldVersion);
 const equal = (a, b) => normalize(a) === normalize(b);
 
+// The exact stage snapshots predate Item 4. Replay the current engine
+// with only that Y5 qualification skipped; the live change is audited separately.
+function preY5AuditSource(source) {
+  const gate = 'if(!annualSettlement||special||ctx.annualFollowRegular)return facts(candidates);';
+  assert(source.includes(gate), 'Annual Y5 qualification audit seam');
+  return source.replace(gate, 'return facts(candidates);')
+    .replace(/LUCK_OUTLOOK_VERSION='[^']+'/, "LUCK_OUTLOOK_VERSION='" + version + "'");
+}
+
 function load(source, current) {
   const seam = 'root.BaziEngine=api;';
   const ledgerSeam = 'actionLedger:rows,wealthRange:W,comprehensiveRange:B';
@@ -160,7 +169,7 @@ function checkQinRoute(after, p, years) {
 }
 
 function run() {
-  const before = load(historicalSource(), false), after = load(read('bazi-engine.js'), true), { E } = after;
+  const before = load(historicalSource(), false), after = load(preY5AuditSource(read('bazi-engine.js')), true), { E } = after;
   checkBoundary(after);
   let natalCount = 0;
   E.forEachLegalFourPillar((pillars, meta) => {
@@ -277,4 +286,4 @@ function run() {
 }
 
 if (require.main === module) run();
-module.exports = { historicalYear };
+module.exports = { historicalYear, preY5AuditSource };

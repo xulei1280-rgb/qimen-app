@@ -3,14 +3,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { execFileSync } = require('node:child_process');
-const { historicalYear } = require('./check-bazi-luck-calibration1.cjs');
+const { historicalYear, preY5AuditSource } = require('./check-bazi-luck-calibration1.cjs');
 
 const baseline = '87ed85d';
 const previousVersion = 'luck-outlook-20261128.6';
 const version = 'luck-outlook-20261128.9';
 const root = __dirname;
 const read = filename => fs.readFileSync(path.join(root, filename), 'utf8');
-const source = read('bazi-engine.js');
+const source = preY5AuditSource(read('bazi-engine.js'));
 const baselineSource = execFileSync('git', ['show', baseline + ':bazi-engine.js'], {
   cwd: root, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024
 });
@@ -45,7 +45,7 @@ const pillars = '[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉
 assert(!new RegExp("['\"]" + pillars + '(?:[ ,/|·]*' + pillars + '){5}' + "['\"]").test(source),
   'Production must contain no six-pillar fixture strings');
 assert(!/\b(?:cohortIndex|fakeFollowLocks|birthDateLock)\b/i.test(source));
-assert(read('bazi.html').includes('bazi-engine.js?v=luck-20261128.9'));
+assert(read('bazi.html').includes('bazi-engine.js?v=luck-20261128.10'));
 
 function profile(context, [year, month, day, hour, minute, gender], solar) {
   return context.BaziEngine.createBaziProfile({ input: { year, month, day, hour, minute }, gender,

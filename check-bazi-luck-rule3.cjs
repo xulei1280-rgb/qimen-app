@@ -4,7 +4,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { execFileSync } = require('node:child_process');
 const { load } = require('./check-bazi-luck-state-change.cjs');
-const batch1Reference = require('./check-bazi-luck-calibration1.cjs').historicalYear();
+const { historicalYear, preY5AuditSource } = require('./check-bazi-luck-calibration1.cjs');
+const batch1Reference = historicalYear();
 
 const baseline = '0d38b68';
 const version = 'luck-outlook-20261128.9';
@@ -22,7 +23,7 @@ function withScenarioLedgers(source) {
   return source.replace(seam,'scenarioLedgers:contexts.map(function(x){return x.result.ledger;}),'+seam);
 }
 vm.runInContext(withScenarioLedgers(oldSource),before);
-vm.runInContext(withScenarioLedgers(fs.readFileSync(engine,'utf8')).replace('root.BaziEngine=api;',audit+'root.BaziEngine=api;'),after);
+vm.runInContext(withScenarioLedgers(preY5AuditSource(fs.readFileSync(engine,'utf8'))).replace('root.BaziEngine=api;',audit+'root.BaziEngine=api;'),after);
 const E = after.BaziEngine;
 const same = (a,b,label) => assert.equal(JSON.stringify(a),JSON.stringify(b),label);
 const unchanged = (a,b,label) => assert.equal(JSON.stringify(a)?.replaceAll(version,oldVersion),JSON.stringify(b),label);

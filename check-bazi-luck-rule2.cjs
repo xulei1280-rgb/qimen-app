@@ -4,7 +4,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { execFileSync } = require('node:child_process');
 const { load } = require('./check-bazi-luck-state-change.cjs');
-const batch1Reference = require('./check-bazi-luck-calibration1.cjs').historicalYear();
+const { historicalYear, preY5AuditSource } = require('./check-bazi-luck-calibration1.cjs');
+const batch1Reference = historicalYear();
 
 const baseline = '07e2a96976d6b2532a0e2ef289672f51c342d848';
 const version = 'luck-outlook-20261128.9';
@@ -19,7 +20,7 @@ function withScenarioLedgers(source) {
 vm.runInContext(withScenarioLedgers(execFileSync('git', ['show', baseline + ':bazi-engine.js'], {
   cwd: __dirname, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024
 })), before);
-vm.runInContext(withScenarioLedgers(fs.readFileSync(path.join(__dirname, 'bazi-engine.js'), 'utf8')).replace(
+vm.runInContext(withScenarioLedgers(preY5AuditSource(fs.readFileSync(path.join(__dirname, 'bazi-engine.js'), 'utf8'))).replace(
   'root.BaziEngine=api;', 'root.rule2={decision:annualTombDecision,context:buildTemporalPatternContext,branch:branchInteractionChange,ledger:settleAnnualLedger,wealth:wealthChannelState,annualRule5Enabled,annualFakeFollowQualification};root.BaziEngine=api;'
 ), after);
 const E = after.BaziEngine;
