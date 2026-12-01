@@ -45,7 +45,7 @@ const pillars = '[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉
 assert(!new RegExp("['\"]" + pillars + '(?:[ ,/|·]*' + pillars + '){5}' + "['\"]").test(source),
   'Production must contain no six-pillar fixture strings');
 assert(!/\b(?:cohortIndex|fakeFollowLocks|birthDateLock)\b/i.test(source));
-assert(read('bazi.html').includes('bazi-engine.js?v=luck-20261128.12'));
+assert(read('bazi.html').includes('bazi-engine.js?v=luck-20261128.15'));
 
 function profile(context, [year, month, day, hour, minute, gender], solar) {
   return context.BaziEngine.createBaziProfile({ input: { year, month, day, hour, minute }, gender,

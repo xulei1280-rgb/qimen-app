@@ -620,7 +620,7 @@
       add('运支',STRENGTH_WEIGHTS.luckBranch,branchSupportRatio(dayStem,pillars.luck[1]),'luck');
     }
     if(hasFlowYear){
-      add('流年干',STRENGTH_WEIGHTS.luckStem,supportRatio(dayStem,pillars.flowYear[0]),null,5);
+      add('流年干',STRENGTH_WEIGHTS.luckStem,supportRatio(dayStem,pillars.flowYear[0]),null,interactions.pillarKeys.indexOf('flowYear'));
       add('流年支',STRENGTH_WEIGHTS.luckBranch,branchSupportRatio(dayStem,pillars.flowYear[1]),'flowYear');
     }
     var command=parts.find(function(x){return x.label==='月令'}),roots=rootEvidence(dayStem,pillars,interactions,{fullInteractionFeedback:fullInteractionFeedback,annualNatalTransformRestored:options.annualNatalTransformRestored});
@@ -761,7 +761,7 @@
     var candidate=result.priority==='主用',counterElement=excessOverride?(excessOverride==='水'?'火':'水'):'亥子丑'.indexOf(monthBranch)>=0?'火':'水',counterUsable=false;
     if(pillars){
       var keys=orderedPillarKeys(pillars);
-      var visible=keys.some(function(key){var state=interactions&&stemInteractionChange(PILLAR_META[key].index,interactions);return STEM_WX[pillars[key][0]]===counterElement&&(!state||state.usable!==false)});
+      var visible=keys.some(function(key){var state=interactions&&stemInteractionChange(interactions.pillarKeys?.indexOf(key)??PILLAR_META[key].index,interactions);return STEM_WX[pillars[key][0]]===counterElement&&(!state||state.usable!==false)});
       var rooted=keys.some(function(key){
         var change=interactions&&branchInteractionChange(key,interactions,true),attack=branchAttackInfo(pillars[key][1],pillars,key,interactions);
         return (HIDDEN[pillars[key][1]]||[]).some(function(stem){return STEM_WX[stem]===counterElement})&&!(change&&(change.effect==='bind'||change.effect==='transform'&&change.element!==counterElement&&!change.challenged))&&!attack.reasons.some(function(x){return /冲/.test(x);});
@@ -1616,6 +1616,7 @@
   }
   function tenGodProfiles(dayStem,pillars,monthCommand,interactions,options){
     var profiles={},fullInteractionFeedback=!!(options&&options.fullInteractionFeedback);
+    var positions=interactions?.pillarKeys||orderedPillarKeys(pillars);
     function ensure(g){
       if(!profiles[g]){
         profiles[g]={count:0,revealed:0,roots:0,rootPower:0,monthCommand:false,monthHidden:false,stemPositions:[],branchPositions:[],stemEntries:[],branchEntries:[]};
@@ -1624,7 +1625,7 @@
       return profiles[g];
     }
     visiblePillarKeys(pillars).forEach(function(k){
-      var g=tenGod(dayStem,pillars[k][0]),position=PILLAR_META[k].index,state=fullInteractionFeedback?stemInteractionChange(position,interactions):{effect:'none',usable:true,retention:1,target:'',relations:[]};
+      var g=tenGod(dayStem,pillars[k][0]),position=positions.indexOf(k),state=fullInteractionFeedback?stemInteractionChange(position,interactions):{effect:'none',usable:true,retention:1,target:'',relations:[]};
       if(g){
         var stemItem=ensure(g);if(fullInteractionFeedback){stemItem.rawCount++;stemItem.rawRevealed++}
         if(state.usable){stemItem.count++;stemItem.revealed++;stemItem.stemPositions.push(position)}
@@ -1644,9 +1645,10 @@
         var retention=(changedByGroup||changedByInteraction)?(change.challenged?0.5:0):(boundByCombine?change.retention:1);
         var rootWeight=(i===0?1:(i===1?0.6:0.3))*(1-attack.penalty)*retention;
         if(fullInteractionFeedback){item.rawCount++;item.rawRoots++}
-        if(!fullInteractionFeedback||rootWeight>0){item.count++;item.roots++;item.branchPositions.push(PILLAR_META[k].index)}
+        var position=positions.indexOf(k);
+        if(!fullInteractionFeedback||rootWeight>0){item.count++;item.roots++;item.branchPositions.push(position)}
         item.rootPower+=rootWeight;
-        var branchEntry={position:PILLAR_META[k].index,stem:s,branch:pillars[k][1],pillar:k,temporal:PILLAR_META[k].temporal,hiddenIndex:i,rootPower:Math.round(rootWeight*100)/100,attacks:attack.reasons,groupChange:group&&group.name||'',transformedAway:(changedByGroup||changedByInteraction)&&!change.challenged};
+        var branchEntry={position:position,stem:s,branch:pillars[k][1],pillar:k,temporal:PILLAR_META[k].temporal,hiddenIndex:i,rootPower:Math.round(rootWeight*100)/100,attacks:attack.reasons,groupChange:group&&group.name||'',transformedAway:(changedByGroup||changedByInteraction)&&!change.challenged};
         if(fullInteractionFeedback)Object.assign(branchEntry,{usable:rootWeight>0,branchChange:change&&change.name||'',boundByCombine:boundByCombine});
         item.branchEntries.push(branchEntry);
         if(k==='month'){
@@ -2667,7 +2669,7 @@
     function visibleStem(w){
       if(!interactions)return keys.some(function(k){return STEM_WX[pillars[k][0]]===w});
       return keys.some(function(k){
-        var state=stemInteractionChange(PILLAR_META[k].index,interactions),original=STEM_WX[pillars[k][0]];
+        var state=stemInteractionChange(interactions.pillarKeys?.indexOf(k)??PILLAR_META[k].index,interactions),original=STEM_WX[pillars[k][0]];
         if(state.effect==='transform')return state.target===w;
         return state.usable!==false&&original===w;
       });
@@ -2962,7 +2964,7 @@
     var activationStatus=recheck&&recheck.specialLost.length?'特殊格运中受损':(recheck&&recheck.strictFormation&&(statusImproved||fromMain!==toMain)?'运中补格':(statusImproved?'条件改善':(statusWorsened||delta<0?'当前受阻':(delta>0?'发挥提升':'平运维持'))));
     return {gz:luckGz,ruleVersion:LUCK_RECHECK_VERSION,score:score,scoreLedger:scoreLedger,delta:delta,action:action,grade:current,natalGrade:analysis.patternLevelGrade,currentGrade:current,activationStatus:activationStatus,scope:'只调整当前大运发挥，不改写原局结构层次',fromStatus:fromStatus,toStatus:toStatus,fromMain:fromMain,toMain:toMain,conditionReview:recheck,text:'当前大运'+luckGz+'（'+activationStatus+'）：格局状态'+(fromStatus===toStatus?'维持'+fromStatus:'由'+fromStatus+'转为'+toStatus)+mainText+'，层次'+action+'为'+current+'；'+(reasons.length?unique(reasons).join('、'):'第五柱完整复核后未直接补足或破坏主格条件')+'。 原局层次保持'+analysis.patternLevelGrade+'不变。'};
   }
-  var LUCK_OUTLOOK_VERSION='luck-outlook-20261128.12';
+  var LUCK_OUTLOOK_VERSION='luck-outlook-20261128.15';
   var DEFAULT_WEALTH_EXTRA_WEIGHT=0.25;
   function outlookPending(reason){
     return {direction:'pending',assessment:'input-error',summary:reason,evidence:[],reservations:[],uncertainty:[reason],life:[],basis:'资料校验未通过'};
@@ -3644,7 +3646,7 @@
     function actorKey(x){return [x.pillar,x.kind||'根',x.stem||x.text,x.god||''].join(':')}
     var elementStates=new Map();
     var y5RootChecks=[],y5Actors=new Map();
-    var supportByContext=new Map(),projectedSupport=new Map(),confirmedSupport,roleEdges=new Map();
+    var supportByContext=new Map(),projectedSupport=new Map(),confirmedSupport,payableSupport,confirmedLosses,roleEdges=new Map();
     function element(ctx,wx){
       if(!elementStates.has(ctx))elementStates.set(ctx,{});
       var cache=elementStates.get(ctx);
@@ -3806,6 +3808,7 @@
     var ordinaryAnnual=dynamicUse&&!before.annualFollowRegular&&!after.annualFollowRegular&&!after.currentSpecialDetail;
     var weakSupport=ordinaryAnnual&&before.strength==='偏弱';
     var separateRoles=ordinaryAnnual&&(weakSupport||mutualUses.length>0);
+    var earthBurial=(analysis.elementPhenomena||[]).some(function(x){return x.name==='土厚埋金';});
     var dynamicReview={phenomena:[],climate:[],capacity:null,stoppedSupport:[]};
     function newFacts(a,b){return b.filter(function(f){return !a.some(function(g){return f.key===g.key;});});}
     function roots(ctx,wx){return facts(actors(ctx,wx).filter(function(x){return x.kind!=='干';}));}
@@ -3851,6 +3854,18 @@
       note('Y3-replacement-medicine',subject,text,sa,sb);
       (direction==='mixed'?['positive','negative']:direction==='neutral'?[]:[direction]).forEach(function(side){
         var item=add(1,'Y3-replacement-medicine',side,subject+(direction==='mixed'?(side==='positive'?'·增强条件':'·减弱条件'):''),a,b,text);
+        if(item&&weakSupport&&side==='positive'&&item.physicalCauses){
+          var gains=payableAnnualSupport(),losses=annualSupportLosses();
+          var prior=supportEvidence(before),current=supportEvidence(after);
+          item.physicalCauses=item.physicalCauses.filter(function(cause){
+            var edge=cause.slice(5);
+            // An actor can be selected by a replacement path even when its
+            // exact ordinary support has weakened or is already present.
+            if(!edge.includes('>'))return true;
+            return !losses.has(edge)&&(!(prior.has(edge)||current.has(edge))||gains.has(edge));
+          });
+          if(!item.physicalCauses.length){item.direction='neutral';return;}
+        }
         if(item&&side==='negative'&&!sb.carrying)item.causeFamily='daymaster-carrying';
         if(item&&side==='positive'&&/承载/.test(subject))item.causeFamily='daymaster-carrying-support';
         if(item&&direction==='mixed'){item.mixedReplacement=true;item.replacementSubject=subject;}
@@ -4281,17 +4296,17 @@
     }
     function supportEvidence(ctx){
       if(supportByContext.has(ctx))return supportByContext.get(ctx);
-      var result=new Map(),earth=(analysis.elementPhenomena||[]).some(function(x){return x.name==='土厚埋金';});
+      var result=new Map();
       var edges=stepFacts(flow(ctx,supportChain)).concat(stepFacts(flow(ctx,[{from:['比肩','劫财'],to:['日主'],action:'扶'}])));
       edges.forEach(function(f){
         var actor=f.left,key=annualActorKey(actor),wx=STEM_WX[actor.stem];
-        if(actor.pillar==='day'&&actor.kind==='干'||earth&&wx===resourceWx)return;
-        if(ctx===after&&excessResource?.actors.has(key)&&wx===resourceWx)return;
+        if(actor.pillar==='day'&&actor.kind==='干')return;
+        if(!weakSupport&&wx===resourceWx&&(earthBurial||ctx===after&&excessResource?.actors.has(key)))return;
         var roots=annualSupportRoots(ctx,actor);
         if(!roots.length)return;
         var strongest=Math.max.apply(null,roots.map(function(root){return root.rootPower;}));
         result.set(annualFactKey(f),{edge:f,roots:roots.filter(function(root){return root.rootPower===strongest;}),
-          power:strongest,retention:actor.retention==null?1:actor.retention});
+          soleRoot:roots.length===1?annualActorKey(roots[0]):null,power:strongest,retention:actor.retention==null?1:actor.retention});
       });
       supportByContext.set(ctx,result);
       return result;
@@ -4329,9 +4344,21 @@
       });
       return confirmedSupport;
     }
+    function payableAnnualSupport(){
+      var gains=annualSupportGains();
+      if(!weakSupport)return gains;
+      if(!payableSupport)payableSupport=new Map([...gains].filter(function(pair){
+        var actor=pair[1].edge.left,wx=STEM_WX[actor.stem];
+        // Buried metal's structural medicine keeps its own account.
+        return !(earthBurial&&wx===resourceWx)&&!ordinarySupportStopped(physicalKey(after,actor),wx);
+      }));
+      return payableSupport;
+    }
     function annualSupportLosses(){
-      var current=supportEvidence(after),lost=new Map();
+      if(confirmedLosses)return confirmedLosses;
+      var current=supportEvidence(after),lost=confirmedLosses=new Map();
       supportEvidence(before).forEach(function(proof,key){
+        if(earthBurial&&STEM_WX[proof.edge.left.stem]===resourceWx)return;
         var remaining=current.get(key);
         if(!supportLosesForce(proof,remaining))return;
         var drivers=['luck','flowYear'].filter(function(pillar){
@@ -4434,7 +4461,7 @@
       record(newFacts(b,a),b,false);
     }
     if(weakSupport){
-      var gains=annualSupportGains();
+      var gains=payableAnnualSupport();
       function recordSupport(changes,positive,operation){
         var entries=[...changes].filter(function(pair){return pair[0].split('>')[1]===operation;});
         if(!entries.length)return;
@@ -4453,6 +4480,26 @@
           targetKeys:unique(edges.map(function(f){return annualActorKey(f.right);})),
           temporalPillars:unique(entries.flatMap(function(pair){return pair[1].drivers;})),effect:'daymaster-capacity',
           events:keys.map(function(key){var parts=key.split('>');return [parts[0],parts[2],parts[1]];})};
+        if(positive){
+          e.supportGainRoots=entries.flatMap(function(pair,i){
+            return pair[1].soleRoot?[[pair[1].soleRoot,e.action.events[i]]]:[];
+          });
+        }else{
+          var remainingRoots=new Set(Object.values(after.profiles).flatMap(function(profile){
+            return (profile.branchEntries||[]).filter(annualCleanRoot).map(annualActorKey);
+          }));
+          e.supportLossRoots=entries.flatMap(function(pair,i){
+            var key=pair[1].soleRoot;
+            if(!key||supportEvidence(after).has(pair[0])||remainingRoots.has(key))return [];
+            var source=annualActorKey(pair[1].edge.left);
+            var roles=source===key?roleFunctions(before,key):roleFunctions(before,key).concat(roleFunctions(before,source));
+            var supportOnly=roles.every(function(role){
+              var parts=role.split('>');
+              return parts[0]!==key&&parts[0]!==source||parts[2]===e.action.events[i][1]&&/^(生|扶)$/.test(parts[1]);
+            });
+            return [{root:key,event:e.action.events[i],supportOnly:supportOnly}];
+          });
+        }
       }
       var losses=annualSupportLosses();
       ['生','扶'].forEach(function(operation){
@@ -4637,7 +4684,17 @@
     usefulLayer(useful.avoid,4,-1);
     // 特殊格局成立时只按顺势：扶抑、承载、泄身、调候层不参与（《滴天髓·顺局》）。
     if(strict){layers[1]=[];layers[2]=[];layers[5]=[];}
-    var independent=luckActions(analysis,before,after);
+    function generatingSupportAllowed(ctx,contact,wx){
+      if(ctx!==after||!generatingRootReduced(before,ctx,contact,wx))return true;
+      // A real second route may still help despite the bind. Count only a
+      // newly verified generating edge across these two branch actors.
+      return [...confirmedRoleEdges(ctx)].some(function(pair){
+        var f=pair[1];
+        return f.left.pillar===contact.source&&f.left.branch&&f.right.pillar===contact.target&&f.right.branch&&
+          f.key.split('>')[1]==='生'&&!confirmedRoleEdges(before).has(pair[0]);
+      });
+    }
+    var independent=luckActions(analysis,before,after,weakSupport?generatingSupportAllowed:null);
     var first=layers.findIndex(function(x){return x.length}),selected=first>=0?layers[first]:[],positive=selected.some(function(x){return x.direction==='positive'}),negative=selected.some(function(x){return x.direction==='negative'});
     var direction=positive&&negative?'mixed':(positive?'positive':(negative?'negative':null));
     if(separateRoles&&legacy.assessment==='determined'&&selected.some(function(e){return e.groundedSupport;})){
@@ -4684,7 +4741,7 @@
         if(!cause.startsWith('gain:'))return [cause];
         var edge=cause.slice(5),source=edge.split('>')[0],wx=source.split(':')[2];
         if(!separateRoles)return ordinarySupportStopped(source,wx)?[]:[cause];
-        var gains=annualSupportGains();
+        var gains=payableAnnualSupport();
         if(edge.includes('>'))return gains.has(edge)?[cause]:[];
         // The old label alone is not proof. An independently verified edge
         // can supply the exact recipient and operation that it omitted.
@@ -5107,7 +5164,18 @@
       return out;
     },[]);
   }
-  function luckActions(analysis,before,after){
+  function generatingRootReduced(before,after,contact,wx){
+    var change=branchInteractionChange(contact.target,after.interactions,true);
+    if(change?.effect!=='bind'||![change.relation.leftKey,change.relation.rightKey].includes(contact.source))return false;
+    var names=godNamesForElement(after.pillars.day[0],wx);
+    var priorRoots=outlookGod(before,names).roots.filter(function(root){return root.pillar===contact.target;});
+    return outlookGod(after,names).roots.some(function(root){
+      return root.pillar===contact.target&&root.boundByCombine&&priorRoots.some(function(prior){
+        return annualActorKey(prior)===annualActorKey(root)&&annualCleanRoot(prior)&&prior.rootPower>root.rootPower;
+      });
+    });
+  }
+  function luckActions(analysis,before,after,generatingSupportAllowed){
     function collect(ctx){
       var role=luckToneRoles(analysis.useful,ctx);
       var winners=new Map();
@@ -5153,7 +5221,9 @@
               if(outlookRootRestricted(root))record(STEM_WX[root.stem],-0.55,false,'生合绊住唯一主用根（'+root.branch+'藏'+root.stem+'）');
             });
             var feedsTarget=gen[STEM_WX[HIDDEN[source][0]]]===mainWx;
-            if(feedsTarget&&favor){signed=0.35;action='生合助喜用本气';}
+            if(feedsTarget&&favor&&(typeof generatingSupportAllowed!=='function'||generatingSupportAllowed(ctx,c,mainWx))){
+              signed=0.35;action='生合助喜用本气';
+            }
             else if(feedsTarget&&mainRole==='忌'){signed=-0.45;action='生合助忌神本气';}
           }else if(mainWx!==c.transform&&(favor||mainRole==='忌')){
             signed=favor?-0.85:0.60;
@@ -6224,6 +6294,13 @@
     var supportEvents=new Set(candidates.filter(function(e){
       return e.groundedSupport&&e.direction==='positive';
     }).flatMap(function(e){return (e.action?.events||[]).map(JSON.stringify);}));
+    var supportLossesByRoot=new Map(),combinedSupportLosses=new Set();
+    candidates.filter(function(e){
+      return e.groundedSupport&&e.direction==='negative'&&!e.legacyReference&&!pendingOutlookEvidence(e);
+    }).flatMap(function(e){return e.supportLossRoots||[];}).forEach(function(proof){
+      if(!supportLossesByRoot.has(proof.root))supportLossesByRoot.set(proof.root,[]);
+      supportLossesByRoot.get(proof.root).push(proof);
+    });
     function matchesTombPart(part,event){
       var k=part.key,actor=k[1];
       if(k[3]==='藏干未决')return false;
@@ -6314,6 +6391,14 @@
       });
       return !matches.length?'none':matches.length===paths.length?'full':'partial';
     }
+    function ownerKey(key){return unsigned?JSON.stringify(JSON.parse(key).slice(1)):key;}
+    function claimAlias(row,key){
+      var id=ownerKey(key);
+      if(owners.has(id))return;
+      owners.set(id,row);
+      row.ownedEventKeys.push(key);
+      if(!row.eventKeys.includes(key))row.eventKeys.push(key);
+    }
     function book(e){
       var side=e.direction,rule=e.ruleId,task=e.taskId||rule;
       var causes=unique(e.annualRoleCauses||e.physicalCauses||[]).sort();
@@ -6392,7 +6477,27 @@
       if(e.tombRouteOwners)events=e.tombRouteOwners.map(function(id){return [id,id,'tomb-net'];});
       var tombEvents=events.map(function(event){return {event:event,owner:tombOwner(e,event)};});
       var mergedTomb=unique(tombEvents.filter(function(item){return item.owner;}).map(function(item){return item.owner.id;}));
-      var eventKeys=unique(tombEvents.filter(function(item){return !item.owner;}).map(function(item){return eventKey(item.event);})).sort();
+      var contactAliases=[];
+      var eventKeys=unique(tombEvents.filter(function(item){return !item.owner;}).flatMap(function(item){
+        var event=item.event,root=event[1],proofs=supportLossesByRoot.get(root);
+        var rawKey=eventKey(event);
+        if(side!=='negative'||!proofs||!event[2].startsWith('branch-')||!causes.includes('loss:'+root))return [rawKey];
+        // A contact already accounted for by another rule (such as earth
+        // burying metal) cannot give the replacement a new terminal claim.
+        if(owners.has(ownerKey(rawKey)))return [rawKey];
+        var receipts=proofs.map(function(proof){return eventKey(proof.event);});
+        // A conditional replacement and its verified terminal loss share ownership
+        // only in scenarios where the replacement is actually paid.
+        if(rule==='Y3-replacement-medicine'&&e.mixedReplacement)return [rawKey].concat(receipts);
+        var combine=rule==='T-natal-combine'&&event[2]==='branch-六合';
+        var combined=combinedSupportLosses.has(root);
+        if((rule==='T-natal-clash'||rule==='Y5-role-root'||combine||combined&&rule==='Y5-role-action')&&
+          proofs.every(function(proof){return proof.supportOnly;})){
+          if(combine||combined)contactAliases.push({key:rawKey,receipts:receipts,root:root,combine:combine});
+          return receipts;
+        }
+        return [rawKey];
+      })).sort();
       var wealthEvents=ownWealthRoute.length?ownWealthRoute.map(function(step){return ['wealth-route-step',step];}):ownEvents;
       var wealthKeys=wealthMember&&magnitude?wealthEvents.map(function(event){return unsigned?JSON.stringify(event):eventKey(event);}):[];
       var wealthContribution=wealthKeys.some(function(k){return !wealthOwners.has(k);})?magnitude:0;
@@ -6422,7 +6527,6 @@
         }
         return;
       }
-      function ownerKey(key){return unsigned?JSON.stringify(JSON.parse(key).slice(1)):key;}
       var uncovered=eventKeys.filter(function(event){return !owners.has(ownerKey(event));});
       unique(eventKeys.map(function(event){return owners.get(ownerKey(event));}).filter(Boolean)).forEach(function(owner){
         owner.mergedItems.push({ruleId:rule,taskId:task,text:row.text,causeKey:key});
@@ -6431,9 +6535,61 @@
       row.ownedEventKeys=uncovered;
       if(!uncovered.length){if(!row.exclusion)row.exclusion='duplicate-cause';row.contribution=0;}
       uncovered.forEach(function(event){owners.set(ownerKey(event),row);});
+      if(side==='positive'&&row.contribution>=2&&annualCapacityAction(e)&&!unsigned){
+        uncovered.slice().forEach(function(key){
+          (supportAliases.get(key)||[]).forEach(function(alias){claimAlias(row,alias);});
+        });
+      }
+      // Keep the physical contact owned when it settles through a terminal edge.
+      contactAliases.forEach(function(alias){
+        var owner=alias.receipts.map(function(key){return owners.get(ownerKey(key));}).find(function(paid){return paid?.contribution>0;});
+        if(!owner)return;
+        claimAlias(owner,alias.key);
+        if(alias.combine)combinedSupportLosses.add(alias.root);
+      });
     }
+    // A proven capacity transition can own a shared local support edge.
+    // Leave the ordinary order alone when that transition already overlaps
+    // a middle/heavy receipt, or when the local support is independent.
+    var earlyCarry=new Set(),carryBySupport=new Map(),supportAliases=new Map(),supportClusters=new Map();
+    candidates.filter(function(e){return e.groundedSupport&&e.direction==='positive';}).forEach(function(e){
+      (e.supportGainRoots||[]).forEach(function(proof){
+        var event=proof[1],cluster=JSON.stringify([proof[0],event[1],event[2]]);
+        if(!supportClusters.has(cluster))supportClusters.set(cluster,[]);
+        var alias=JSON.stringify(['positive'].concat(event));
+        supportClusters.get(cluster).push(alias);
+        supportAliases.set(alias,supportClusters.get(cluster));
+      });
+    });
+    candidates.filter(function(e){
+      return e.ruleId==='LK-05'&&/^(carry-wealth|carry-output)$/.test(e.taskId)&&e.direction==='positive'&&
+        e.after?.state===1&&e.before?.state!==1&&annualMagnitude(e)===2&&!e.legacyReference&&!pendingOutlookEvidence(e);
+    }).forEach(function(e){
+      var keys=(e.physicalCauses||[]).filter(function(cause){return cause.startsWith('gain:');})
+        .map(function(cause){return cause.slice(5).split('>');}).filter(function(parts){return parts.length===3;})
+        .map(function(parts){return JSON.stringify(['positive',parts[0],parts[2],parts[1]]);});
+      keys.forEach(function(key){
+        if(!carryBySupport.has(key))carryBySupport.set(key,[]);
+        carryBySupport.get(key).push({entry:e,keys:keys});
+      });
+    });
     // Reserve regular B/W actions before assigning tomb or recurrence ownership.
-    candidates.filter(function(entry){return !entry.rule5;}).forEach(book);
+    candidates.filter(function(entry){return !entry.rule5;}).forEach(function(entry){
+      if(entry.groundedSupport&&entry.direction==='positive'&&!unsigned){
+        (entry.action?.events||[]).forEach(function(event){
+          var own=JSON.stringify(['positive'].concat(event));
+          (supportAliases.get(own)||[own]).flatMap(function(key){return carryBySupport.get(key)||[];}).forEach(function(candidate){
+            var covered=candidate.keys.some(function(key){
+              return (supportAliases.get(key)||[key]).some(function(alias){return (owners.get(alias)?.contribution||0)>=2;});
+            });
+            if(earlyCarry.has(candidate.entry)||covered)return;
+            book(candidate.entry);
+            earlyCarry.add(candidate.entry);
+          });
+        });
+      }
+      if(!earlyCarry.has(entry))book(entry);
+    });
     var tombSettlements=[];
     if(tombGroups.length){
       var stoppedEarth=new Set((annual.review?.dynamicUse?.stoppedSupport||[]).map(function(hit){return hit.source;}));
