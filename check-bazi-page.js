@@ -303,7 +303,7 @@ const qimen = fs.readFileSync('qimen.js', 'utf8');
 const shensha = fs.readFileSync('bazi-shensha.js', 'utf8');
 const engine = fs.readFileSync('bazi-engine.js', 'utf8');
 assert(html.includes('<script src="birth-time.js?v=20261107.1"></script>'), 'bazi page should load the birth-time helper');
-assert(/src="bazi-shensha\.js\?v=20261122\.1"><\/script>\s*<script src="bazi-engine\.js\?v=luck-20261128\.15"/.test(html), 'bazi page should load shared rules before the updated engine');
+assert(/src="bazi-shensha\.js\?v=20261122\.1"><\/script>\s*<script src="bazi-engine\.js\?v=luck-20261128\.16"/.test(html), 'bazi page should load shared rules before the updated engine');
 assert(html.includes('src="bazi-visuals.js?v=20261127.1" defer') &&
   html.includes('href="bazi-visuals.css?v=20261127.1"'), 'trend chart and styles use the current cache version');
 const defaultFormMatch = html.match(/function resetBaziFormToNow\(\)[\s\S]*?\n}/);
@@ -1866,7 +1866,7 @@ const outlookYearRows = Array.from({ length: 10 }, (_, index) => ({ year: 2020 +
 const outlookInputSnapshot = JSON.stringify(outlookConditionChart);
 const outlookHelp = outlookEngine.evaluateLuckOutlook(outlookConditionChart, '壬寅', '庚午', outlookYearRows);
 // Legacy state-rank expectations are replaced by independently specified causal cases.
-assert(outlookHelp.ruleVersion === 'luck-outlook-20261128.15', 'the revised causal rules must be versioned');
+assert(outlookHelp.ruleVersion === 'luck-outlook-20261128.16', 'the revised causal rules must be versioned');
 assert(outlookHelp.natal.evidence.every(item => item.ruleId && item.source && Array.isArray(item.conditions)), 'every direction must carry its rule, source and actual conditions');
 assert(outlookHelp.natal.evidence.every(item => item.kind !== 'useful' && !item.text.includes('已破转为')), 'rank or generic element changes must not create a direction');
 const sameOutlook = outlookEngine.evaluateLuckOutlook(outlookConditionChart, '壬寅', '壬寅', []);
@@ -2822,11 +2822,11 @@ assert(JSON.stringify(outlookEngine.evaluateLuckOutlook(staleScoreChart, '壬寅
       p.key[1]==='month:未藏己:土'&&p.coveredBy==='Y5-role-action')),
     '2026 keeps the actual transmission loss and settles the shared binding once');
   const y2033=entry(summer,'乙卯',2033);
-  assert(y2033.scenarios.map(s=>s.B).join()==='-1,-1,1'&&
+  assert(y2033.scenarios.map(s=>s.B).join()==='-1,0,2'&&
     byRule(y2033,'Y3-replacement-medicine').some(x=>x.side==='negative'&&x.contribution===2)&&
     byRule(y2033,'Y3-medicine').some(x=>x.side==='positive'&&x.contribution===2)&&
     y2033.actionLedger.some(x=>x.tomb?.parts.some(p=>p.key[1]==='flowYear:丑藏己:土'&&p.value===-1)),
-    '2033 keeps both Tier 2 actions and the independent negative soil movement');
+    '2033 deduplicates the same wood-root contact and keeps both Tier 2 actions and independent soil movement');
   for(const [luck,year] of [['辛亥',2073]]) {
     const y=entry(summer,luck,year), m=y.wealthMerge;
     assert(!y.comprehensiveRange.pending&&y.comprehensiveRange.guaranteed===0&&

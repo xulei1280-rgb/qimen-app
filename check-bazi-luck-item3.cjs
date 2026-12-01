@@ -4,7 +4,10 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { load, profile, cycle, json, value, anchors } = require('./check-bazi-luck-y5-roots.cjs');
 
-const source = fs.readFileSync(path.join(__dirname, 'bazi-engine.js'), 'utf8');
+// Replay the signed Item 3 scope. The live Track 1 check compares against this same release.
+const source = execFileSync('git', ['show', 'bdfe392:bazi-engine.js'], {
+  cwd: __dirname, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024
+});
 const contextMarker = 'actionLedger:rows,wealthRange:W,comprehensiveRange:B';
 const scenarioMarker = 'B:sum.B,W:sum.W,totalBase:sum.B';
 const supportMarker = 'var losses=annualSupportLosses();';
@@ -13,14 +16,15 @@ assert(source.includes(contextMarker), 'annual evidence audit seam');
 assert(source.includes(scenarioMarker), 'annual scenario ledger audit seam');
 assert(source.includes(supportMarker) && source.includes(combineMarker), 'annual closeout audit seams');
 const withLedger = code => code.replace(scenarioMarker, 'ledger:x.result.ledger,' + scenarioMarker);
-const current = load(withLedger(source).replace('root.BaziEngine=api;',
+const withLiveLedger = code => withLedger(code).replace('root.BaziEngine=api;',
   'root.testLedger=settleAnnualLedger;root.testProject=buildTemporalPatternContext;' +
   'root.testRootReduced=generatingRootReduced;root.testContact=luckActions;' +
   'root.testMerge=settleScenarioWealthMerge;root.testFollowMerge=annualFollowMerge;root.BaziEngine=api;')
   .replace(contextMarker, 'auditAnnual:contexts[wealthMerge.selectedIndex].result.annual,' + contextMarker)
   .replace(supportMarker, supportMarker + 'dynamicReview.auditSupport={raw:[...annualSupportGains().keys()],' +
     'payable:[...gains.keys()],losses:[...losses.keys()]};')
-  .replace('ledger:x.result.ledger,' + scenarioMarker, 'ledger:x.result.ledger,review:x.result.annual.review,' + scenarioMarker));
+  .replace('ledger:x.result.ledger,' + scenarioMarker, 'ledger:x.result.ledger,review:x.result.annual.review,' + scenarioMarker);
+const current = load(withLiveLedger(source));
 const engine = current.BaziEngine;
 const baseline = load(withLedger(process.argv[2] ? fs.readFileSync(process.argv[2], 'utf8') :
   execFileSync('git', ['show', 'a9f7c7e:bazi-engine.js'], {
@@ -417,31 +421,35 @@ function compare(label, input, decades, points) {
   return nextByYear;
 }
 
-checkOwnership();
 const liInput = [1994, 8, 5, 17, 30, '女'];
-checkContacts(liInput);
-let seed = 20261126;
-const random = n => Math.floor((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) * n / 2 ** 32);
-const inputs = Array.from({ length: 120 }, (_, i) =>
-  [1940 + random(85), 1 + random(12), 1 + random(28), random(24), random(60), i % 2 ? '女' : '男']);
-checkCorrectionCases(inputs);
-console.log('PASS fixed Item 3 correction cases');
-for (const [label, [input, points]] of Object.entries(anchors)) compare(label, input, 10, points);
-compare('小宇', [1998, 10, 9, 23, 30, '男'], 10, {});
-compare('李云茂', liInput, 10, {});
-compare('秦畅', [1994, 2, 18, 3, 30, '女'], 10, {});
-compare('色魔', [1993, 11, 24, 4, 30, '男'], 10, {});
-compare('狼王', [1993, 11, 12, 2, 30, '男'], 10, {});
-for (let i = 1; i <= 120; i++) {
-  compare('#' + i, inputs[i - 1], 2);
+if (require.main === module) {
+  checkOwnership();
+  checkContacts(liInput);
+  let seed = 20261126;
+  const random = n => Math.floor((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) * n / 2 ** 32);
+  const inputs = Array.from({ length: 120 }, (_, i) =>
+    [1940 + random(85), 1 + random(12), 1 + random(28), random(24), random(60), i % 2 ? '女' : '男']);
+  checkCorrectionCases(inputs);
+  console.log('PASS fixed Item 3 correction cases');
+  for (const [label, [input, points]] of Object.entries(anchors)) compare(label, input, 10, points);
+  compare('小宇', [1998, 10, 9, 23, 30, '男'], 10, {});
+  compare('李云茂', liInput, 10, {});
+  compare('秦畅', [1994, 2, 18, 3, 30, '女'], 10, {});
+  compare('色魔', [1993, 11, 24, 4, 30, '男'], 10, {});
+  compare('狼王', [1993, 11, 12, 2, 30, '男'], 10, {});
+  for (let i = 1; i <= 120; i++) {
+    compare('#' + i, inputs[i - 1], 2);
+  }
+  assert.equal(stats.years, 2400);
+  assert.equal(stats.fakeYears, 80);
+  assert(stats.changedB > 0 && stats.support > 0);
+  assert.equal(stats.changedW, 0, 'the split cannot rewrite the existing wealth axis');
+  assert.equal(stats.newMissing, 0, 'split-role evidence must not introduce a new missing-evidence year');
+  assert(roles.has('luck') && roles.has('flowYear'), 'annual and decade drivers are both exercised');
+  console.log('PASS Item 3 annual comparisons', JSON.stringify(stats), 'driver scopes', [...roles]);
+  console.log('PASS ledger invariants and nine real charts');
+  console.log('Generating contact change list', JSON.stringify({ fixed:report.combineChanges, real:report.realCombineChanges }));
+  if (process.argv[3]) fs.writeFileSync(process.argv[3], JSON.stringify({ stats, ...report }, null, 2), 'utf8');
 }
-assert.equal(stats.years, 2400);
-assert.equal(stats.fakeYears, 80);
-assert(stats.changedB > 0 && stats.support > 0);
-assert.equal(stats.changedW, 0, 'the split cannot rewrite the existing wealth axis');
-assert.equal(stats.newMissing, 0, 'split-role evidence must not introduce a new missing-evidence year');
-assert(roles.has('luck') && roles.has('flowYear'), 'annual and decade drivers are both exercised');
-console.log('PASS Item 3 annual comparisons', JSON.stringify(stats), 'driver scopes', [...roles]);
-console.log('PASS live ledger invariants and nine real charts');
-console.log('Generating contact change list', JSON.stringify({ fixed:report.combineChanges, real:report.realCombineChanges }));
-if (process.argv[3]) fs.writeFileSync(process.argv[3], JSON.stringify({ stats, ...report }, null, 2), 'utf8');
+
+module.exports = { withLiveLedger, checkLiveLedger };

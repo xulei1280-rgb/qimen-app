@@ -27,6 +27,13 @@ Use a dedicated module worktree when work must happen in parallel.
 
 ## Active Handoff
 
+### Bazi Annual Luck Calibration · Track 1 Dedup Closeout — 2026-12-02
+
+- 自用版 `main` 基线 `bdfe392`（`luck-outlook-20261128.15`）推进至 `luck-outlook-20261128.16`（`bazi.html?v=luck-20261128.16`），严格隔离在常格非假从年度主账本（`annualOwnership`／`reviewOwnership`），打赏版、`bazi-visuals.js`/`.css`、原局 720 组、假从 80 年、狼王 100 年、真／临时特殊格 22 年、财轴 `0.25W`/`w=0`、三档力度及 `0.5` 近合系数均冻结未动。
+- 本轮轨 1 收口 4 项跨规则重复扣分与冲突口径：(1) 同失根已有主关系（`branch-冲`/`branch-六合`）时将 `branch-刑/害/破` 归并入 `contactAliases`（无主关系时要求 `provedRootLoss(root)`，保留 `#23/2024 -3.5` 与 `branch-害` 别名）；(2) 多根仍实透天干按单干 `stemRootProof` 仅追溯对应受影响失根，并回残余 `Y5-role-action` 失生，正向生仅在源干原已实透且非独立证实时并入收方（保留 `#1/1998`）；(3) `usefulLayer` 逐边剔除目标 `f.right` 已合化失用的失制忌边（保留 `#16/2006`、`#52/1956`）；(4) 同承载压力（`carryPressure`）单情景内允许已实付的 2 档及以上 `Y3-replacement-medicine`/`LK-05 carry-*` 接管同压力纯支持失落簇，保留独立比扶失落（李云茂 `2031`）与异终点条目（小蔓 `2016`/`2056`）。
+- 3,300 年独立复核与 14 项原生检查全部通过：固定 2,400 年账本变动 299 年、有效分变动 69 年、待判 `162→165`（新增 `#29/1971`、`#45/1981`、`#90/1954`）、翻转 3 年（`#83/2013`、`#94/1988`、`#104/2008`）、`<= -5` 年份 `64→58`；实盘 900 年账本变动 178 年、有效分变动 70 年、待判 `67→69`（新增李云茂 `2023`/`2059`）、翻转 2 年（李云茂 `2043 -1→+1`、秦畅 `2088 -0.25→+0.75`）、`<= -5` 年份 `91→70`（李云茂戊辰 `-50→-21`、丁卯 `-37→-23`、丙寅 `-28→-23`）；老王 `2067 +4`、小蔓 `2029` 待判、香肠 `2024 -1`、李云茂 `2026 -4` 等锚点稳守；新增 `check-bazi-luck-track1.cjs`，`node --check`、`git diff --check`、`check-baselines.js`、`check-bazi-page.js`（2033 盛夏盘木根去重后 `-1,0,2`）、`check-bazi-luck-state-change.cjs` 及全套规则／校准回归（共 14 项）全部退 `0`，经 Antigravity 独立复核并按用户授权提交推送至 `main`。
+- 后续待用户择一授权推进：项 5（常格假待判收敛，基于 `.16` 基线）、轨 2 首项（`g.uncertain` 印有余根却被 `LK-05` `null→false` 判失承接）、狼王回顾问答、偏弱盘扩查及第三阶段展示文案简化。
+
 ### Bazi Annual Luck Calibration · Item 3 Closeout — 2026-12-01
 
 - 自用版 `main` 基线 `a9f7c7e`（`luck-outlook-20261128.12`，项 3 年度主用分工与偏弱扶身）之上，经 `.13`/`.14` 独立审查收口与 `.15` 同根尾修，推进至 `luck-outlook-20261128.15`（`bazi.html?v=luck-20261128.15`）；Antigravity 独立复核并跑通全套 10 项原生检查后签收，按用户授权提交推送至自用版 `main`（打赏版与走势图外观未动）。
