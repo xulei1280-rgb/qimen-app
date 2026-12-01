@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { execFileSync } = require('node:child_process');
+const { preItem3AuditSource } = require('./check-bazi-luck-calibration1.cjs');
 
 const baseline = '6d13490';
 const read = file => fs.readFileSync(path.join(__dirname, file), 'utf8');
@@ -17,7 +18,7 @@ function load(code) {
   return context;
 }
 const prior = load(oldSource).BaziEngine;
-const current = load(source.replace('root.BaziEngine=api;',
+const current = load(preItem3AuditSource(source).replace('root.BaziEngine=api;',
   'root.y5Probe=annualY5StemRoot;root.actorKey=annualActorKey;root.BaziEngine=api;'));
 const engine = current.BaziEngine;
 const json = value => JSON.stringify(value)?.replace(/luck-outlook-\d{8}\.\d+/g, 'luck-outlook');
@@ -112,14 +113,17 @@ function compare(label, input, decades, points) {
   if (points) console.log(label, 'changed B:', JSON.stringify(changed));
 }
 
-checkQualification();
-for (const [label, [input, points]] of Object.entries(anchors)) compare(label, input, 10, points);
-let seed = 20261126;
-const rand = n => Math.floor((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) * n / 2 ** 32);
-for (let i = 1; i <= 120; i++) {
-  compare('#' + i, [1940 + rand(85), 1 + rand(12), 1 + rand(28), rand(24), rand(60), i % 2 ? '男' : '女'], 2);
+if (require.main === module) {
+  checkQualification();
+  for (const [label, [input, points]] of Object.entries(anchors)) compare(label, input, 10, points);
+  let seed = 20261126;
+  const rand = n => Math.floor((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) * n / 2 ** 32);
+  for (let i = 1; i <= 120; i++) {
+    compare('#' + i, [1940 + rand(85), 1 + rand(12), 1 + rand(28), rand(24), rand(60), i % 2 ? '男' : '女'], 2);
+  }
+  assert.equal(stats.years, 2400);
+  assert(stats.changedB > 0, 'the new qualification must affect the annual ledger in the reference cohort');
+  assert.equal(stats.pendingChanged, 0, 'qualification diagnostics must not reclassify the cohort’s pending years');
+  console.log('PASS annual Y5 qualification, exact reference anchors and comparison isolation', JSON.stringify(stats));
 }
-assert.equal(stats.years, 2400);
-assert(stats.changedB > 0, 'the new qualification must affect the annual ledger in the reference cohort');
-assert.equal(stats.pendingChanged, 0, 'qualification diagnostics must not reclassify the cohort’s pending years');
-console.log('PASS annual Y5 qualification, exact reference anchors and comparison isolation', JSON.stringify(stats));
+module.exports = { load, profile, cycle, json, value, anchors };

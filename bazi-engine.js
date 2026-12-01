@@ -2962,7 +2962,7 @@
     var activationStatus=recheck&&recheck.specialLost.length?'特殊格运中受损':(recheck&&recheck.strictFormation&&(statusImproved||fromMain!==toMain)?'运中补格':(statusImproved?'条件改善':(statusWorsened||delta<0?'当前受阻':(delta>0?'发挥提升':'平运维持'))));
     return {gz:luckGz,ruleVersion:LUCK_RECHECK_VERSION,score:score,scoreLedger:scoreLedger,delta:delta,action:action,grade:current,natalGrade:analysis.patternLevelGrade,currentGrade:current,activationStatus:activationStatus,scope:'只调整当前大运发挥，不改写原局结构层次',fromStatus:fromStatus,toStatus:toStatus,fromMain:fromMain,toMain:toMain,conditionReview:recheck,text:'当前大运'+luckGz+'（'+activationStatus+'）：格局状态'+(fromStatus===toStatus?'维持'+fromStatus:'由'+fromStatus+'转为'+toStatus)+mainText+'，层次'+action+'为'+current+'；'+(reasons.length?unique(reasons).join('、'):'第五柱完整复核后未直接补足或破坏主格条件')+'。 原局层次保持'+analysis.patternLevelGrade+'不变。'};
   }
-  var LUCK_OUTLOOK_VERSION='luck-outlook-20261128.10';
+  var LUCK_OUTLOOK_VERSION='luck-outlook-20261128.12';
   var DEFAULT_WEALTH_EXTRA_WEIGHT=0.25;
   function outlookPending(reason){
     return {direction:'pending',assessment:'input-error',summary:reason,evidence:[],reservations:[],uncertainty:[reason],life:[],basis:'资料校验未通过'};
@@ -3638,12 +3638,13 @@
     return {state:'虚透',roots:residual};
   }
   // Y1–Y8 are project arbitration policies; natal qualification and scores stay frozen.
-  function settleTemporalOutlook(before,after,analysis,legacy,annualSettlement,rule5Enabled){
+  function settleTemporalOutlook(before,after,analysis,legacy,annualSettlement,rule5Enabled,annualLuck){
     if(!analysis.useful||legacy.assessment==='input-error')return legacy;
     var day=before.pillars.day[0],useful=analysis.useful||{},layers=[[],[],[],[],[],[]],checked=[],seen={};
     function actorKey(x){return [x.pillar,x.kind||'根',x.stem||x.text,x.god||''].join(':')}
     var elementStates=new Map();
     var y5RootChecks=[],y5Actors=new Map();
+    var supportByContext=new Map(),projectedSupport=new Map(),confirmedSupport,roleEdges=new Map();
     function element(ctx,wx){
       if(!elementStates.has(ctx))elementStates.set(ctx,{});
       var cache=elementStates.get(ctx);
@@ -3798,6 +3799,13 @@
     function medicineFacts(item){return (item&&item.medicines||[]).filter(function(m){return m.rank>0}).reduce(function(out,m){return out.concat(stepFacts(m.steps||[]))},[]).filter(function(x,i,a){return a.findIndex(function(y){return x.key===y.key})===i})}
     var special=analysis.specialPatternQualification,strict=(useful.decision&&useful.decision.primaryRouteIds||[]).indexOf('strict-special')>=0;
     var dynamicUse=annualSettlement&&!special,dayWx=STEM_WX[day],resourceWx=resourceElement(dayWx);
+    var primaries=useful.primaryUse||[];
+    var mutualUses=primaries.filter(function(wx){
+      return primaries.some(function(other){return ctrl[wx]===other||ctrl[other]===wx;});
+    });
+    var ordinaryAnnual=dynamicUse&&!before.annualFollowRegular&&!after.annualFollowRegular&&!after.currentSpecialDetail;
+    var weakSupport=ordinaryAnnual&&before.strength==='偏弱';
+    var separateRoles=ordinaryAnnual&&(weakSupport||mutualUses.length>0);
     var dynamicReview={phenomena:[],climate:[],capacity:null,stoppedSupport:[]};
     function newFacts(a,b){return b.filter(function(f){return !a.some(function(g){return f.key===g.key;});});}
     function roots(ctx,wx){return facts(actors(ctx,wx).filter(function(x){return x.kind!=='干';}));}
@@ -3954,16 +3962,44 @@
       }));
       harmCandidates.forEach(function(candidate){
         var family=candidate.family,oldHits=candidate.oldHits;
-        var harms=candidate.harms.filter(function(hit){return !harmfulSources.has(physicalKey(after,hit.right));});
+        var legacyHarms=candidate.harms.filter(function(hit){return !harmfulSources.has(physicalKey(after,hit.right));});
+        legacyHarms.forEach(function(hit){medicineHarm.add(physicalKey(after,hit.left));});
+        var harms=candidate.harms.filter(function(hit){
+          if(!separateRoles)return legacyHarms.includes(hit);
+          var target=annualActorKey(hit.right);
+          var affected=oldCore.concat(nowCore).filter(function(step){
+            return coreParticipants(step,step.action).some(function(actor){return annualActorKey(actor)===target;});
+          });
+          function samePillars(pair){
+            return pair.active!==false&&
+              [pair.leftKey,pair.rightKey].includes(hit.left.pillar)&&[pair.leftKey,pair.rightKey].includes(hit.right.pillar);
+          }
+          var byBranch=hit.left.branch&&hit.right.branch,pairs=after.interactions.branchPairs||[];
+          var related=byBranch?pairs.filter(function(pair){
+            return /^(冲|刑|害|破)$/.test(pair.type)&&samePillars(pair);
+          }):[];
+          var relatedStem=!hit.left.branch&&!hit.right.branch&&(after.interactions.stemCombines||[]).some(function(pair){
+            return /^(bind|transform|contest)$/.test(pair.effect)&&samePillars(pair);
+          });
+          var proven=affected.some(function(step){
+            if(!related.length&&!relatedStem)return false;
+            var exact=Object.assign({},step,{leftActor:annualActorKey(step.left),rightActor:annualActorKey(step.right)});
+            var current=interactionFlowAnalysis('',after.profiles,after.interactions,[],[exact]).steps[0];
+            return !current||!current.active||current.restrained&&!annualRestrainedStep(after,current,step.action).sufficient;
+          });
+          if(!proven&&affected.length)note('Y3-dynamic-core-harm-check',family,
+            hit.text+'；当前路径已核对，具体减损尚未证实，仅留说明。',affected,[hit]);
+          return proven;
+        });
         harms.forEach(function(hit){
           var source=physicalKey(after,hit.left);
-          medicineHarm.add(source);
           dynamicReview.stoppedSupport.push({family:family,source:source,target:annualActorKey(hit.right)});
         });
         if(harms.length){
           var harm=add(1,'Y3-dynamic-core-harm','negative',family,oldHits,oldHits.concat(harms),'岁运新增的制约已达当前格局或原有主线的必要对象');
           if(harm){
             harm.annualMagnitude=1;
+            if(separateRoles)harm.roleSplit=true;
             harm.physicalCauses=harms.map(function(f){return 'gain:'+physicalKey(after,f.left)+'>制>'+physicalKey(after,f.right);});
           }
         }
@@ -4081,7 +4117,7 @@
           var eligibleB=eligibleSupport(supportA,supportB);
           if(newFacts(eligibleB,supportA).length&&newFacts(supportA,eligibleB).length)
             compareReplacement(anchor.family,supportA,eligibleB,supportB);
-          else if(!supportLossSuppressed(eligibleB,supportB)||newFacts(supportA,eligibleB).length)
+          else if(!separateRoles&&(!supportLossSuppressed(eligibleB,supportB)||newFacts(supportA,eligibleB).length))
             difference(1,'Y3-carry-support',anchor.family+'实际扶身',supportA,eligibleB,1);
         }
         var loadNames=anchor.family==='官杀承载不足'?['正官','七杀']:['正财','偏财'];
@@ -4232,8 +4268,216 @@
       }
       return y5Actors.get(ctx);
     }
+    function annualFactKey(f){
+      return annualActorKey(f.left)+'>'+f.key.split('>')[1]+'>'+annualActorKey(f.right);
+    }
+    function annualSupportRoots(ctx,actor){
+      var roots=godRootEvidence(ctx.profiles,actor.god);
+      if(actor.kind==='干'){
+        var check=annualY5StemRoot(ctx,actor,roots,y5VerifiedActors(ctx));
+        roots=roots.filter(function(root){return check.state==='实透'&&check.roots.includes(annualActorKey(root));});
+      }else roots=roots.filter(function(root){return annualActorKey(root)===annualActorKey(actor);});
+      return roots.filter(annualCleanRoot);
+    }
+    function supportEvidence(ctx){
+      if(supportByContext.has(ctx))return supportByContext.get(ctx);
+      var result=new Map(),earth=(analysis.elementPhenomena||[]).some(function(x){return x.name==='土厚埋金';});
+      var edges=stepFacts(flow(ctx,supportChain)).concat(stepFacts(flow(ctx,[{from:['比肩','劫财'],to:['日主'],action:'扶'}])));
+      edges.forEach(function(f){
+        var actor=f.left,key=annualActorKey(actor),wx=STEM_WX[actor.stem];
+        if(actor.pillar==='day'&&actor.kind==='干'||earth&&wx===resourceWx)return;
+        if(ctx===after&&excessResource?.actors.has(key)&&wx===resourceWx)return;
+        var roots=annualSupportRoots(ctx,actor);
+        if(!roots.length)return;
+        var strongest=Math.max.apply(null,roots.map(function(root){return root.rootPower;}));
+        result.set(annualFactKey(f),{edge:f,roots:roots.filter(function(root){return root.rootPower===strongest;}),
+          power:strongest,retention:actor.retention==null?1:actor.retention});
+      });
+      supportByContext.set(ctx,result);
+      return result;
+    }
+    function supportLosesForce(a,b){
+      return !b||a.power>b.power&&a.retention>=b.retention||a.retention>b.retention&&a.power>=b.power;
+    }
+    function withoutSupportDriver(pillar){
+      if(!projectedSupport.has(pillar)){
+        var pillars=Object.assign({},after.pillars);
+        delete pillars[pillar];
+        var retained=Object.keys(after.profiles).flatMap(function(god){
+          return after.profiles[god].branchEntries.filter(function(root){return root.scenarioRetained&&root.pillar!==pillar;}).map(annualActorKey);
+        });
+        var opts={outlookFlowYear:!!pillars.flowYear,annualNatalTransformBase:before,retainedRoots:retained};
+        var ctx=buildTemporalPatternContext(day,pillars,analysis,opts);
+        if(pillars.flowYear&&after.annualTomb){
+          var tomb=annualTombDecision(before,ctx,analysis);
+          if(tomb&&Object.keys(tomb.open).length)ctx=buildTemporalPatternContext(day,pillars,analysis,Object.assign({},opts,{annualTomb:tomb}));
+        }
+        projectedSupport.set(pillar,supportEvidence(ctx));
+      }
+      return projectedSupport.get(pillar);
+    }
+    function annualSupportGains(){
+      if(confirmedSupport)return confirmedSupport;
+      confirmedSupport=new Map();
+      var old=supportEvidence(before);
+      supportEvidence(after).forEach(function(proof,key){
+        if(!supportLosesForce(proof,old.get(key)))return;
+        var actor=proof.edge.left,drivers=['luck','flowYear'].filter(function(pillar){
+          return after.pillars[pillar]&&(actor.pillar===pillar||supportLosesForce(proof,withoutSupportDriver(pillar).get(key)));
+        });
+        if(drivers.length)confirmedSupport.set(key,Object.assign({drivers:drivers},proof));
+      });
+      return confirmedSupport;
+    }
+    function annualSupportLosses(){
+      var current=supportEvidence(after),lost=new Map();
+      supportEvidence(before).forEach(function(proof,key){
+        var remaining=current.get(key);
+        if(!supportLosesForce(proof,remaining))return;
+        var drivers=['luck','flowYear'].filter(function(pillar){
+          if(!after.pillars[pillar])return false;
+          var restored=withoutSupportDriver(pillar).get(key);
+          return restored&&supportLosesForce(restored,remaining);
+        });
+        if(drivers.length)lost.set(key,Object.assign({drivers:drivers},proof));
+      });
+      return lost;
+    }
+    function confirmedRoleEdges(ctx){
+      if(!roleEdges.has(ctx)){
+        var main=ctx.structures.find(function(x){return x.role==='主格';});
+        var paths=ctx.patternDisease.items.flatMap(function(item){return item.medicines.filter(function(m){return m.rank===2;}).map(function(m){return m.steps;});});
+        if(main&&/^(已成|成而有瑕)$/.test(main.status))paths.push(ctx.interactionFlow.steps);
+        var steps=paths.filter(function(path){
+          return path&&path.length&&path.every(function(step,i){
+            var prev=path[i-1];
+            return step.active&&(!step.restrained||annualRestrainedStep(ctx,step,step.action).sufficient)&&
+              (!prev||!prev.to.some(function(god){return step.from.includes(god);})||annualActorKey(prev.right)===annualActorKey(step.left));
+          });
+        }).flat();
+        roleEdges.set(ctx,new Map(stepFacts(steps).map(function(f){return [annualFactKey(f),f];})));
+      }
+      return roleEdges.get(ctx);
+    }
+    function provenY5Role(ctx,f){
+      var key=annualFactKey(f);
+      return confirmedRoleEdges(ctx).has(key)||supportEvidence(ctx).has(key);
+    }
+    function roleFunctions(ctx,actor){
+      return [...confirmedRoleEdges(ctx).keys(),...supportEvidence(ctx).keys()].filter(function(edge){
+        var parts=edge.split('>');
+        return parts[0]===actor||parts[1]!=='制'&&parts[2]===actor;
+      });
+    }
+    function recordAnnualRootLoss(wx){
+      if(!annualLuck)return;
+      var day=after.pillars.day[0],names=godNamesForElement(day,wx);
+      var currentRoots=new Map(names.flatMap(function(god){return (after.profiles[god]||{}).branchEntries||[];})
+        .map(function(root){return [annualActorKey(root),root];}));
+      outlookGod(annualLuck,names).roots.forEach(function(root){
+        var key=annualActorKey(root),current=currentRoots.get(key);
+        if(current&&current.rootPower>=root.rootPower)return;
+        var hits=(after.interactions.branchPairs||[]).filter(function(pair){
+          return pair.active!==false&&/^(冲|刑|害|破)$/.test(pair.type)&&
+            [pair.leftKey,pair.rightKey].includes(root.pillar)&&[pair.leftKey,pair.rightKey].includes('flowYear');
+        });
+        if(!hits.length)return;
+        var old=roleFunctions(annualLuck,key),next=roleFunctions(after,key);
+        note('Y5-role-root-check',key,'流年实际减损：'+qualifiedActorLabel(root)+' '+root.rootPower+' → '+
+          (current?current.rootPower:0)+'；按终端作用核验，根力读数不直接付分。',{root:root,roles:old},
+          {root:current||null,roles:next,contacts:hits.map(function(pair){return pair.text;})});
+        // A smaller root is not by itself a lost function. Check the same
+        // recipient and operation under all already verified current routes.
+        var present=[...confirmedRoleEdges(after).keys(),...supportEvidence(after).keys()];
+        var lost=old.filter(function(edge){
+          var parts=edge.split('>');
+          if(parts[0]!==key)return false;
+          var terminal=parts.slice(1).join('>');
+          return !present.some(function(other){return other.split('>').slice(1).join('>')===terminal;});
+        });
+        var blocked=hits.some(function(pair){
+          return pair.type==='冲'&&!current?.scenarioRetained&&
+            !(current?.annualTombClashes||[]).includes(tombPairKey(pair));
+        });
+        if(!lost.length||!blocked)return;
+        var steps=lost.map(function(edge){
+          return confirmedRoleEdges(annualLuck).get(edge)||supportEvidence(annualLuck).get(edge)?.edge;
+        }).filter(Boolean);
+        var roleLoss=add(3,'Y5-role-action','negative',qualifiedActorLabel(root)+'实际作用受损',steps,[],
+          '流年冲损后，已证终端作用失效且未见有效承接');
+        if(roleLoss){
+          roleLoss.roleSplit=true;
+          roleLoss.physicalCauses=lost.map(function(edge){return 'loss:'+edge;});
+        }
+      });
+    }
+    function controlAffectedRole(f){
+      var target=annualActorKey(f.right),kept=new Set(roleFunctions(after,target));
+      return roleFunctions(before,target).some(function(key){return !kept.has(key);});
+    }
+    function bookRoleChanges(level,subject,a,b,sign){
+      function recipientEffect(f){return annualActorKey(f.right)+'>'+f.key.split('>')[1];}
+      function record(edges,other,isGain){
+        var retained=new Set(other.map(recipientEffect));
+        edges=edges.filter(function(f){return !retained.has(recipientEffect(f));});
+        if(!edges.length)return;
+        var e=add(level,'Y5-role-action',isGain===(sign>0)?'positive':'negative',subject,
+          isGain?[]:edges,isGain?edges:[],(isGain?'新增实际作用：':'原实际作用失效：')+
+          edges.map(function(f){return f.text;}).join('、'));
+        if(!e)return;
+        e.roleSplit=true;
+        e.physicalCauses=edges.map(function(f){return (isGain?'gain:':'loss:')+annualFactKey(f);});
+      }
+      // Different recipients can have independent outcomes; replacement of
+      // the same recipient's function remains one outcome.
+      record(newFacts(a,b),a,true);
+      record(newFacts(b,a),b,false);
+    }
+    if(weakSupport){
+      var gains=annualSupportGains();
+      function recordSupport(changes,positive,operation){
+        var entries=[...changes].filter(function(pair){return pair[0].split('>')[1]===operation;});
+        if(!entries.length)return;
+        var edges=entries.map(function(pair){return pair[1].edge;});
+        var keys=entries.map(function(pair){return pair[0];});
+        var label=operation==='生'?'印生':'比扶',side=positive?'positive':'negative';
+        var e=add(1,'Y3-carry-support',side,'年度已证'+label+(positive?'':'受损'),positive?[]:edges,positive?edges:[],
+          (positive?'当年有可用根并实际扶到日主：':'原有效扶身边受岁运实质削弱：')+edges.map(function(f){return f.text;}).join('、'));
+        if(!e)return;
+        e.annualMagnitude=1;
+        e.causeFamily=positive?'daymaster-carrying-support':'daymaster-carrying';
+        e.groundedSupport=true;
+        e.physicalCauses=keys.map(function(key){return (positive?'gain:':'loss:')+key;});
+        e.action={sourceKeys:unique(edges.map(function(f){return annualActorKey(f.left);})),
+          mediatorKeys:unique(entries.flatMap(function(pair){return pair[1].roots.map(annualActorKey);})),
+          targetKeys:unique(edges.map(function(f){return annualActorKey(f.right);})),
+          temporalPillars:unique(entries.flatMap(function(pair){return pair[1].drivers;})),effect:'daymaster-capacity',
+          events:keys.map(function(key){var parts=key.split('>');return [parts[0],parts[2],parts[1]];})};
+      }
+      var losses=annualSupportLosses();
+      ['生','扶'].forEach(function(operation){
+        recordSupport(gains,true,operation);
+        recordSupport(losses,false,operation);
+      });
+    }
+    var contestedRoles=new Set();
+    if(mutualUses.length&&separateRoles){
+      mutualUses.forEach(function(wx){
+        var target=ctrl[wx];
+        if(!mutualUses.includes(target))return;
+        var chain=[{from:godNamesForElement(day,wx),to:godNamesForElement(day,target),action:'制'}];
+        if(newFacts(stepFacts(flow(before,chain)),stepFacts(flow(after,chain))).some(controlAffectedRole)){
+          contestedRoles.add(wx);
+          contestedRoles.add(target);
+        }
+      });
+    }
+    if(contestedRoles.size){
+      WUXING.forEach(recordAnnualRootLoss);
+    }
     function usefulLayer(elements,level,sign){
       (elements||[]).forEach(function(wx){
+        var splitRole=contestedRoles.has(wx);
         var role=retiredClimate&&(useful.decision&&useful.decision.elements||[]).find(function(x){return x.element===wx;});
         if(role){
           var sources=(role.benefitEntries||[]).filter(function(x){return x.status!=='reference';});
@@ -4247,7 +4491,7 @@
         function roleActors(ctx){
           var candidates=actors(ctx,wx).filter(function(actor){
             var key=physicalKey(ctx,actor);
-            return allowed(ctx,actor)&&(sign<0||!dynamicUse||!ordinarySupportStopped(key,wx));
+            return allowed(ctx,actor)&&(sign<0||!dynamicUse||splitRole||!ordinarySupportStopped(key,wx));
           });
           if(!annualSettlement||special||ctx.annualFollowRegular)return facts(candidates);
           var group=element(ctx,wx),virtual=new Set();
@@ -4260,18 +4504,38 @@
           // Keep branch actors and independently verified action paths on their own merits.
           return facts(candidates.filter(function(actor){return !virtual.has(annualActorKey(actor));}));
         }
-        var rootChange=difference(level,'Y5-role-root',(sign>0?'喜用':'忌')+wx+'可用根透',roleActors(before),roleActors(after),sign);
+        var rootsA=roleActors(before),rootsB=roleActors(after);
+        var rootChange=splitRole&&sign>0?null:difference(level,'Y5-role-root',(sign>0?'喜用':'忌')+wx+'可用根透',rootsA,rootsB,sign);
         if(rootChange)rootChange.roleElement=wx;
+        if(splitRole&&sign>0){
+          function actualRole(ctx,candidates){
+            var available=new Set(candidates.map(annualActorKey));
+            return [...confirmedRoleEdges(ctx).values()].filter(function(f){
+              var action=f.key.split('>')[1];
+              return available.has(annualActorKey(f.left))||action==='生'&&available.has(annualActorKey(f.right));
+            });
+          }
+          bookRoleChanges(level,'主用'+wx+'实际作用',actualRole(before,rootsA),actualRole(after,rootsB),1);
+        }
         // Only concrete reachable one-step actions; no remote five-element-ring inference.
         ['木','火','土','金','水'].forEach(function(from){
           if(gen[from]!==wx&&ctrl[from]!==wx)return;
           var action=gen[from]===wx?'生':'制',chains=[{from:godNamesForElement(day,from),to:godNamesForElement(day,wx),action:action}];
           function active(ctx){
             var source=element(ctx,from),target=element(ctx,wx);
-            if(!allowed(ctx)||!source.present||source.uncertain||!target.present||target.uncertain)return [];
-            return stepFacts(flow(ctx,chains)).filter(function(f){return allowed(ctx,f.right);});
+            if(!allowed(ctx)||!source.present||!target.present||!splitRole&&(source.uncertain||target.uncertain))return [];
+            return stepFacts(flow(ctx,chains)).filter(function(f){
+              return allowed(ctx,f.right)&&(!splitRole||sign<0||action==='制'||provenY5Role(ctx,f));
+            });
           }
           var a=active(before),b=active(after);
+          if(splitRole&&sign>0&&action==='制'){
+            b=b.filter(function(f){return a.some(function(old){return old.key===f.key;})||controlAffectedRole(f);});
+            a=a.filter(function(f){
+              return roleFunctions(before,annualActorKey(f.right)).length>0||
+                b.some(function(current){return current.key===f.key;});
+            });
+          }
           // Control of an avoid actor requires a verified adverse role, not a generic counter-element.
           if(sign<0&&action==='制'&&!(useful.decision&&useful.decision.elements||[]).some(function(x){return x.element===wx&&(x.riskEntries||[]).some(function(r){return r.status==='effective'})}))return;
           if(sign>0&&action==='制'&&a.some(function(f){return !b.some(function(g){return g.key===f.key})})){
@@ -4285,17 +4549,19 @@
               return surviving.indexOf(recipient)>=0&&!uncertainReach.some(function(g){return physicalKey(after,g.right)===recipient});
             });
           }
-          if(dynamicUse&&sign>0&&action==='生'){
+          if(dynamicUse&&!splitRole&&sign>0&&action==='生'){
             var retain=function(ctx,f){
               var carrier=physicalKey(ctx,f.right);
               // The same actor may have a valid protection path and an
               // independent adverse use. Leave both exact actions auditable.
-              return !ordinarySupportStopped(carrier,wx);
+              return !ordinarySupportStopped(carrier,wx)||separateRoles&&provenY5Role(ctx,f);
             };
             a=a.filter(function(f){return retain(before,f);});
             b=b.filter(function(f){return retain(after,f);});
           }
-          difference(level,'Y5-role-action',from+action+(sign>0?'喜用':'忌')+wx,a,b,action==='生'?sign:-sign);
+          var subject=from+action+(sign>0?'喜用':'忌')+wx,actionSign=action==='生'?sign:-sign;
+          if(splitRole)bookRoleChanges(level,subject,a,b,actionSign);
+          else difference(level,'Y5-role-action',subject,a,b,actionSign);
         });
       });
     }
@@ -4374,6 +4640,31 @@
     var independent=luckActions(analysis,before,after);
     var first=layers.findIndex(function(x){return x.length}),selected=first>=0?layers[first]:[],positive=selected.some(function(x){return x.direction==='positive'}),negative=selected.some(function(x){return x.direction==='negative'});
     var direction=positive&&negative?'mixed':(positive?'positive':(negative?'negative':null));
+    if(separateRoles&&legacy.assessment==='determined'&&selected.some(function(e){return e.groundedSupport;})){
+      var withoutSupport=layers.map(function(entries){return entries.filter(function(e){return !e.groundedSupport;});}).find(function(entries){return entries.length;})||[];
+      var priorSides=unique(withoutSupport.map(function(e){return e.direction;}));
+      if(direction!==legacy.direction&&priorSides.length===1&&priorSides[0]===legacy.direction){
+        // Preserve the admission of already established legacy effects. Rows
+        // newly exposed by a higher-layer routing change need their own proof.
+        var roleRows=layers.slice(3,5).flat().filter(function(e){return !e.roleSplit;});
+        function rootAlias(e){
+          var causes=e.physicalCauses||[];
+          return causes.length&&causes.every(function(cause){return !cause.includes('>');})?
+            JSON.stringify(causes.slice().sort()):null;
+        }
+        var protectedAliases=new Set(roleRows.filter(function(e){return e.direction===legacy.direction;})
+          .map(rootAlias).filter(Boolean));
+        roleRows.filter(function(e){return e.direction===legacy.direction||protectedAliases.has(rootAlias(e));}).forEach(function(e){
+          e.annualRoleCandidateGroup=rootAlias(e);
+          e.annualRoleCauses=(e.physicalCauses||[]).filter(function(cause){
+            var loss=cause.startsWith('loss:'),key=cause.replace(/^(gain|loss):/,''),parts=key.split('>');
+            if(parts.length!==3)return false;
+            var context=loss?before:after,other=loss?after:before;
+            return confirmedRoleEdges(context).has(key)&&!confirmedRoleEdges(other).has(key);
+          });
+        });
+      }
+    }
     var decisive=hasDecisiveOutlookUncertainty(legacy), unsupported=legacy.assessment==='unsupported';
     if(!direction&&!decisive&&!unsupported){
       // Continuity needs nonempty checked actors and states; empty evidence never becomes neutral.
@@ -4389,12 +4680,18 @@
     if(annualSettlement)review.dynamicUse=dynamicUse?dynamicReview:{special:after.specialLost.length?'recheck-first-stage':'follow-qualified'};
     function eligibleLegacySupport(e){
       if(!dynamicUse||e.ruleId!=='LK-05'||!/^carry-/.test(e.taskId)||e.direction!=='positive'||!e.physicalCauses)return e;
-      var allowed=e.physicalCauses.filter(function(cause){
-        if(!cause.startsWith('gain:'))return true;
-        var source=cause.slice(5).split('>')[0],wx=source.split(':')[2];
-        return !ordinarySupportStopped(source,wx);
-      });
-      if(allowed.length===e.physicalCauses.length)return e;
+      var allowed=unique(e.physicalCauses.flatMap(function(cause){
+        if(!cause.startsWith('gain:'))return [cause];
+        var edge=cause.slice(5),source=edge.split('>')[0],wx=source.split(':')[2];
+        if(!separateRoles)return ordinarySupportStopped(source,wx)?[]:[cause];
+        var gains=annualSupportGains();
+        if(edge.includes('>'))return gains.has(edge)?[cause]:[];
+        // The old label alone is not proof. An independently verified edge
+        // can supply the exact recipient and operation that it omitted.
+        return [...gains.keys()].filter(function(key){return key.split('>')[0]===source;})
+          .map(function(key){return 'gain:'+key;});
+      }));
+      if(allowed.length===e.physicalCauses.length&&allowed.every(function(cause,i){return cause===e.physicalCauses[i];}))return e;
       if(allowed.length)return Object.assign({},e,{physicalCauses:allowed});
       return Object.assign({},e,{direction:'neutral',physicalCauses:undefined,
         text:'承载条件有变化；新增来源未通过当年普通扶身核验，本项记零。'});
@@ -4464,7 +4761,7 @@
     var reserved=layers.slice(first+1).reduce(function(out,x){return out.concat(x)},[]).concat(legacyReference,legacy.reservations).filter(function(e){return !pickedKeys.has(outlookTaskKey(e));});
     return finish(Object.assign({},legacy,{direction:direction,evidence:picked,reservations:reserved,life:[],basis:'固定原局角色；实际作用与病药优先裁决'}));
   }
-  function compareOutlookContexts(before,after,analysis,annualSettlement,rule5Enabled){
+  function compareOutlookContexts(before,after,analysis,annualSettlement,rule5Enabled,annualLuck){
     if(analysis.useful&&analysis.patternDisease&&!analysis.specialPatternQualification){
       [before,after].forEach(function(ctx){if(!ctx.wealthChannel)ctx.wealthChannel=wealthChannelState(ctx,analysis);});
     }
@@ -4598,7 +4895,7 @@
     var focus=risks.length?risks[0].task.id:'';
     var subject=/^carry-/.test(focus)?'自身基础与可用支持能否承接当前压力':(/kill/.test(focus)?'任务压力能否得到有效承接':(/wealth|sharing/.test(focus)?'资源转化、分配与自身支持能否配合':(/seal/.test(focus)?'学习与支持资源能否有效发挥作用':(/output|food|hurt/.test(focus)?'表达产出能否得到有效承接':'主要助力能否形成实际作用'))));
     var summary=assessment==='conditional'?(positive&&negative?'已有独立助益与牵制，整体表现还取决于':(positive?'已有改善依据，整体表现还取决于':(negative?'已有受阻依据，整体表现还取决于':'整体表现取决于')))+subject+'。':(assessment==='unsupported'?'当前规则尚不足以归纳这个组合的整体方向。':'');
-    return settleTemporalOutlook(before,after,analysis,{direction:direction,tendency:tendency,assessment:assessment,summary:summary,possibleDirections:assessment==='unsupported'?[]:possibleDirections,evidence:evidence,reservations:reservations,uncertainty:unique(uncertainty),life:unique(evidence.map(function(x){return x.life}).filter(Boolean)),basis:'实际任用路径、反证与救应结算',review:{beforeRoute:left.route,afterRoute:right.route,beforeTasks:left.tasks,afterTasks:right.tasks},...(weakTaskGap?{weakTaskGap:weakTaskGap}:{}),...(rule5Tasks?{rule5Tasks:rule5Tasks}:{})},annualSettlement,rule5Enabled);
+    return settleTemporalOutlook(before,after,analysis,{direction:direction,tendency:tendency,assessment:assessment,summary:summary,possibleDirections:assessment==='unsupported'?[]:possibleDirections,evidence:evidence,reservations:reservations,uncertainty:unique(uncertainty),life:unique(evidence.map(function(x){return x.life}).filter(Boolean)),basis:'实际任用路径、反证与救应结算',review:{beforeRoute:left.route,afterRoute:right.route,beforeTasks:left.tasks,afterTasks:right.tasks},...(weakTaskGap?{weakTaskGap:weakTaskGap}:{}),...(rule5Tasks?{rule5Tasks:rule5Tasks}:{})},annualSettlement,rule5Enabled,annualLuck);
   }
   function outlookTaskKey(e){return (e.ruleId||'')+':'+(e.taskId||'')}
   function pendingOutlookEvidence(e){
@@ -5924,6 +6221,9 @@
       return e.mixedReplacement&&(e.direction==='positive'||e.direction==='negative')&&!e.legacyReference&&!pendingOutlookEvidence(e);
     }).map(function(e){return replacementGroups.get(e);}));
     var owners=new Map(),wealthOwners=new Set(),paidWealthActions=new Map(),ledger=[],tombGroups=current.annualTomb&&current.annualTomb.groups||[];
+    var supportEvents=new Set(candidates.filter(function(e){
+      return e.groundedSupport&&e.direction==='positive';
+    }).flatMap(function(e){return (e.action?.events||[]).map(JSON.stringify);}));
     function matchesTombPart(part,event){
       var k=part.key,actor=k[1];
       if(k[3]==='藏干未决')return false;
@@ -5961,6 +6261,26 @@
     var wealthRoutes=wealth.entries.filter(function(e){return e.action&&e.action.route&&/^(officer-transmission|wealth-outlet)$/.test(e.action.effect);});
     function sharedWealthRoute(entry,parts){
       var task=entry.taskId,rule=entry.ruleId;
+      if(entry.groundedSupport&&entry.direction==='negative'&&parts[1]==='生'){
+        var sameTransmission=extra.find(function(row){
+          return row.ruleId==='Y3-seal-continuity'&&row.direction==='negative'&&row.annualMagnitude>0&&
+            row.action.mediatorKeys.includes(parts[0])&&row.action.targetKeys.includes(parts[2])&&
+            row.action.events.some(function(event){return entry.action.temporalPillars.includes(event[0].split(':')[0]);});
+        });
+        if(sameTransmission)return sameTransmission;
+      }
+      if(entry.roleSplit&&parts[1]==='制'){
+        var sealPressure=wealth.entries.find(function(row){
+          return row.ruleId==='W-seal'&&row.direction===entry.direction&&
+            row.action.sourceKeys.includes(parts[0])&&row.action.targetKeys.includes(parts[2]);
+        });
+        if(sealPressure)return sealPressure;
+        var brokenSeal=extra.find(function(row){
+          return row.ruleId==='Y3-seal-continuity'&&row.direction===entry.direction&&row.annualMagnitude>0&&
+            row.action.events.some(function(event){return event[0]===parts[0]&&event[1]===parts[2];});
+        });
+        if(brokenSeal)return brokenSeal;
+      }
       if(!(task==='官伤冲战'||task==='hurt-officer'||rule==='Y5-role-root'||rule==='Y5-role-action'))return null;
       return wealthRoutes.find(function(route){
         if(route.direction!==entry.direction)return false;
@@ -5996,9 +6316,10 @@
     }
     function book(e){
       var side=e.direction,rule=e.ruleId,task=e.taskId||rule;
-      var causes=unique(e.physicalCauses||[]).sort();
+      var causes=unique(e.annualRoleCauses||e.physicalCauses||[]).sort();
+      var unverifiedRole=e.annualRoleCauses&&e.annualRoleCauses.length===0;
       var unilateral=/^T-year-(fight|clash|harmony|dayhit)$/.test(rule);
-      var eligible=(side==='positive'||side==='negative')&&!unilateral&&!e.legacyReference&&!pendingOutlookEvidence(e);
+      var eligible=(side==='positive'||side==='negative')&&!unilateral&&!unverifiedRole&&!e.legacyReference&&!pendingOutlookEvidence(e);
       var action=e.action,wealthMember=/^W-/.test(rule),exclusion=null,magnitude=eligible?annualMagnitude(e):0;
       var changed=causes.map(function(x){return x.replace(/^(gain|loss):/,'');});
       var keys=unique(changed.flatMap(function(x){return x.split('>').filter(function(k){return k.includes(':');});}));
@@ -6020,7 +6341,8 @@
       if(annualCapacityAction(e)){
         action=Object.assign({},action,{effect:'daymaster-capacity',targetKeys:[annualActorKey({pillar:'day',stem:current.pillars.day[0][0]})]});
       }
-      if(!e.action&&!wealthMember&&!causes.length&&!e.natalContact){
+      if(unverifiedRole)exclusion='unverified-role-effect';
+      else if(!e.action&&!wealthMember&&!causes.length&&!e.natalContact){
         magnitude=0;
         exclusion='no-verified-temporal-action';
       }
@@ -6039,6 +6361,14 @@
       var gateOwner=gateOwners.get(e),ownWealthRoute=wealthRouteSteps(e);
       function ownerEvents(owner){return annualLedgerEvents(owner,owner.action,[],current);}
       function mappedEvents(parts,own,cause){
+        if(parts.length===1&&side==='positive'&&rule==='Y3-replacement-medicine'&&/承载/.test(task)&&Array.isArray(e.after)){
+          var receipts=e.after.flatMap(function(f){
+            if(!f.left||!f.right||annualActorKey(f.left)!==parts[0]||f.right.god!=='日主')return [];
+            var event=[parts[0],annualActorKey(f.right),(f.key||'').split('>')[1]];
+            return supportEvents.has(JSON.stringify(event))?[event]:[];
+          });
+          if(receipts.length)return receipts;
+        }
         if(gateOwner){
           var coverage=gateCoverage(e,gateOwner,parts,cause);
           if(coverage==='full')return ownerEvents(gateOwner);
@@ -6073,6 +6403,10 @@
         magnitude:magnitude,contribution:magnitude,wealth:wealthMember,wealthContribution:wealthContribution,
         wealthExclusion:wealthKeys.length&&!wealthContribution?'duplicate-cause':null,status:rowStatus,exclusion:exclusion,
         recovery:!!e.recovery,mergedItems:[],mergedInto:[],coreGate:e.coreGate||null};
+      if(e.annualRoleCauses){
+        row.roleCandidateCauses=e.physicalCauses||[];
+        if(e.annualRoleCandidateGroup)row.roleCandidateGroup=e.annualRoleCandidateGroup;
+      }
       if(e.tomb)row.tomb=e.tomb;
       if(mergedTomb.length){
         row.mergedTomb=mergedTomb;
@@ -7245,7 +7579,7 @@
       var temporarySpecial=rule5Enabled&&annualCoreQualification(context)?.targetElement;
       var rule5=rule5Enabled&&!temporarySpecial;
       var w=annualWealthActions(base,luck,context,analysis,plainWealth,rule5);
-      var annual=applyLuckTone(compareOutlookContexts(base,context,analysis,true,rule5),analysis,base.pillars,year.gz,'annual',context);
+      var annual=applyLuckTone(compareOutlookContexts(base,context,analysis,true,rule5,luck),analysis,base.pillars,year.gz,'annual',context);
       var recurrence=analysis.specialPatternQualification?null:annualRecurrence(luck,context,analysis,annual,priorContext);
       annual=applyYearLuck(annual,analysis,base.pillars,luck.pillars.luck,year.gz,context,recurrence);
       var extra=annualCoreChange(base,context,priorContext,annual).concat(annualSealContinuity(base,context));

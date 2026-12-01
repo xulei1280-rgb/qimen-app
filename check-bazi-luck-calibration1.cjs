@@ -15,12 +15,18 @@ const historicalSource = () => execFileSync('git', ['show', baseline + ':bazi-en
 const normalize = value => JSON.stringify(value)?.replaceAll(version, oldVersion);
 const equal = (a, b) => normalize(a) === normalize(b);
 
+function preItem3AuditSource(source) {
+  const gate = 'var ordinaryAnnual=dynamicUse&&!before.annualFollowRegular&&!after.annualFollowRegular&&!after.currentSpecialDetail;';
+  assert(source.includes(gate), 'Annual split-role audit seam');
+  return source.replace(gate, 'var ordinaryAnnual=false;');
+}
+
 // The exact stage snapshots predate Item 4. Replay the current engine
 // with only that Y5 qualification skipped; the live change is audited separately.
 function preY5AuditSource(source) {
   const gate = 'if(!annualSettlement||special||ctx.annualFollowRegular)return facts(candidates);';
   assert(source.includes(gate), 'Annual Y5 qualification audit seam');
-  return source.replace(gate, 'return facts(candidates);')
+  return preItem3AuditSource(source).replace(gate, 'return facts(candidates);')
     .replace(/LUCK_OUTLOOK_VERSION='[^']+'/, "LUCK_OUTLOOK_VERSION='" + version + "'");
 }
 
@@ -286,4 +292,4 @@ function run() {
 }
 
 if (require.main === module) run();
-module.exports = { historicalYear, preY5AuditSource };
+module.exports = { historicalYear, preY5AuditSource, preItem3AuditSource };
