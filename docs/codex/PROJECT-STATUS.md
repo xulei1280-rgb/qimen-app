@@ -15,6 +15,7 @@ Use a dedicated module worktree when work must happen in parallel.
 ## Current Shared Baseline
 
 - Shared branch: `main`
+- 自用版八字年度引擎当前为 `luck-outlook-20261128.19`，轨 2 已收官。
 - 2026-11-07 基线确认：后续从 I 盘最新 `main` 开始。确认时为 `8753c85`，包含新格局喜用引擎和夏令时校正；此提交号是记录点，不锁定后续基线。
 - 本地已清理旧格局喜用备份及已合入的历史分支；有独有提交或未提交改动的旧分支仅保留资料，不作开发基线。下方历史交接提到的备份或分支不代表仍在原位置。
 - Project pages: Qimen homepage `index.html`; Bazi page `bazi.html`; Liuyao page `liuyao.html`; Ziwei page `ziwei.html`
@@ -26,6 +27,12 @@ Use a dedicated module worktree when work must happen in parallel.
 - Module rules: `AGENTS.md` and `docs/codex/modules/`
 
 ## Active Handoff
+
+### Bazi Annual Luck Calibration · Track 2 Closeout — 2026-12-03
+
+- 自用版 `main` 自 `00b7ad4`（.17）推进至 `luck-outlook-20261128.19`。2A 收紧常格非假从年度 LK-05 印承接三态判定，2B 仅在原有 Y5 作用边全部精确存活时免除误判失守。
+- 2C 经 3,300 年定向解剖确认无可豁免的失守，采用方案 0 结案（No-Op）。轨 2 最终版本为 .19。完整财轴（含 `mergedItems`）及 217 个门外年度逐字段零漂移。
+- 2A／2B 专项、3,300 年对照及桌面与移动 Edge 验收已签收。发布交接以白板定稿 `c9a790` 和验收卡 `c68c0d` 为准。
 
 ### 假从格回顾问答 V1 — 2026-12-03
 

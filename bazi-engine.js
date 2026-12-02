@@ -2964,7 +2964,7 @@
     var activationStatus=recheck&&recheck.specialLost.length?'特殊格运中受损':(recheck&&recheck.strictFormation&&(statusImproved||fromMain!==toMain)?'运中补格':(statusImproved?'条件改善':(statusWorsened||delta<0?'当前受阻':(delta>0?'发挥提升':'平运维持'))));
     return {gz:luckGz,ruleVersion:LUCK_RECHECK_VERSION,score:score,scoreLedger:scoreLedger,delta:delta,action:action,grade:current,natalGrade:analysis.patternLevelGrade,currentGrade:current,activationStatus:activationStatus,scope:'只调整当前大运发挥，不改写原局结构层次',fromStatus:fromStatus,toStatus:toStatus,fromMain:fromMain,toMain:toMain,conditionReview:recheck,text:'当前大运'+luckGz+'（'+activationStatus+'）：格局状态'+(fromStatus===toStatus?'维持'+fromStatus:'由'+fromStatus+'转为'+toStatus)+mainText+'，层次'+action+'为'+current+'；'+(reasons.length?unique(reasons).join('、'):'第五柱完整复核后未直接补足或破坏主格条件')+'。 原局层次保持'+analysis.patternLevelGrade+'不变。'};
   }
-  var LUCK_OUTLOOK_VERSION='luck-outlook-20261128.17';
+  var LUCK_OUTLOOK_VERSION='luck-outlook-20261128.19';
   var DEFAULT_WEALTH_EXTRA_WEIGHT=0.25;
   function outlookPending(reason){
     return {direction:'pending',assessment:'input-error',summary:reason,evidence:[],reservations:[],uncertainty:[reason],life:[],basis:'资料校验未通过'};
@@ -4695,6 +4695,20 @@
             a=a.filter(function(f){return retain(before,f);});
             b=b.filter(function(f){return retain(after,f);});
           }
+          // An uncertain group alone does not establish loss of an unchanged path.
+          if(annualOwnership&&!splitRole&&a.length&&!b.length&&allowed(after)){
+            var sA=element(after,from),tA=element(after,wx);
+            var sideAlive=function(g){
+              return !g.uncertain||g.usable&&g.roots.reduce(function(sum,r){return sum+(r.rootPower||0)},0)>=0.5-1e-9&&
+                !(g.internal||[]).some(function(t){return t.indexOf('未见可用通关或其他未损根，作用是否足够待核')>=0});
+            };
+            if((sA.uncertain||tA.uncertain)&&sA.present&&tA.present&&sideAlive(sA)&&sideAlive(tA)){
+              var rawAfter=stepFacts(flow(after,chains)).filter(function(f){return allowed(after,f.right)});
+              if(retain)rawAfter=rawAfter.filter(function(f){return retain(after,f)});
+              var exactKeys=new Set(rawAfter.map(function(f){return f.key}));
+              if(a.every(function(f){return exactKeys.has(f.key)}))a=[];
+            }
+          }
           var subject=from+action+(sign>0?'喜用':'忌')+wx,actionSign=action==='生'?sign:-sign;
           if(splitRole)bookRoleChanges(level,subject,a,b,actionSign);
           else difference(level,'Y5-role-action',subject,a,b,actionSign);
@@ -4916,6 +4930,20 @@
     var reserved=layers.slice(first+1).reduce(function(out,x){return out.concat(x)},[]).concat(legacyReference,legacy.reservations).filter(function(e){return !pickedKeys.has(outlookTaskKey(e));});
     return finish(Object.assign({},legacy,{direction:direction,evidence:picked,reservations:reserved,life:[],basis:'固定原局角色；实际作用与病药优先裁决'}));
   }
+  function annualCarrySealStates(ctx,loadNames,task){
+    if(task.state===null)return null;
+    var load=outlookGod(ctx,loadNames);
+    if(!load.present||!load.usable||load.uncertain)return null;
+    var seal=outlookGod(ctx,['正印','偏印']),body=outlookGod(ctx,['比肩','劫财']);
+    if(outlookLink(ctx,seal,body)!==null)return null;
+    // capacity already evaluated this task with sealSupport=false. A reachable
+    // usable seal bypasses its no-support blocks but cannot replace a clean day root.
+    var withSeal=(ctx.strengthScore.dimensions.roots.items||[]).some(function(root){
+      return root.usable!==false&&!root.transformedAway&&!outlookRootRestricted(root)&&!root.changedByGroup&&!root.changedByInteraction;
+    })?1:0;
+    return task.state===withSeal?null:[task.state,withSeal];
+  }
+
   function compareOutlookContexts(before,after,analysis,annualSettlement,rule5Enabled,annualLuck){
     if(analysis.useful&&analysis.patternDisease&&!analysis.specialPatternQualification){
       [before,after].forEach(function(ctx){if(!ctx.wealthChannel)ctx.wealthChannel=wealthChannelState(ctx,analysis);});
@@ -4927,7 +4955,7 @@
     var annualOwnership=ordinaryAnnual&&!(after.dynamicSpecials?.details?.length&&annualCoreQualification(after)?.targetElement);
     var rule5Tasks=rule5Enabled&&{before:outlookCore(before,analysis,rule5Enabled).tasks,
       after:outlookCore(after,analysis,rule5Enabled).tasks};
-    var evidence=[],reservations=[],uncertainty=[],risks=[],weakTaskGap;
+    var evidence=[],reservations=[],uncertainty=[],risks=[],weakTaskGap,sealUnresolvedIds=new Set();
     var states={1:'有效',0:'未采用或尚待补足','-1':'存在未解破坏'},ids=unique(left.tasks.concat(right.tasks).map(function(x){return x.id}));
     function evidenceItem(task,direction,text,beforeTask){
       var item={direction:direction,kind:task.ruleId==='LK-05'?'capacity':(task.ruleId==='LK-03'?'disease':'structure'),text:text,
@@ -5030,6 +5058,15 @@
         var loadNames={'carry-wealth':['正财','偏财'],'carry-output':['食神','伤官'],'carry-officer':['正官'],'carry-kill':['七杀']}[id]||[];
         var physical=function(ctx){return JSON.stringify((ctx.strengthScore.dimensions.roots.items||[]).map(function(x){return [x.pillar||x.position,x.branch,x.usable,outlookRootRestricted(x),x.changedByGroup,x.changedByInteraction,x.boundByCombine,x.transformedAway]}).concat([outlookGod(ctx,['正印','偏印']).signature,outlookGod(ctx,['比肩','劫财']).signature,outlookGod(ctx,loadNames).signature]))};
         if(physical(before)===physical(after)){uncertainty.push(task.label+'：仅旺衰数值或阈值发生变化，不独立裁决方向');return}
+        if(annualOwnership){
+          var aPos=annualCarrySealStates(before,loadNames,a)||[a.state],bPos=annualCarrySealStates(after,loadNames,b)||[b.state];
+          if(aPos.some(function(state){return bPos.includes(state);})){
+            sealUnresolvedIds.add(id);
+            var caveat=task.label+'：印路受限，承接条件是否改变仍待核实。';
+            reservations.push(Object.assign(evidenceItem(task,'neutral',caveat,a),{unresolvedCaveat:true,caveatText:caveat}));
+            return;
+          }
+        }
       }
       var better=b.state>a.state;
       var changed=evidenceItem(task,better?'positive':'negative',task.label+'：'+states[a.state]+' → '+states[b.state]+'；变化前：'+a.reason+'；变化后：'+b.reason,a);
@@ -5059,10 +5096,10 @@
       reservations.push(item);
       if(!stable)uncertainty.push(risk.message);
     });
-    var known=left.tasks.concat(right.tasks).some(function(x){return x.state!==null&&x.state!==0});
+    var known=left.tasks.concat(right.tasks).some(function(x){return !sealUnresolvedIds.has(x.id)&&x.state!==null&&x.state!==0});
     var examined=left.tasks.concat(right.tasks).some(function(x){return x.examined||x.state!==null&&x.state!==0});
     // An adopted path may remain incomplete on both sides without being unexamined or empty evidence.
-    if(!known&&!analysis.specialPatternQualification&&left.route===right.route)known=left.tasks.some(function(a){return a.assessed&&right.tasks.some(function(b){return b.id===a.id&&b.assessed&&a.signature===b.signature})});
+    if(!known&&!analysis.specialPatternQualification&&left.route===right.route)known=left.tasks.some(function(a){return !sealUnresolvedIds.has(a.id)&&a.assessed&&right.tasks.some(function(b){return b.id===a.id&&b.assessed&&a.signature===b.signature})});
     if(!known&&!evidence.length&&(!examined||!risks.length)){
       var fallback=examined?'主要任用条件已核对，但尚未确认整体作用':'尚未确认主要任用路径，不能把空证据当作持平';
       if(rule5Enabled&&!examined&&!uncertainty.length&&!risks.length)weakTaskGap={kind:'empty-task',reason:fallback};
@@ -5070,7 +5107,7 @@
     }
     var direction=uncertainty.length?'pending':(positive&&negative?'mixed':(positive?'positive':(negative?'negative':'neutral')));
     if(direction==='neutral'){
-      var checkedTasks=right.tasks.filter(function(x){return x.state!==null}),checked=checkedTasks.map(function(x){return x.label+'（'+states[x.state]+'）'});
+      var checkedTasks=right.tasks.filter(function(x){return x.state!==null&&!sealUnresolvedIds.has(x.id)}),checked=checkedTasks.map(function(x){return x.label+'（'+states[x.state]+'）'});
       evidence.push({direction:'neutral',kind:'stable',text:'同一口径核对后主要条件延续：'+checked.join('、'),life:'阶段发挥条件大体延续，原有优势和限制仍需关注。',ruleId:'LK-13',source:checkedTasks.length?checkedTasks[0].source:{title:'项目四项比较定义',url:''},conditions:unique(checked.concat(checkedTasks.reduce(function(out,x){return out.concat(x.conditions)},[]))),counterEvidence:unique(checkedTasks.reduce(function(out,x){return out.concat(x.counterEvidence)},[]))});
     }
     if(direction==='mixed')reservations.push({direction:'neutral',kind:'mixed',text:'救应结算后独立关键利弊仍并存，不用总分抵消',ruleId:'LK-11',life:''});

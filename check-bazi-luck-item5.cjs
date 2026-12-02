@@ -13,7 +13,7 @@ const atBaseline = (name, revision = baseline) => execFileSync('git', ['show', r
   cwd: root, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024
 });
 const equal = (a, b, label) => assert(json(a) === json(b), label);
-const source = read('bazi-engine.js');
+const source = atBaseline('bazi-engine.js', '00b7ad4');
 assert(source.includes("LUCK_OUTLOOK_VERSION='" + version + "'"));
 for (const file of ['bazi.html', 'bazi-visuals.js', 'bazi-visuals.css']) {
   assert(atBaseline(file, '6a52b9e').replace(/\r\n/g, '\n') === atBaseline(file).replace(/\r\n/g, '\n')

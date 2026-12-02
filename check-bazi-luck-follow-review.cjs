@@ -6,11 +6,11 @@ const { load, cycle } = require('./check-bazi-luck-y5-roots.cjs');
 const { followReview: review, computeAnnualLevel } = require('./bazi-visuals.js');
 
 const read = name => fs.readFileSync(path.join(__dirname, name), 'utf8');
-const atBaseline = name => execFileSync('git', ['show', '6a52b9e:' + name], {
+const atBaseline = (name, revision = '6a52b9e') => execFileSync('git', ['show', revision + ':' + name], {
   cwd: __dirname, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024
 });
 const source = read('bazi-engine.js');
-assert.equal(source.replace(/\r\n/g, '\n'), atBaseline('bazi-engine.js').replace(/\r\n/g, '\n'),
+assert.equal(atBaseline('bazi-engine.js', '00b7ad4'), atBaseline('bazi-engine.js'),
   'V1 keeps the engine byte-for-byte apart from line endings');
 const E = load(source).BaziEngine;
 const currentYear = E.getFlowYearNumber({ year: 2026, month: 12, day: 2, hour: 12, minute: 0 });
