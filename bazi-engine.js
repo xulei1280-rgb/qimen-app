@@ -2964,7 +2964,7 @@
     var activationStatus=recheck&&recheck.specialLost.length?'特殊格运中受损':(recheck&&recheck.strictFormation&&(statusImproved||fromMain!==toMain)?'运中补格':(statusImproved?'条件改善':(statusWorsened||delta<0?'当前受阻':(delta>0?'发挥提升':'平运维持'))));
     return {gz:luckGz,ruleVersion:LUCK_RECHECK_VERSION,score:score,scoreLedger:scoreLedger,delta:delta,action:action,grade:current,natalGrade:analysis.patternLevelGrade,currentGrade:current,activationStatus:activationStatus,scope:'只调整当前大运发挥，不改写原局结构层次',fromStatus:fromStatus,toStatus:toStatus,fromMain:fromMain,toMain:toMain,conditionReview:recheck,text:'当前大运'+luckGz+'（'+activationStatus+'）：格局状态'+(fromStatus===toStatus?'维持'+fromStatus:'由'+fromStatus+'转为'+toStatus)+mainText+'，层次'+action+'为'+current+'；'+(reasons.length?unique(reasons).join('、'):'第五柱完整复核后未直接补足或破坏主格条件')+'。 原局层次保持'+analysis.patternLevelGrade+'不变。'};
   }
-  var LUCK_OUTLOOK_VERSION='luck-outlook-20261128.16';
+  var LUCK_OUTLOOK_VERSION='luck-outlook-20261128.17';
   var DEFAULT_WEALTH_EXTRA_WEIGHT=0.25;
   function outlookPending(reason){
     return {direction:'pending',assessment:'input-error',summary:reason,evidence:[],reservations:[],uncertainty:[reason],life:[],basis:'资料校验未通过'};
@@ -3640,7 +3640,7 @@
     return {state:'虚透',roots:residual};
   }
   // Y1–Y8 are project arbitration policies; natal qualification and scores stay frozen.
-  function settleTemporalOutlook(before,after,analysis,legacy,annualSettlement,rule5Enabled,annualLuck){
+  function settleTemporalOutlook(before,after,analysis,legacy,annualSettlement,rule5Enabled,annualLuck,ordinaryAnnual,annualOwnership){
     if(!analysis.useful||legacy.assessment==='input-error')return legacy;
     var day=before.pillars.day[0],useful=analysis.useful||{},layers=[[],[],[],[],[],[]],checked=[],seen={};
     function actorKey(x){return [x.pillar,x.kind||'根',x.stem||x.text,x.god||''].join(':')}
@@ -3833,8 +3833,6 @@
     var mutualUses=primaries.filter(function(wx){
       return primaries.some(function(other){return ctrl[wx]===other||ctrl[other]===wx;});
     });
-    var ordinaryAnnual=dynamicUse&&!before.annualFollowRegular&&!after.annualFollowRegular&&!after.currentSpecialDetail;
-    var annualOwnership=ordinaryAnnual&&!(after.dynamicSpecials?.details?.length&&annualCoreQualification(after)?.targetElement);
     var weakSupport=ordinaryAnnual&&before.strength==='偏弱';
     var separateRoles=ordinaryAnnual&&(weakSupport||mutualUses.length>0);
     var earthBurial=(analysis.elementPhenomena||[]).some(function(x){return x.name==='土厚埋金';});
@@ -3867,6 +3865,18 @@
     function note(rule,subject,reason,a,b){
       settlementNotes.push({ruleId:rule,taskId:subject,direction:'neutral',kind:'qualification',text:reason,before:a,after:b,conditions:[],counterEvidence:[],life:''});
     }
+    function medicineActor(step){
+      return !/^(正官|七杀)$/.test(step.left.god);
+    }
+    function replacementTerminal(step){
+      return medicineActor(step)&&(step.right.god==='日主'||
+        /^(食神|伤官)$/.test(step.left.god)&&step.right.god==='七杀'&&step.key.split('>')[1]==='制');
+    }
+    function alternativeTerminal(ctx,tasks,steps,subject){
+      return steps.some(replacementTerminal)||(ctx.patternDisease.items||[]).some(function(item){
+        return item.family===subject&&medicineFacts(item).some(replacementTerminal);
+      })||tasks.some(function(task){return /^(food-kill|hurt-kill|blade-kill)$/.test(task.id)&&task.state===1;});
+    }
     function compareReplacement(subject,a,b,rawB){
       var excluded={};
       newFacts(b,rawB).forEach(function(f){
@@ -3875,10 +3885,31 @@
       });
       var sa=medicineRouteStrength(before,a,excluded),sb=medicineRouteStrength(after,b,excluded),direction=compareMedicineStrength(sa,sb);
       if(supportLossSuppressed(b,rawB))direction=direction==='negative'?'neutral':direction==='mixed'?'positive':direction;
+      var terminalChange=false;
+      if(annualOwnership&&/承载/.test(subject)&&direction==='mixed'){
+        var aClosed=a.some(replacementTerminal),bClosed=b.some(replacementTerminal);
+        var am=a.filter(medicineActor),bm=b.filter(medicineActor);
+        if(aClosed!==bClosed){
+          var losing=aClosed?after:before, side=aClosed?'after':'before';
+          var tasks=legacy.review[side+'Tasks'].concat(legacy.rule5Tasks?.[side]||[]);
+          if(!alternativeTerminal(losing,tasks,aClosed?rawB:a,subject)){
+            direction=aClosed?'negative':'positive';
+            terminalChange=true;
+          }
+        }else if(aClosed&&(am.length!==a.length||bm.length!==b.length)){
+          var medicineBefore=medicineRouteStrength(before,am,excluded),medicineAfter=medicineRouteStrength(after,bm,excluded);
+          var medicineDirection=compareMedicineStrength(medicineBefore,medicineAfter);
+          if(medicineDirection!=='mixed'){sa=medicineBefore;sb=medicineAfter;direction=medicineDirection;}
+        }
+        if(terminalChange){
+          sa=medicineRouteStrength(before,am,excluded);
+          sb=medicineRouteStrength(after,bm,excluded);
+        }
+      }
       function describe(s){return s.elements.map(function(x){return x.element+'（透干'+x.visible+'、'+(x.command?'得令':'未得令')+'、未损根'+x.roots+'、'+(x.effective===null?'五行合计不参与':'有效五行'+x.effective)+'）'}).join('、')}
       var text='同一承载需求的替代药路：'+describe(sa)+' → '+describe(sb)+'；'+{
         positive:'药力增强',negative:'药力减弱',mixed:'根、透或得令的变化方向有分歧',neutral:'可核药力相近'
-      }[direction]+'。';
+      }[direction]+(terminalChange?'。对应承载终端仅一侧已接通。':'。');
       comparisonNotes.push({subject:subject,before:sa,after:sb,direction:direction});
       note('Y3-replacement-medicine',subject,text,sa,sb);
       (direction==='mixed'?['positive','negative']:direction==='neutral'?[]:[direction]).forEach(function(side){
@@ -4891,6 +4922,9 @@
     }
     // Preserve previously booked layers while verifying additional annual edges.
     var left=outlookCore(before,analysis),right=outlookCore(after,analysis);
+    var dynamicUse=annualSettlement&&!analysis.specialPatternQualification;
+    var ordinaryAnnual=dynamicUse&&!before.annualFollowRegular&&!after.annualFollowRegular&&!after.currentSpecialDetail;
+    var annualOwnership=ordinaryAnnual&&!(after.dynamicSpecials?.details?.length&&annualCoreQualification(after)?.targetElement);
     var rule5Tasks=rule5Enabled&&{before:outlookCore(before,analysis,rule5Enabled).tasks,
       after:outlookCore(after,analysis,rule5Enabled).tasks};
     var evidence=[],reservations=[],uncertainty=[],risks=[],weakTaskGap;
@@ -4911,6 +4945,35 @@
     function addRisk(a,b){
       var task=b||a;
       risks.push({task:task,before:a,after:b,message:task.label+'：轻重、任用或救应尚未确认；变化前：'+(a?a.reason:'未见对应实际作用')+'；变化后：'+(b?b.reason:'未见对应实际作用')});
+    }
+    function unchangedSealSource(a,b){
+      if(!annualOwnership||left.family!=='印'||a.state!==null||b.state!==null||a.reason!==b.reason||
+        JSON.stringify(a.possibleStates)!==JSON.stringify(b.possibleStates))return false;
+      var pressure=a.id==='seal-source'?'K':a.id==='officer-seal'?'O':null;
+      if(!pressure)return false;
+      var oldBody=left.tasks.find(function(t){return t.id==='seal-body';});
+      var newBody=right.tasks.find(function(t){return t.id==='seal-body';});
+      if(oldBody?.state!==1||newBody?.state!==1||oldBody.reason!==newBody.reason)return false;
+      var captured=a.actorGroups,current=b.actorGroups;
+      if(captured.W.usable||current.W.usable||!captured.I.usable||!current.I.usable||captured.I.uncertain||current.I.uncertain||
+        !captured[pressure].uncertain||!current[pressure].uncertain||captured[pressure].usable!==current[pressure].usable)return false;
+      function actors(ctx,names){
+        return names.flatMap(function(name){
+          var p=ctx.profiles[name]||{};
+          return (p.stemEntries||[]).concat(p.branchEntries||[]);
+        });
+      }
+      function status(list){
+        return JSON.stringify(list.filter(function(x){return NATAL_PILLAR_KEYS.includes(x.pillar);}).map(function(x){
+          return [annualActorKey(x),x.usable!==false,x.effect||null,!!x.boundByCombine,!!x.transformedAway,
+            !!x.branch&&outlookRootRestricted(x)];
+        }).sort());
+      }
+      return ['I',pressure].every(function(key){
+        var old=captured[key],now=current[key],entries=actors(after,now.names);
+        return old.command===now.command&&status(actors(before,old.names))===status(entries)&&
+          (key==='I'||entries.every(function(x){return NATAL_PILLAR_KEYS.includes(x.pillar);}));
+      });
     }
     ids.forEach(function(id){
       if(outlookKillPath(id,rule5Enabled)&&left.tasks.some(function(x){return x.id==='handle-kill'})&&right.tasks.some(function(x){return x.id==='handle-kill'}))return;
@@ -4940,7 +5003,7 @@
       }
       if(a.auxiliary&&b.auxiliary){reservations.push(evidenceItem(task,'neutral',task.label+'：未证实影响主要任用，作为辅助条件保留；'+task.reason));return}
       if(a.state===null||b.state===null){
-        if(a.signature===b.signature)reservations.push(evidenceItem(task,'neutral',task.label+'：未定条件在两侧相同，不据此制造升降；'+task.reason));
+        if(a.signature===b.signature||unchangedSealSource(a,b))reservations.push(evidenceItem(task,'neutral',task.label+'：未定条件在两侧相同，不据此制造升降；'+task.reason));
         else addRisk(a,b);
         return;
       }
@@ -5019,7 +5082,7 @@
     var focus=risks.length?risks[0].task.id:'';
     var subject=/^carry-/.test(focus)?'自身基础与可用支持能否承接当前压力':(/kill/.test(focus)?'任务压力能否得到有效承接':(/wealth|sharing/.test(focus)?'资源转化、分配与自身支持能否配合':(/seal/.test(focus)?'学习与支持资源能否有效发挥作用':(/output|food|hurt/.test(focus)?'表达产出能否得到有效承接':'主要助力能否形成实际作用'))));
     var summary=assessment==='conditional'?(positive&&negative?'已有独立助益与牵制，整体表现还取决于':(positive?'已有改善依据，整体表现还取决于':(negative?'已有受阻依据，整体表现还取决于':'整体表现取决于')))+subject+'。':(assessment==='unsupported'?'当前规则尚不足以归纳这个组合的整体方向。':'');
-    return settleTemporalOutlook(before,after,analysis,{direction:direction,tendency:tendency,assessment:assessment,summary:summary,possibleDirections:assessment==='unsupported'?[]:possibleDirections,evidence:evidence,reservations:reservations,uncertainty:unique(uncertainty),life:unique(evidence.map(function(x){return x.life}).filter(Boolean)),basis:'实际任用路径、反证与救应结算',review:{beforeRoute:left.route,afterRoute:right.route,beforeTasks:left.tasks,afterTasks:right.tasks},...(weakTaskGap?{weakTaskGap:weakTaskGap}:{}),...(rule5Tasks?{rule5Tasks:rule5Tasks}:{})},annualSettlement,rule5Enabled,annualLuck);
+    return settleTemporalOutlook(before,after,analysis,{direction:direction,tendency:tendency,assessment:assessment,summary:summary,possibleDirections:assessment==='unsupported'?[]:possibleDirections,evidence:evidence,reservations:reservations,uncertainty:unique(uncertainty),life:unique(evidence.map(function(x){return x.life}).filter(Boolean)),basis:'实际任用路径、反证与救应结算',review:{beforeRoute:left.route,afterRoute:right.route,beforeTasks:left.tasks,afterTasks:right.tasks},...(weakTaskGap?{weakTaskGap:weakTaskGap}:{}),...(rule5Tasks?{rule5Tasks:rule5Tasks}:{})},annualSettlement,rule5Enabled,annualLuck,ordinaryAnnual,annualOwnership);
   }
   function outlookTaskKey(e){return (e.ruleId||'')+':'+(e.taskId||'')}
   function pendingOutlookEvidence(e){
@@ -6355,9 +6418,16 @@
       return ((a.ruleId||'')+':'+(a.taskId||'')+':'+(a.text||'')).localeCompare((b.ruleId||'')+':'+(b.taskId||'')+':'+(b.text||''));
     });
     var replacementGroups=annualReplacementGroups(candidates);
-    var uncertainReplacements=unique(candidates.filter(function(e){
+    var replacementChoices=new Map();
+    candidates.filter(function(e){
       return e.mixedReplacement&&(e.direction==='positive'||e.direction==='negative')&&!e.legacyReference&&!pendingOutlookEvidence(e);
-    }).map(function(e){return replacementGroups.get(e);}));
+    }).forEach(function(e){
+      var group=replacementGroups.get(e);
+      if(!replacementChoices.has(group))replacementChoices.set(group,new Set(reviewOwnership?[0]:[-1,0,1]));
+      if(reviewOwnership&&(e.annualRoleCauses||e.physicalCauses||[]).length)replacementChoices.get(group).add(e.direction==='positive'?1:-1);
+    });
+    var uncertainReplacements=Array.from(replacementChoices).filter(function(pair){return pair[1].size>1;})
+      .map(function(pair){return [pair[0],Array.from(pair[1]).sort()];});
     var owners=new Map(),wealthOwners=new Set(),paidWealthActions=new Map(),ledger=[],tombGroups=current.annualTomb&&current.annualTomb.groups||[];
     var supportEvents=new Set(candidates.filter(function(e){
       return e.groundedSupport&&e.direction==='positive';
@@ -7904,10 +7974,10 @@
         return;
       }
       hadMixedReplacement=true;
-      var combos=groups.reduce(function(acc,group){
+      var combos=groups.reduce(function(acc,pair){
         var next=[];
-        [-1,0,1].forEach(function(val){
-          acc.forEach(function(m){next.push(Object.assign({},m,{[group]:val}));});
+        pair[1].forEach(function(val){
+          acc.forEach(function(m){next.push(Object.assign({},m,{[pair[0]]:val}));});
         });
         return next;
       },[{}]);

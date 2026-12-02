@@ -45,7 +45,7 @@ const production = source.replace(original, '');
 assert(!/\b(?:cohortIndex|fakeFollowLocks|birthDateLock)\b/i.test(production));
 const pillar = '[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]';
 assert(!new RegExp("['\"]" + pillar + "(?:[ ,/|·]*" + pillar + "){5}['\"]").test(production));
-assert(read('bazi.html').includes('<script src="bazi-engine.js?v=luck-20261128.16"></script>'));
+assert(read('bazi.html').includes('<script src="bazi-engine.js?v=luck-20261128.17"></script>'));
 
 function profile(engine, [year, month, day, hour, minute, gender], solar) {
   return engine.createBaziProfile({ input: { year, month, day, hour, minute }, gender, useTrueSolar: solar,

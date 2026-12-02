@@ -27,6 +27,13 @@ Use a dedicated module worktree when work must happen in parallel.
 
 ## Active Handoff
 
+### Bazi Annual Luck Calibration · Item 5 False-Pending Convergence — 2026-12-02
+
+- 自用版 `main` 基线 `3174897`（`luck-outlook-20261128.16`）推进至 `luck-outlook-20261128.17`（`bazi.html?v=luck-20261128.17`），严格隔离在常格非假从年度主账本（`annualOwnership`／`reviewOwnership`），打赏版、`bazi-visuals.js`/`.css`、原局 720 组、18 条奇门基线、四／五柱与 `increment`/`previousYear`、假从 80 年、狼王 100 年、真／临时特殊格 22 年、财轴 `0.25W`/`w=0`、`0.70`/`0.35` 门槛、三档力度及 `0.5` 近合系数均冻结未动。
+- 本轮项 5 收口 3 类常格假待判与单边错扩分支：(1) `5A-1a` 在年度 `replacementMedicine` 引入 `medicineActor`、`replacementTerminal` 与 `alternativeTerminal`（联动 `after.patternDisease` 保 `#98/2012` 合绊阻塞识别），拦截把半链或异终点误算成可替代路径；(2) `5A-1b` 在 `annualOwnership && /承载/ && direction==='mixed'` 下剔除 `正官`/`七杀` 压力方混入 `medicineRouteStrength`，并收窄 `reviewOwnership` 下 `replacementChoices` 单边 `mixed` 空增强（保留 `#52/1972` 两条物理分支及 `#42/2001` `[-2, 0]` 幅度，小蔓 `2027` 实收 `-3`）；(3) 窄版 `5B-1` 仅在 `印` 轴且未决任务全属 `seal-source`/`officer-seal`、前后 `seal-body` 均已确立且前后主路径未退化时免除 `missing-evidence` 误挂（`#32/1959, 1960, 1963` 归 `0` 并保留未决说明）；`5A-2`（老王 `2052` 等）、`色魔/2044`、`0.70`/`0.35` 仅分数 `mixed`（小蔓 `2083` 等）与其余 44 年真实缺证按约定延后保留。
+- 3,300 年对照与 15 项原生检查全部通过（`bazi-engine.js` SHA-256 `ce3fd78f98393be7fb8e486f988ccd20e3873a48adaecb05bae0d2fc9c8abd4d`）：固定 2,400 年情景 `2,995→2,906`、待判 `165→146`（解 19：`5A-1a` 9 年、`5A-1b` 6 年、`#52/1972` 1 年、`5B-1` 3 年）、已知区间收紧 16 年、单边模式收窄 20 年；实盘 900 年情景 `1,283→1,241`、待判 `69→63`（李云茂解 6 年）、已知区间收紧 13 年（小蔓 `2027` + 李云茂 12 年）、单边模式收窄 2 年；新增待判 `0`、正负翻转 `0`、旧实盘曲线 14 年零漂移；老王 `2067 +4`、香肠 `2024 -1`、李云茂 `2026 -4`、狼王 `2016/2017 +3` 等锚点稳守；新增 `check-bazi-luck-item5.cjs`（并锁定 `check-bazi-luck-track1.cjs` 至 `3174897`、更新 `check-bazi-page.js` 盛夏盘 `辛亥/2073` `-2.25` 与缓存键），全套 15 项检查退 `0`，经 Antigravity 复核签收并按用户授权提交推送至 `main`。
+- 后续待用户择一授权推进：轨 2 首项（`g.uncertain` 印有余根却被 `LK-05` `null→false` 判失承接瀑布）、狼王／假从格回顾问答（双线固定选择题定默认情景）、偏弱盘扩查与项 5 延后观察项（`5A-2` 及六柱仅分数 `mixed`）、第三阶段展示与通俗文案简化。
+
 ### Bazi Annual Luck Calibration · Track 1 Dedup Closeout — 2026-12-02
 
 - 自用版 `main` 基线 `bdfe392`（`luck-outlook-20261128.15`）推进至 `luck-outlook-20261128.16`（`bazi.html?v=luck-20261128.16`），严格隔离在常格非假从年度主账本（`annualOwnership`／`reviewOwnership`），打赏版、`bazi-visuals.js`/`.css`、原局 720 组、假从 80 年、狼王 100 年、真／临时特殊格 22 年、财轴 `0.25W`/`w=0`、三档力度及 `0.5` 近合系数均冻结未动。

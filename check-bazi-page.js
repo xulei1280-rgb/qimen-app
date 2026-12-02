@@ -303,7 +303,7 @@ const qimen = fs.readFileSync('qimen.js', 'utf8');
 const shensha = fs.readFileSync('bazi-shensha.js', 'utf8');
 const engine = fs.readFileSync('bazi-engine.js', 'utf8');
 assert(html.includes('<script src="birth-time.js?v=20261107.1"></script>'), 'bazi page should load the birth-time helper');
-assert(/src="bazi-shensha\.js\?v=20261122\.1"><\/script>\s*<script src="bazi-engine\.js\?v=luck-20261128\.16"/.test(html), 'bazi page should load shared rules before the updated engine');
+assert(/src="bazi-shensha\.js\?v=20261122\.1"><\/script>\s*<script src="bazi-engine\.js\?v=luck-20261128\.17"/.test(html), 'bazi page should load shared rules before the updated engine');
 assert(html.includes('src="bazi-visuals.js?v=20261127.1" defer') &&
   html.includes('href="bazi-visuals.css?v=20261127.1"'), 'trend chart and styles use the current cache version');
 const defaultFormMatch = html.match(/function resetBaziFormToNow\(\)[\s\S]*?\n}/);
@@ -1866,7 +1866,7 @@ const outlookYearRows = Array.from({ length: 10 }, (_, index) => ({ year: 2020 +
 const outlookInputSnapshot = JSON.stringify(outlookConditionChart);
 const outlookHelp = outlookEngine.evaluateLuckOutlook(outlookConditionChart, '壬寅', '庚午', outlookYearRows);
 // Legacy state-rank expectations are replaced by independently specified causal cases.
-assert(outlookHelp.ruleVersion === 'luck-outlook-20261128.16', 'the revised causal rules must be versioned');
+assert(outlookHelp.ruleVersion === 'luck-outlook-20261128.17', 'the revised causal rules must be versioned');
 assert(outlookHelp.natal.evidence.every(item => item.ruleId && item.source && Array.isArray(item.conditions)), 'every direction must carry its rule, source and actual conditions');
 assert(outlookHelp.natal.evidence.every(item => item.kind !== 'useful' && !item.text.includes('已破转为')), 'rank or generic element changes must not create a direction');
 const sameOutlook = outlookEngine.evaluateLuckOutlook(outlookConditionChart, '壬寅', '壬寅', []);
@@ -2829,10 +2829,10 @@ assert(JSON.stringify(outlookEngine.evaluateLuckOutlook(staleScoreChart, '壬寅
     '2033 deduplicates the same wood-root contact and keeps both Tier 2 actions and independent soil movement');
   for(const [luck,year] of [['辛亥',2073]]) {
     const y=entry(summer,luck,year), m=y.wealthMerge;
-    assert(!y.comprehensiveRange.pending&&y.comprehensiveRange.guaranteed===0&&
-      m.wealthApplied&&m.combinedRange.direction==='negative'&&m.combinedRange.guaranteed===-0.25&&
-      m.combinedRange.reason==='bounded-magnitude'&&y.scenarios[m.selectedIndex].appliedTotal===-0.25,
-      'a one-sided base range merges to the least-negative realized total at '+year);
+    assert(!y.comprehensiveRange.pending&&y.comprehensiveRange.guaranteed===-2&&
+      m.wealthApplied&&m.combinedRange.direction==='negative'&&m.combinedRange.guaranteed===-2.25&&
+      m.combinedRange.reason==='bounded-magnitude'&&y.scenarios[m.selectedIndex].appliedTotal===-2.25,
+      'the half-chain loses its fictitious gain and the remaining one-sided range merges to the least-negative realized total at '+year);
   }
   for(const [luck,year] of [['辛亥',2070]]) {
     assert(entry(summer,luck,year).wealth.direction==='pending', 'wealth still treats a neutral/nonzero split as pending at '+year);

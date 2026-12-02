@@ -6,22 +6,21 @@ const { load, cycle, profile, json, value, anchors } = require('./check-bazi-luc
 const { withLiveLedger, checkLiveLedger } = require('./check-bazi-luck-item3.cjs');
 
 const baseline = 'bdfe392';
+const signedTrack1 = '3174897';
 const root = __dirname;
-const read = name => fs.readFileSync(path.join(root, name), 'utf8');
-const previousSource = execFileSync('git', ['show', baseline + ':bazi-engine.js'], {
+const at = (commit, file) => execFileSync('git', ['show', commit + ':' + file], {
   cwd: root, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024
 });
-const currentSource = read('bazi-engine.js');
+// Keep the Track 1 release comparison intact. Item 5 compares the live engine with this release.
+const previousSource = at(baseline, 'bazi-engine.js');
+const currentSource = at(signedTrack1, 'bazi-engine.js');
 const previous = load(withLiveLedger(previousSource));
 const current = load(withLiveLedger(currentSource));
 const equal = (a, b, label) => assert.equal(json(a), json(b), label);
 const version = 'luck-outlook-20261128.16';
 assert(currentSource.includes("LUCK_OUTLOOK_VERSION='" + version + "'"));
 for (const file of ['bazi.html', 'bazi-visuals.js', 'bazi-visuals.css']) {
-  const before = execFileSync('git', ['show', baseline + ':' + file], {
-    cwd: root, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024
-  });
-  assert(read(file).replace(/\r\n/g, '\n') === before.replace(/\r\n/g, '\n')
+  assert(at(signedTrack1, file).replace(/\r\n/g, '\n') === at(baseline, file).replace(/\r\n/g, '\n')
     .replace('bazi-engine.js?v=luck-20261128.15', 'bazi-engine.js?v=luck-20261128.16'), file + ' only engine cache may change');
 }
 
