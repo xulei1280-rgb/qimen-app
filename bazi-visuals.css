@@ -1219,3 +1219,118 @@
   background: linear-gradient(90deg, var(--bzv-gold-deep), var(--bzv-gold));
   transition: width 120ms ease-out;
 }
+
+.bzv-luck-controls {
+  gap: 6px;
+}
+
+.bzv-follow-toolbar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-right: 8px;
+  margin-right: 2px;
+  border-right: 1px solid rgba(110, 84, 44, 0.16);
+}
+
+.bzv-follow-status {
+  margin: 0;
+  padding: 6px 14px;
+  border-bottom: 1px solid rgba(110, 84, 44, 0.08);
+  background: rgba(251, 250, 247, 0.35);
+  color: var(--pm-muted, var(--muted, #647269));
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.bzv-follow-status.is-alert {
+  color: #8b3a2e;
+  background: rgba(181, 67, 55, 0.06);
+}
+
+.bzv-follow-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.bzv-follow-gate {
+  box-sizing: border-box;
+  width: min(100%, 38rem);
+  min-height: 15rem;
+  margin-inline: auto;
+  padding: 1.5rem clamp(0.75rem, 5vw, 2rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  text-align: center;
+}
+
+.bzv-follow-gate h3,
+.bzv-follow-gate p { margin: 0; }
+.bzv-follow-gate .bzv-follow-actions { justify-content: center; }
+.bzv-follow-gate .bzv-btn { min-height: 44px; }
+.bzv-follow-gate .bzv-follow-gate-hint { font-size: 0.8125rem; color: var(--pm-muted, #647269); }
+.bzv-follow-gate .bzv-follow-gate-alert { font-size: 0.875rem; color: #8b3a2e; }
+
+.bzv-follow-summary {
+  color: var(--pm-ink, #263d34);
+  font-size: 0.875rem;
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--pm-line, #dce2da);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.bzv-follow-summary p { margin: 0.25rem 0; }
+.bzv-follow-summary summary { cursor: pointer; }
+#bzvFollowSummary { margin: 8px 14px 0; }
+
+@media (max-width: 760px) {
+  .bzv-follow-toolbar {
+    padding-right: 0;
+    margin-right: 0;
+    border-right: 0;
+  }
+  .bzv-follow-status {
+    padding: 6px 10px;
+  }
+  #bzvFollowSummary {
+    margin: 6px 10px 0;
+  }
+}
+
+.bzv-follow-dialog {
+  box-sizing: border-box;
+  width: min(40rem, calc(100% - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  padding: clamp(1rem, 4vw, 1.5rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--pm-line, #dce2da);
+  border-radius: 14px;
+  background: var(--pm-paper, #fffdf8);
+  color: var(--pm-ink, #263d34);
+}
+
+.bzv-follow-dialog::backdrop { background: #202c26; }
+#resultArea[data-follow-review-open] { visibility: hidden; }
+
+.bzv-follow-dialog h2 { margin: 0 0 0.75rem; }
+.bzv-follow-dialog fieldset {
+  min-inline-size: 0;
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--pm-line, #dce2da);
+  border-radius: 8px;
+}
+.bzv-follow-dialog fieldset p { margin: 0 0 0.25rem; }
+.bzv-follow-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.bzv-follow-options label { display: flex; align-items: center; gap: 0.35rem; min-height: 44px; cursor: pointer; }
+.bzv-follow-dialog .bzv-btn { min-height: 44px; }
+.bzv-follow-result { padding-inline-start: 1.25rem; }
+.bzv-follow-result li + li { margin-top: 0.5rem; }

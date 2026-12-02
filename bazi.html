@@ -956,7 +956,7 @@ body.keyboard-input .result-area,body.keyboard-input .editor-panel{animation:non
 <link rel="stylesheet" href="premium-base.css?v=20261101.2">
 <link rel="stylesheet" href="bazi-premium.css?v=20261122.1">
 <link rel="stylesheet" href="birth-date-input.css?v=20261122.2">
-<link rel="stylesheet" href="bazi-visuals.css?v=20261127.1">
+<link rel="stylesheet" href="bazi-visuals.css?v=20261203.2">
 </head>
 <body>
 <a class="skip-link" href="#homeTabs">跳到排盘与记录</a>
@@ -1088,7 +1088,7 @@ body.keyboard-input .result-area,body.keyboard-input .editor-panel{animation:non
 <script src="premium-base.js?v=20261101.2" defer></script>
 <script src="bazi-premium.js?v=20261108.6-standard-copy" defer></script>
 <script src="bazi-glossary.js?v=20261122.3" defer></script>
-<script src="bazi-visuals.js?v=20261127.1" defer></script>
+<script src="bazi-visuals.js?v=20261203.2" defer></script>
 <script>
 var currentBazi=null;
 var currentBaziView='structure';
@@ -1354,6 +1354,7 @@ function editCurrentBaziInput(){
   if(!currentBazi)return;
   fillBaziFormFromData(currentBazi);
   editingActiveRecord=!!activeBaziRecordId;
+  baziFollowEditingBirth=true;
   showBaziHome('form');
   document.getElementById('entryPanel').open=true;
   window.scrollTo({top:0,behavior:window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
@@ -1502,8 +1503,11 @@ function buildBazi(){
   if(blockBaziAiMutation())return false;
   var nextBazi;
   try{nextBazi=calculateBazi()}catch(error){alert(error.message);return false}
-  var sameBirth=editingActiveRecord&&currentBazi&&baziChartFingerprint(currentBazi,false)===baziChartFingerprint(nextBazi,false);
+  var previousBirth=baziChartFingerprint(currentBazi,false),nextBirth=baziChartFingerprint(nextBazi,false);
+  var sameBirth=editingActiveRecord&&currentBazi&&previousBirth===nextBirth;
   if(editingActiveRecord&&!sameBirth&&aiHistory.length&&!confirm('出生信息已改变，重新排盘将清空这张命盘的旧 AI 问答。继续吗？'))return false;
+  baziFollowEditedChart=baziFollowEditingBirth&&previousBirth!==nextBirth?nextBazi:null;
+  baziFollowEditingBirth=false;
   baziAiRequestSeq++;
   clearBaziAiPending();
   var editedRecordId=editingActiveRecord?activeBaziRecordId:null;
@@ -1531,6 +1535,7 @@ function newBaziChart(){
   if(!confirmLeaveBazi())return;
   baziAiRequestSeq++;
   currentBazi=null;activeBaziRecordId=null;editingActiveRecord=false;baziRecordSaveFailed=false;
+  baziFollowEditingBirth=false;baziFollowEditedChart=null;
   aiHistory=[];aiCollapsed={};resetLuckSelection();
   document.getElementById('resultArea').innerHTML='';
   resetBaziFormToNow();
@@ -4255,6 +4260,240 @@ function baziChartFingerprint(data,includeName){
   var time=data.time||{};
   return JSON.stringify([includeName===false?'':data.person,data.gender,time.input,time.used,time.enabled,!!time.daylightSaving,time.enabled&&time.location,data.pillars]);
 }
+var BAZI_FOLLOW_STORAGE='bazi_follow_review_v1';
+var baziFollowState=null,baziFollowPreferences=null,baziFollowDamaged=false;
+var baziFollowEditingBirth=false,baziFollowEditedChart=null;
+var baziFollowSeenKeys=new Set();
+
+function readBaziFollowPreferences(){
+  if(baziFollowPreferences)return baziFollowPreferences;
+  baziFollowPreferences=Object.create(null);
+  var raw;
+  try{raw=localStorage.getItem(BAZI_FOLLOW_STORAGE)}catch(error){return baziFollowPreferences}
+  if(raw===null)return baziFollowPreferences;
+  try{
+    var parsed=JSON.parse(raw);
+    if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new Error('invalid follow preferences');
+    Object.assign(baziFollowPreferences,parsed);
+  }catch(error){baziFollowDamaged=true}
+  return baziFollowPreferences;
+}
+
+function baziFollowExposure(state,scope,mark){
+  var key=BAZI_FOLLOW_STORAGE+JSON.stringify([state.stamp.birthKey,scope]);
+  if(mark)baziFollowSeenKeys.add(key);
+  try{
+    if(mark)sessionStorage.setItem(key,'1');
+    else if(sessionStorage.getItem(key)==='1')return true;
+  }catch(error){}
+  return baziFollowSeenKeys.has(key);
+}
+
+function setBaziFollowView(state,branch,source,visual){
+  if(state!==baziFollowState)return;
+  state.branch=branch;
+  state.source=source;
+  state.needsReview=false;
+  if(baziFollowEditedChart===state.data)baziFollowEditedChart=null;
+  if(branch!=='dual')baziFollowExposure(state,'routes',true);
+  readBaziFollowPreferences()[state.stamp.birthKey]={...state.stamp,branch:branch,source:source};
+  try{
+    localStorage.setItem(BAZI_FOLLOW_STORAGE,JSON.stringify(baziFollowPreferences));
+    baziFollowDamaged=false;
+  }catch(error){}
+  BaziVisuals.renderLuckSection(visual,currentBazi);
+  visual.querySelector('[data-follow-branch="'+branch+'"]')?.focus({preventScroll:true});
+}
+
+function baziFollowPickButtons(reviewed,gate){
+  var labels=BaziVisuals.followReview.labels;
+  var emphasized=reviewed&&!reviewed.exposed?(reviewed.recommended||'dual'):null;
+  return Object.entries({...labels,dual:'双线原判'}).map(([branch,label])=>{
+    var primary=branch===emphasized||!reviewed&&branch!=='dual';
+    var caption=branch===emphasized?(branch==='dual'?'按建议画图：':'按推荐画图：')+label:
+      branch==='dual'?'先看双线原判':'按 '+label+' 画图';
+    return '<button type="button" class="bzv-btn'+(primary?' bzv-btn-primary':'')+'" '+
+      (gate?'data-follow-gate-pick':'data-follow-pick')+'="'+branch+'">'+esc(caption)+'</button>';
+  }).join('');
+}
+
+function baziFollowReviewSummary(checked){
+  var result=checked.result;
+  var summary=result.branch?'核对支持 '+BaziVisuals.followReview.labels[result.branch]+'。':
+    ({conflict:'选线答案方向有冲突。',insufficient:'明确支持某一路的选线答案不足两道。',
+      'same-decade':'明确支持某一路的选线答案只来自一步大运。',holdout:'留出题未明确支持同一路。'}[result.reason]||'未能确认一路。');
+  return summary+(checked.exposed?' 已看过对照，本次仅供复核参考。':result.branch?'':' 建议先看双线原判。');
+}
+
+function renderBaziFollowGate(gate,state,visual){
+  var checked=state.lastReview;
+  var alert=state.needsReview?'<p class="bzv-follow-gate-alert" role="status">上次视角已失效，请重新核对。</p>':'';
+  if(!state.deck.length){
+    gate.innerHTML=alert+'<h3>选一个视角查看走势</h3><p>'+esc(state.unavailable)+'</p>'+
+      '<div class="bzv-follow-actions">'+baziFollowPickButtons(null,true)+'</div>'+
+      '<p class="bzv-follow-gate-hint">可以随时用上方按钮切换视角。</p>';
+  }else if(checked){
+    gate.innerHTML=alert+'<h3>核对完成，选一个视角画图</h3><p>'+esc(baziFollowReviewSummary(checked))+'</p>'+
+      '<div class="bzv-follow-actions">'+baziFollowPickButtons(checked,true)+
+      '<button type="button" class="bzv-btn" data-follow-gate-start>重新回顾问答</button></div>';
+  }else{
+    gate.innerHTML=alert+'<h3>先回顾几段经历，再决定怎么看</h3>'+
+      '<p>这张盘用两种方法看，同一年可能得出相反的走势。可以先回想几个已经过去的年份，再决定想看哪一路。</p>'+
+      '<div class="bzv-follow-actions"><button type="button" class="bzv-btn bzv-btn-primary" data-follow-gate-start>开始回顾问答</button></div>'+
+      '<p class="bzv-follow-gate-hint">不了解过往也可直接选上方视角画图</p>';
+  }
+  gate.onclick=function(event){
+    var button=event.target.closest('button');
+    if(button?.hasAttribute('data-follow-gate-start'))openBaziFollowReview(state,visual,button);
+    var branch=button?.dataset.followGatePick;
+    if(branch)setBaziFollowView(state,branch,checked?.recommended===branch?'auto':'manual',visual);
+  };
+}
+
+function syncBaziFollowReview(visual,data,model,phase){
+  var review=BaziVisuals.followReview;
+  if(data!==currentBazi||!review.eligible(model.allYears[0]?.fakeFollow))return 'dual';
+  var birthKey=baziChartFingerprint(data,false),panel=visual.closest('.luck-professional');
+  if(!panel)return 'dual';
+  if(!baziFollowState||baziFollowState.model!==model||baziFollowState.data!==data){
+    var pool=review.questionPool(model.allYears,model.currentYear,(data.time.used||data.time.input).year);
+    var deck=review.lockQuestions(pool);
+    var stamp={birthKey:birthKey,engineVersion:model.decades[0].ruleVersion,deckSignature:review.signature(deck)};
+    var preferences=readBaziFollowPreferences(),saved=preferences[birthKey];
+    var birthChanged=baziFollowEditedChart===data;
+    var valid=!birthChanged&&review.validPreference(saved,stamp);
+    baziFollowState={data:data,model:model,deck:deck,stamp:stamp,branch:valid?saved.branch:null,source:valid?saved.source:null,lastReview:null,
+      needsReview:birthChanged||baziFollowDamaged||Object.hasOwn(preferences,birthKey)&&!valid,
+      unavailable:!pool.length?'当前年龄尚小或暂无满 12 岁的合格已过流年。':
+        pool.length<3?'满 12 岁的合格已过流年不足三年。':'满 12 岁的合格已过流年仅落在一步大运内。'};
+    if(valid&&saved.branch!=='dual')baziFollowExposure(baziFollowState,'routes',true);
+  }
+  var state=baziFollowState;
+  if(phase==='resolve')return state.branch;
+  var controls=visual.querySelector('.bzv-luck-controls'),wickWrap=visual.querySelector('#bzvWickBtn')?.closest('.bzv-switch-help');
+  var chartToolbar=visual.querySelector('.bzv-toolbar');
+  if(controls&&chartToolbar){
+    var toolbar=visual.querySelector('#baziFollowToolbar');
+    if(!toolbar){
+      toolbar=document.createElement('div');
+      toolbar.id='baziFollowToolbar';
+      toolbar.className='bzv-follow-toolbar';
+      toolbar.setAttribute('role','group');
+      toolbar.setAttribute('aria-label','假从格流年视角');
+      toolbar.innerHTML=Object.entries({dual:'双线原判',...review.labels}).map(([branch,label])=>
+        '<button type="button" class="bzv-btn" data-follow-branch="'+branch+'">'+esc(label)+'</button>').join('')+
+        '<button type="button" class="bzv-btn bzv-btn-primary" data-follow-start>回顾问答</button>';
+      controls.insertBefore(toolbar,wickWrap||controls.firstChild);
+    }
+    toolbar.querySelectorAll('[data-follow-branch]').forEach(function(button){
+      var branch=button.dataset.followBranch;
+      button.setAttribute('aria-pressed',String(state.branch===branch));
+      button.classList.toggle('is-active',state.branch===branch);
+      button.onclick=function(){setBaziFollowView(state,branch,'manual',visual)};
+    });
+    var start=toolbar.querySelector('[data-follow-start]');
+    start.disabled=!state.deck.length;
+    start.onclick=function(){openBaziFollowReview(state,visual,start)};
+    var statusEl=visual.querySelector('[data-follow-status]');
+    if(!statusEl){
+      statusEl=document.createElement('p');
+      statusEl.className='bzv-follow-status';
+      statusEl.setAttribute('data-follow-status','');
+      statusEl.setAttribute('role','status');
+      chartToolbar.insertAdjacentElement('afterend',statusEl);
+    }
+    statusEl.hidden=state.branch===null;
+    statusEl.classList.toggle('is-alert',!!state.needsReview);
+    var status=state.needsReview?'上次视角已失效，请重新核对。':
+      state.source==='auto'?'按问答推荐 · '+review.labels[state.branch]:
+      '手动切换 · '+(review.labels[state.branch]||'双线原判');
+    statusEl.textContent=state.branch===null?'':status+(state.deck.length?'':' '+state.unavailable);
+  }
+  var gate=visual.querySelector('#baziFollowGate');
+  if(gate)renderBaziFollowGate(gate,state,visual);
+
+  var card=panel.querySelector('.luck-outlook-summary > .analysis-box');
+  var currentYear=getSelectedLuckContext(data).flowYear.year;
+  var row=model.allYears.find(yr=>yr.y===currentYear);
+  if(card&&row?.wealthMerge?.byBranch){
+    var old=card.querySelector('[data-follow-year]');
+    var branch=state.branch??'dual',key=branch+':'+currentYear;
+    if(old?.dataset.followYear!==key){
+      if(old)old.remove();
+      var comparison=document.createElement(branch==='dual'?'details':'div');
+      comparison.dataset.followYear=key;
+      comparison.className='bzv-follow-summary';
+      if(branch==='dual'){
+        comparison.innerHTML='<summary>查看本年双路对照</summary>'+Object.entries(row.wealthMerge.byBranch)
+          .map(([branch,route])=>'<p>'+esc(review.routeText(branch,route))+'</p>').join('');
+        comparison.querySelector('summary').onclick=function(){
+          if(!comparison.open&&state.deck.some(q=>q.year===currentYear))baziFollowExposure(state,state.stamp.deckSignature,true);
+        };
+      }else{
+        comparison.innerHTML=review.yearSummary(review.projectYear(row,branch)).map(line=>'<p>'+esc(line)+'</p>').join('');
+      }
+      card.appendChild(comparison);
+    }
+  }
+  return state.branch;
+}
+
+function openBaziFollowReview(state,visual,start){
+  if(state!==baziFollowState||!state.deck.length||document.getElementById('baziFollowDialog'))return;
+  var review=BaziVisuals.followReview,area=document.getElementById('resultArea');
+  var exposed=baziFollowExposure(state,'routes')||baziFollowExposure(state,state.stamp.deckSignature);
+  var dialog=document.createElement('dialog');
+  dialog.id='baziFollowDialog';
+  dialog.className='bzv-follow-dialog';
+  dialog.setAttribute('aria-labelledby','baziFollowTitle');
+  dialog.innerHTML='<h2 id="baziFollowTitle">假从格回顾问答</h2>'+
+    (exposed?'<p class="bzv-follow-summary">已看过对照（仅供复核与手动确认）</p>':'')+
+    '<form>'+state.deck.map(q=>'<fieldset><legend>'+q.year+' 年 · 虚岁 '+q.age+' · '+esc(q.decadeGz)+
+      '大运</legend><p>这一年和前一段比，整体体感怎么变？</p><div class="bzv-follow-options">'+
+      Object.entries(review.options).map(([value,label])=>'<label><input type="radio" name="'+q.year+'" value="'+value+'"> '+esc(label)+'</label>').join('')+
+      '</div></fieldset>').join('')+
+    '<div class="bzv-follow-actions"><button type="button" class="bzv-btn" data-follow-close>取消</button>'+
+    '<button type="submit" class="bzv-btn bzv-btn-primary">提交核对</button></div></form>';
+  document.body.appendChild(dialog);
+  var picked=null,checked=null;
+  dialog.onclick=function(event){
+    var button=event.target.closest('[data-follow-pick],[data-follow-close]');
+    if(!button)return;
+    picked=button.dataset.followPick;
+    dialog.close();
+  };
+  dialog.onclose=function(){
+    area.inert=false;
+    area.removeAttribute('aria-hidden');
+    area.removeAttribute('data-follow-review-open');
+    dialog.remove();
+    if(state!==baziFollowState)return;
+    if(picked){setBaziFollowView(state,picked,checked?.recommended===picked?'auto':'manual',visual);return}
+    if(checked&&state.branch===null)BaziVisuals.renderLuckSection(visual,currentBazi);
+    var target=start.isConnected?start:visual.querySelector('[data-follow-gate-pick].bzv-btn-primary')||
+      visual.querySelector('[data-follow-gate-start]')||visual.querySelector('[data-follow-start]');
+    if(target)target.focus({preventScroll:true});
+  };
+  dialog.showModal();
+  area.inert=true;
+  area.setAttribute('aria-hidden','true');
+  area.setAttribute('data-follow-review-open','');
+  dialog.querySelector('form').onsubmit=function(event){
+    event.preventDefault();
+    if(state!==baziFollowState){dialog.close();return}
+    var result=review.judge(state.deck,Object.fromEntries(new FormData(event.currentTarget)));
+    baziFollowExposure(state,state.stamp.deckSignature,true);
+    checked={result:result,exposed:exposed,recommended:result.branch&&!exposed?result.branch:null};
+    state.lastReview=checked;
+    dialog.innerHTML='<h2 id="baziFollowTitle" tabindex="-1">核对结果</h2>'+
+      '<p class="bzv-follow-summary">'+esc(baziFollowReviewSummary(checked))+'</p><ul class="bzv-follow-result">'+state.deck.map(q=>
+        '<li>'+q.year+' 年 · '+(q.role==='holdout'?'留出题':'选线题')+' · 明显变顺支持 '+esc(review.labels[q.upMapsTo])+
+        ' · 明显更吃力支持 '+esc(review.labels[q.downMapsTo])+'</li>').join('')+'</ul>'+
+      '<div class="bzv-follow-actions">'+baziFollowPickButtons(checked,false)+
+      '<button type="button" class="bzv-btn" data-follow-close>'+ (state.branch===null?'关闭':'保留当前视角')+'</button></div>';
+    dialog.querySelector('h2').focus({preventScroll:true});
+  };
+}
 function showBaziRecordStatus(message,isError){
   var el=document.getElementById('baziHistoryStatus');
   if(!el)return;
@@ -4446,6 +4685,7 @@ function loadBaziRecord(id){
   activeBaziRecordId=id;
   editingActiveRecord=false;baziRecordSaveFailed=false;
   restoreLuckSelection(item.luckSelection);
+  baziFollowEditingBirth=false;baziFollowEditedChart=null;
   renderBazi(currentBazi);
   showBaziResult();
 }

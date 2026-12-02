@@ -304,8 +304,8 @@ const shensha = fs.readFileSync('bazi-shensha.js', 'utf8');
 const engine = fs.readFileSync('bazi-engine.js', 'utf8');
 assert(html.includes('<script src="birth-time.js?v=20261107.1"></script>'), 'bazi page should load the birth-time helper');
 assert(/src="bazi-shensha\.js\?v=20261122\.1"><\/script>\s*<script src="bazi-engine\.js\?v=luck-20261128\.17"/.test(html), 'bazi page should load shared rules before the updated engine');
-assert(html.includes('src="bazi-visuals.js?v=20261127.1" defer') &&
-  html.includes('href="bazi-visuals.css?v=20261127.1"'), 'trend chart and styles use the current cache version');
+assert(html.includes('src="bazi-visuals.js?v=20261203.2" defer') &&
+  html.includes('href="bazi-visuals.css?v=20261203.2"'), 'trend chart and styles use the current cache version');
 const defaultFormMatch = html.match(/function resetBaziFormToNow\(\)[\s\S]*?\n}/);
 assert(defaultFormMatch && defaultFormMatch[0].includes('var now=new Date()'), 'bazi default form should use open-time date');
 assert(defaultFormMatch && !defaultFormMatch[0].includes('buildBazi()'), 'opening bazi page should not auto-build a chart');

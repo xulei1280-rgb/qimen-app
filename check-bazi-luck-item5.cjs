@@ -9,14 +9,14 @@ const baseline = '3174897';
 const version = 'luck-outlook-20261128.17';
 const root = __dirname;
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
-const atBaseline = name => execFileSync('git', ['show', baseline + ':' + name], {
+const atBaseline = (name, revision = baseline) => execFileSync('git', ['show', revision + ':' + name], {
   cwd: root, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024
 });
 const equal = (a, b, label) => assert(json(a) === json(b), label);
 const source = read('bazi-engine.js');
 assert(source.includes("LUCK_OUTLOOK_VERSION='" + version + "'"));
 for (const file of ['bazi.html', 'bazi-visuals.js', 'bazi-visuals.css']) {
-  assert(read(file).replace(/\r\n/g, '\n') === atBaseline(file).replace(/\r\n/g, '\n')
+  assert(atBaseline(file, '6a52b9e').replace(/\r\n/g, '\n') === atBaseline(file).replace(/\r\n/g, '\n')
     .replace('bazi-engine.js?v=luck-20261128.16', 'bazi-engine.js?v=luck-20261128.17'), file + ' frozen apart from page cache key');
 }
 const previous = load(withLiveLedger(atBaseline('bazi-engine.js')));

@@ -27,6 +27,11 @@ Use a dedicated module worktree when work must happen in parallel.
 
 ## Active Handoff
 
+### 假从格回顾问答 V1 — 2026-12-03
+
+- 自用版基线 `6a52b9e`（引擎 `luck-outlook-20261128.17`），页面资源 `bazi-visuals.js/css?v=20261203.2`。入围盘无有效视角时先显示图内引导，问答只从已过且满 12 虚岁的年份锁题，提交后由用户选 A/B 或双线才画图。偏好可恢复，单路保留原综合待判及原因，走势沿用原压缩和双向包络。
+- 专项 5 盘 500 年、#73 与新生儿、Edge 1440px/390px、走势图 600 年及页面 720 组回归通过。引擎 SHA-256 与基线一致，记录与导入导出契约沿用原版。白板回执 `cdcf18`。
+
 ### Bazi Annual Luck Calibration · Item 5 False-Pending Convergence — 2026-12-02
 
 - 自用版 `main` 基线 `3174897`（`luck-outlook-20261128.16`）推进至 `luck-outlook-20261128.17`（`bazi.html?v=luck-20261128.17`），严格隔离在常格非假从年度主账本（`annualOwnership`／`reviewOwnership`），打赏版、`bazi-visuals.js`/`.css`、原局 720 组、18 条奇门基线、四／五柱与 `increment`/`previousYear`、假从 80 年、狼王 100 年、真／临时特殊格 22 年、财轴 `0.25W`/`w=0`、`0.70`/`0.35` 门槛、三档力度及 `0.5` 近合系数均冻结未动。

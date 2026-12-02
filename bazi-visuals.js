@@ -3051,6 +3051,9 @@
   // ---------- Luck Curve Data Extraction (Lazy & Memoized) ----------
   const TREND_PARAMETERS = Object.freeze({ compression: 0.12, kappa: 0.55, bandScale: 0.45, oppDamp: 0.35 });
 
+  const compressTrend = value => value / (1 + TREND_PARAMETERS.compression * value);
+  const netTrendImpulse = net => TREND_PARAMETERS.kappa * Math.sign(net) * compressTrend(Math.abs(net));
+
   function computeAnnualLevel(annual) {
     const amp = annual && annual.amplitude;
     const missingFields = amp ? (amp.missingFields || []).slice() : ['amplitude'];
@@ -3058,17 +3061,16 @@
     const valid = amp && amp.available && Number.isFinite(P) && Number.isFinite(N) && P >= 0 && N >= 0;
     const direction = annual && annual.direction;
     let available = !!valid && ['positive', 'negative', 'mixed', 'neutral'].includes(direction);
-    const F = x => x / (1 + TREND_PARAMETERS.compression * x);
     const hasPending = amp && (amp.hasPending || (amp.breakdown || []).some(x => x.status === 'potential')) || (annual && (annual.uncertainty || []).length > 0);
     if (available && direction === 'neutral' && (hasPending || P !== 0 || N !== 0)) {
       available = false; missingFields.push('neutral.unresolved');
     }
-    const fp = valid ? F(P) : 0;
-    const fn = valid ? F(N) : 0;
+    const fp = valid ? compressTrend(P) : 0;
+    const fn = valid ? compressTrend(N) : 0;
     const hasNet = amp && Number.isFinite(amp.net);
     const level = available
       ? (hasNet
-        ? TREND_PARAMETERS.kappa * Math.sign(amp.net) * F(Math.abs(amp.net))
+        ? netTrendImpulse(amp.net)
         : TREND_PARAMETERS.kappa * (fp - fn) / (1 + TREND_PARAMETERS.oppDamp * Math.min(fp, fn)))
       : null;
     return { available, missingFields, level,
@@ -3153,6 +3155,167 @@
     ]);
   }
 
+  const FOLLOW_LABEL = { A: 'A 路·常格扶抑', B: 'B 路·假从顺势' };
+  const FOLLOW_OPTIONS = Object.freeze({ up: '明显变顺', neutral: '差不多', down: '明显更吃力', skip: '记不清' });
+  const followEligible = follow => follow?.status === '入围' && !!follow.type;
+  const followAgeTier = age => age >= 16 ? 1 : 0;
+  const followPhaseCount = questions => new Set(questions.map(q => q.decadeKey)).size;
+  const followBothDirections = questions => new Set(questions.map(q => q.upMapsTo)).size === 2;
+
+  function strictRangeSign(range) {
+    if (!range || range.pending || ![range.min, range.max, range.guaranteed].every(Number.isFinite)) return 0;
+    return range.min > 0 ? 1 : range.max < 0 ? -1 : 0;
+  }
+
+  function followQuestionPool(years, currentYear, birthYear) {
+    return years.flatMap(yr => {
+      const age = yr.y - birthYear + 1;
+      if (age < 12 || !followEligible(yr.fakeFollow) || yr.y >= currentYear) return [];
+      const { A, B } = yr.wealthMerge?.byBranch || {};
+      const sign = strictRangeSign(A?.effective);
+      if (!sign || sign !== -strictRangeSign(B?.effective) ||
+          sign !== strictRangeSign(A.B) || -sign !== strictRangeSign(B.B)) return [];
+      const a = A.effective.guaranteed, b = B.effective.guaranteed;
+      return [{
+        year: yr.y,
+        age,
+        decadeKey: `${yr.decade.startYear}:${yr.decade.gz}`,
+        decadeGz: yr.decade.gz,
+        strong: Math.min(Math.abs(a), Math.abs(b)) >= 2,
+        spread: Math.abs(a - b),
+        upMapsTo: sign > 0 ? 'A' : 'B',
+        downMapsTo: sign > 0 ? 'B' : 'A'
+      }];
+    });
+  }
+
+  function lockFollowQuestions(pool) {
+    if (pool.length < 3 || followPhaseCount(pool) < 2) return Object.freeze([]);
+    const byAge = (a, b) => followAgeTier(b.age) - followAgeTier(a.age);
+    const ranked = pool.slice().sort((a, b) => byAge(a, b) || b.strong - a.strong || b.spread - a.spread || b.year - a.year);
+    const group = [];
+    for (const tier of [1, 0]) {
+      const buckets = new Map();
+      for (const q of ranked.filter(q => followAgeTier(q.age) === tier)) {
+        if (!buckets.has(q.decadeKey)) buckets.set(q.decadeKey, []);
+        buckets.get(q.decadeKey).push(q);
+      }
+      const queues = [...buckets.values()];
+      for (let i = 0; group.length < 5 && queues.some(queue => i < queue.length); i++) {
+        for (const queue of queues) if (group.length < 5 && queue[i]) group.push(queue[i]);
+      }
+    }
+    if (followPhaseCount(group) === 1) {
+      group[group.length - 1] = ranked.find(q => q.decadeKey !== group[0].decadeKey);
+    }
+    if (followBothDirections(ranked) && !followBothDirections(group)) {
+      const missingDirection = ranked.find(q => q.upMapsTo !== group[0].upMapsTo);
+      for (let i = group.length - 1; i >= 0; i--) {
+        const next = group.slice();
+        next[i] = missingDirection;
+        if (followPhaseCount(next) < 2) continue;
+        group[i] = missingDirection;
+        break;
+      }
+    }
+    const selectable = hold => group.filter(q => q !== hold);
+    const possible = group.filter(hold => followPhaseCount(selectable(hold)) >= 2);
+    const preferred = possible.filter(hold => followBothDirections(selectable(hold)));
+    const holdout = (preferred.length ? preferred : possible).sort((a, b) => byAge(a, b) || b.year - a.year || b.spread - a.spread)[0];
+    return Object.freeze(group.sort((a, b) => a.year - b.year).map(q => Object.freeze({
+      ...q, role: q === holdout ? 'holdout' : 'selection'
+    })));
+  }
+
+  function judgeFollowAnswers(deck, answers) {
+    const route = q => answers[q.year] === 'up' ? q.upMapsTo : answers[q.year] === 'down' ? q.downMapsTo : null;
+    const votes = deck.filter(q => q.role === 'selection' && route(q));
+    const paths = new Set(votes.map(route));
+    if (paths.size > 1) return { branch: null, reason: 'conflict' };
+    if (votes.length < 2) return { branch: null, reason: 'insufficient' };
+    if (followPhaseCount(votes) < 2) return { branch: null, reason: 'same-decade' };
+    const holdout = deck.find(q => q.role === 'holdout');
+    const branch = route(votes[0]);
+    return holdout && route(holdout) === branch ? { branch, reason: 'matched' } : { branch: null, reason: 'holdout' };
+  }
+
+  function followDeckSignature(deck) {
+    return JSON.stringify(deck.map(q => [q.year, q.role, q.upMapsTo, q.downMapsTo, q.decadeKey]));
+  }
+
+  function followPreference(saved, stamp) {
+    return !!saved && saved.birthKey === stamp.birthKey && saved.engineVersion === stamp.engineVersion &&
+      saved.deckSignature === stamp.deckSignature &&
+      (saved.source === 'manual' && ['dual', 'A', 'B'].includes(saved.branch) ||
+       saved.source === 'auto' && stamp.deckSignature !== '[]' && ['A', 'B'].includes(saved.branch));
+  }
+
+  function projectFollowYear(yr, branch) {
+    const routes = yr.wealthMerge?.byBranch;
+    if (!routes?.[branch]) return yr;
+    const route = routes[branch], effective = route.effective;
+    const available = !effective.pending && Number.isFinite(effective.guaranteed);
+    const net = available ? effective.guaranteed : null;
+    const branchScenarios = (yr.followScenarios || []).filter(scenario => scenario.branch === branch);
+    let positive = 0, negative = 0;
+    if (available) {
+      const selected = branchScenarios.reduce((best, scenario) => {
+        if (scenario.appliedTotal !== net) return best;
+        return !best || Math.abs(scenario.W) < Math.abs(best.W) ? scenario : best;
+      }, null);
+      if (selected) {
+        for (const row of selected.ledger) {
+          if (!(row.contribution > 0)) continue;
+          if (row.side === 'positive') positive += row.contribution;
+          if (row.side === 'negative') negative += row.contribution;
+        }
+        // appliedTotal already encodes B fallback, so only count W the engine included.
+        const delta = selected.appliedTotal === selected.B ? 0 : yr.wealthMerge.weight * selected.W;
+        positive += Math.max(0, delta);
+        negative += Math.max(0, -delta);
+      }
+    }
+    const reason = effective.reason === 'missing-evidence' ? '该路缺基础 B 证据' : '该路内部可行情景跨零';
+    const originalPending = !yr.available;
+    const originalReasons = yr.wealthMerge.reasons?.length ? yr.wealthMerge.reasons : yr.lines.resPro;
+    return {
+      ...yr, branch, route, otherRoute: routes[branch === 'A' ? 'B' : 'A'],
+      branchScenarios, originalPending, originalReasons, available, net,
+      d: dirCode(effective.direction),
+      proLbl: DIR_PRO_MAP[dirCode(effective.direction)],
+      stdLbl: DIR_STD_MAP[dirCode(effective.direction)],
+      annualImpulse: available ? netTrendImpulse(net) : null,
+      bandUp: TREND_PARAMETERS.bandScale * compressTrend(positive),
+      bandDown: TREND_PARAMETERS.bandScale * compressTrend(negative),
+      lines: { posPro: [], posStd: [], negPro: [], negStd: [], resPro: [reason], resStd: [reason] }
+    };
+  }
+
+  function followRangeText(range) {
+    if (range.reason === 'missing-evidence') return '待判（缺证）';
+    const values = range.min === range.max ? formatSigned(range.min) : `${formatSigned(range.min)}～${formatSigned(range.max)}`;
+    if (range.pending) return `待判（${values}）`;
+    return range.min === range.max ? values : `${values}（确定值 ${formatSigned(range.guaranteed)}）`;
+  }
+
+  function followRouteText(branch, route) {
+    return `${FOLLOW_LABEL[branch]}　合算 ${followRangeText(route.effective)} · 基础 B ${followRangeText(route.B)} · 财运 W ${followRangeText(route.W)}`;
+  }
+
+  function followOriginalPendingText(yr) {
+    return '原综合待判' + (yr.originalReasons.length ? '：' + yr.originalReasons.join('；') : '');
+  }
+
+  function followYearSummary(yr) {
+    const branch = yr.branch;
+    return [
+      ...(yr.originalPending ? [followOriginalPendingText(yr)] : []),
+      `当前视角　${followRouteText(branch, yr.route)}`,
+      `另一路　${followRouteText(branch === 'A' ? 'B' : 'A', yr.otherRoute)}`,
+      ...(yr.wealthMerge.wealthPending && yr.wealthMerge.weight !== 0 ? ['本年缺财运证据，合算沿用引擎的基础 B 回退。'] : [])
+    ];
+  }
+
   function computeOneDecadeStep(data, eng, row, dIdx, prevGz, options) {
     const startYear = typeof root.luckStartYear === 'function' ? root.luckStartYear(data, row) : (data.time.used.year + row.from - 1);
     const fy = Array.from({ length: 10 }, (_, i) => {
@@ -3182,6 +3345,7 @@
       endYear: startYear + 9,
       startAge: row.from,
       endAge: row.to,
+      ruleVersion: out.ruleVersion,
       natalDir: out.natal.direction,
       natalProLbl: natalProLabel,
       natalStdLbl: natalStdLabel,
@@ -3231,6 +3395,7 @@
         wealthUncertainty: wealth?.uncertainty || [],
         wealthAvailable: wealthMetrics.available,
         wealthMerge: yObj.wealthMerge || ann.wealthMerge || null,
+        ...(followEligible(yObj.fakeFollow) ? { fakeFollow: yObj.fakeFollow, followScenarios: yObj.scenarios } : {}),
         baseRange: yObj.comprehensiveRange || null,
         wealthRange: yObj.wealthRange || null,
         lines
@@ -3690,39 +3855,25 @@
     const technical = isTechnicalMode();
     const compactViewport = isCompactViewport();
     const P = PALETTE;
-
-    let displayCumulative = 0;
-    const allFlat = model.allYears.map(yr => {
-      const fadeWeight = uiState.firstDecadeFadeIn && yr.decadeIndex === 0 ? (yr.yearIndexInDecade + 1) / 10 : 1;
-      const displayImpulse = yr.available ? yr.annualImpulse * fadeWeight : 0;
-      const displayPrevPlotLevel = displayCumulative;
-      displayCumulative += displayImpulse;
-      return {
-        ...yr, displayImpulse, displayPrevPlotLevel, displayPlotLevel: displayCumulative,
-        displayLevel: yr.available ? displayCumulative : null,
-        displayBandUp: yr.bandUp * fadeWeight, displayBandDown: yr.bandDown * fadeWeight
-      };
-    });
-    if (uiState.selectedYear == null || !allFlat.some(y => y.y === uiState.selectedYear)) {
-      const defDc = model.decades[uiState.selectedDecadeIndex] || model.decades[0];
-      uiState.selectedYear = defDc && defDc.years[0] ? defDc.years[0].y : allFlat[0].y;
-    }
+    const branch = typeof root.syncBaziFollowReview === 'function'
+      ? root.syncBaziFollowReview(container, data, model, 'resolve') : 'dual';
+    const gated = branch === null;
 
     container.innerHTML = `
       <div class="bzv-panel bzv-luck-panel">
         <div class="bzv-block-title">
           <div class="bzv-block-title-main">
             <strong>大运流年运势走势</strong>
-            <span>主线为已知年度推动累计，副柱为当年净力度</span>
+              ${gated ? '' : '<span>主线为已知年度推动累计，副柱为当年净力度</span>'}
           </div>
         </div>
         <div class="bzv-toolbar">
           <div class="bzv-btn-group">
-            <button type="button" class="bzv-btn" id="bzvZoomBackBtn">← 返回总览</button>
+            <button type="button" class="bzv-btn" id="bzvZoomBackBtn"${gated ? ' hidden' : ''}>← 返回总览</button>
             <strong class="bzv-serif" id="bzvLuckScopeLabel" style="font-size:13.5px; color:${P.ink}"></strong>
             <span id="bzvLuckScopeHint" style="font-size:12px; color:${P.muted}"></span>
           </div>
-          <div class="bzv-btn-group">
+          <div class="bzv-btn-group bzv-luck-controls">
             <div class="bzv-switch-help">
               <button type="button" class="bzv-btn" id="bzvWickBtn"></button>
               <button type="button" id="bzvWickHelpBtn" class="bzv-help-dot" aria-label="包络开关说明" aria-controls="bzvWickPopover" aria-expanded="false">?</button>
@@ -3735,14 +3886,16 @@
             </div>
           </div>
         </div>
+        ${!gated && branch !== 'dual' ? '<div class="bzv-follow-summary" id="bzvFollowSummary"></div>' : ''}
         <div class="bzv-luck-body">
+          ${gated ? '<div id="baziFollowGate" class="bzv-follow-gate"></div>' : `
           <div class="bzv-luck-stage">
             <div class="bzv-luck-scroll" id="bzvLuckScroll">
               <div class="bzv-luck-track" id="bzvLuckTrack">
                 <svg id="bzvLuckMainSvg" viewBox="0 0 920 342" class="bzv-svg bzv-luck-main-svg" role="img" aria-label="大运流年运势走势图"></svg>
                 <div class="bzv-luck-delta-wrap">
                   <div class="bzv-delta-sticky-label">当年净力度（绿助力 · 红阻力 · 点净零 · × 待判）</div>
-                  <svg id="bzvLuckDeltaSvg" viewBox="0 0 920 ${compactViewport ? 62 : 76}" class="bzv-svg" role="img" aria-label="年度柱，与综合主线共用年份坐标"></svg>
+                  <svg id="bzvLuckDeltaSvg" viewBox="0 0 920 ${compactViewport ? 62 : 76}" class="bzv-svg" role="img" aria-label="年度柱，与${branch === 'dual' ? '综合' : '单路'}主线共用年份坐标"></svg>
                 </div>
               </div>
             </div>
@@ -3761,11 +3914,58 @@
           <div class="bzv-detail-card" id="bzvWealthDetail"></div>
           <details class="bzv-detail-card" id="bzvAmplitudeDetail"></details>
           <div id="bzvComparePanel" class="bzv-compare-panel bzv-hidden"></div>
+          `}
         </div>
       </div>
     `;
+    if (typeof root.syncBaziFollowReview === 'function') {
+      root.syncBaziFollowReview(container, data, model, 'mount');
+    }
 
     const rerender = () => renderLuckSection(container, data, options);
+    const wickBtn = container.querySelector('#bzvWickBtn');
+    const fadeBtn = container.querySelector('#bzvFadeInBtn');
+    const closeSwitchHelp = bindLuckSwitchHelp(container, [[wickBtn, 'Wick'], [fadeBtn, 'FadeIn']]);
+    wickBtn.textContent = uiState.showWicks ? '包络：开' : '包络：关';
+    wickBtn.setAttribute('aria-pressed', String(uiState.showWicks));
+    wickBtn.onclick = () => {
+      closeSwitchHelp();
+      uiState.showWicks = !uiState.showWicks;
+      rerender();
+      container.querySelector('#bzvWickBtn').focus?.({ preventScroll: true });
+    };
+
+    fadeBtn.textContent = `起步体感淡入：${uiState.firstDecadeFadeIn ? '开' : '关'}`;
+    fadeBtn.setAttribute('aria-pressed', String(uiState.firstDecadeFadeIn));
+    fadeBtn.onclick = () => {
+      closeSwitchHelp();
+      uiState.firstDecadeFadeIn = !uiState.firstDecadeFadeIn;
+      rerender();
+      container.querySelector('#bzvFadeInBtn').focus?.({ preventScroll: true });
+    };
+    if (gated) return;
+
+    let displayCumulative = 0, priorPending = false;
+    const allFlat = model.allYears.map(original => {
+      const yr = branch === 'dual' ? original : projectFollowYear(original, branch);
+      const fadeWeight = uiState.firstDecadeFadeIn && yr.decadeIndex === 0 ? (yr.yearIndexInDecade + 1) / 10 : 1;
+      const displayImpulse = yr.available ? yr.annualImpulse * fadeWeight : 0;
+      const displayPrevPlotLevel = displayCumulative;
+      displayCumulative += displayImpulse;
+      const point = {
+        ...yr, displayImpulse, displayPrevPlotLevel, displayPlotLevel: displayCumulative,
+        cumulativeHasPriorPending: priorPending,
+        displayLevel: yr.available ? displayCumulative : null,
+        displayBandUp: yr.bandUp * fadeWeight, displayBandDown: yr.bandDown * fadeWeight
+      };
+      priorPending ||= !yr.available;
+      return point;
+    });
+    if (uiState.selectedYear == null || !allFlat.some(y => y.y === uiState.selectedYear)) {
+      const defDc = model.decades[uiState.selectedDecadeIndex] || model.decades[0];
+      uiState.selectedYear = defDc && defDc.years[0] ? defDc.years[0].y : allFlat[0].y;
+    }
+
     if (uiState.luckZoomDecade !== null && (uiState.luckZoomDecade < 0 || uiState.luckZoomDecade >= model.decades.length)) {
       uiState.luckZoomDecade = null;
     }
@@ -3821,26 +4021,6 @@
       scopeHint.textContent = `${flatYears[0].y}–${flatYears.at(-1).y}`;
     }
 
-    const wickBtn = container.querySelector('#bzvWickBtn');
-    const fadeBtn = container.querySelector('#bzvFadeInBtn');
-    const closeSwitchHelp = bindLuckSwitchHelp(container, [[wickBtn, 'Wick'], [fadeBtn, 'FadeIn']]);
-    wickBtn.textContent = uiState.showWicks ? '包络：开' : '包络：关';
-    wickBtn.setAttribute('aria-pressed', String(uiState.showWicks));
-    wickBtn.onclick = () => {
-      closeSwitchHelp();
-      uiState.showWicks = !uiState.showWicks;
-      rerender();
-      container.querySelector('#bzvWickBtn').focus?.({ preventScroll: true });
-    };
-
-    fadeBtn.textContent = `起步体感淡入：${uiState.firstDecadeFadeIn ? '开' : '关'}`;
-    fadeBtn.setAttribute('aria-pressed', String(uiState.firstDecadeFadeIn));
-    fadeBtn.onclick = () => {
-      closeSwitchHelp();
-      uiState.firstDecadeFadeIn = !uiState.firstDecadeFadeIn;
-      rerender();
-      container.querySelector('#bzvFadeInBtn').focus?.({ preventScroll: true });
-    };
     const compareBtn = container.querySelector('#bzvInlineCompareBtn');
     function exitComparison() {
       uiState.compare = null;
@@ -4001,11 +4181,19 @@
         }));
       });
       pts.forEach(({x, y, yr}) => {
-        if (yr.available) return;
+        if (yr.available) {
+          if (!yr.originalPending) return;
+          const marker = svgEl('circle', { cx: x, cy: y, r: clamp(stepX * 0.3, 3.5, 5),
+            fill: 'none', stroke: P.gold, 'stroke-width': 1.5, 'data-orig-pending-year': yr.y });
+          marker.appendChild(svgEl('title', {}, [`${yr.y} 原综合待判`, ...yr.originalReasons].join('；')));
+          mainSvg.appendChild(marker);
+          return;
+        }
         const marker = svgEl('circle', { cx: x, cy: y, r: clamp(stepX * 0.22, 1.8, 3.0),
           fill: P.paper, stroke: P.textDark, 'stroke-opacity': 0.58, 'stroke-width': 1.3, 'data-pending-year': yr.y });
         const reasons = technical ? yr.lines.resPro : yr.lines.resStd;
-        marker.appendChild(svgEl('title', {}, [`${yr.y} 待判，沿用上一绘图高度`, ...reasons].join('；')));
+        marker.appendChild(svgEl('title', {}, [`${yr.y} 待判，沿用上一绘图高度`, ...reasons,
+          ...(yr.originalPending ? ['原综合待判', ...yr.originalReasons] : [])].join('；')));
         mainSvg.appendChild(marker);
       });
     }
@@ -4136,6 +4324,9 @@
           ? [`${label}区间 ${fmtRange(range)}（按最小确定幅度 ${formatSigned(range.guaranteed)} 入账）`] : []);
     }
     function wealthDetail(yr) {
+      if (yr.branch) {
+        return followYearSummary(yr).map(line => `<div class="bzv-tooltip-line">${esc(line)}</div>`).join('');
+      }
       const m = yr.wealthMerge;
       const details = yr.wealthReasons.slice(0, 2).map(item => technical ? item.text : item.plainText || item.text);
       if (!yr.wealthAvailable) details.push(...yr.wealthUncertainty);
@@ -4217,7 +4408,7 @@
         <div class="bzv-tooltip-meta"> ${esc(describeAnnualImpulse(yr))} · ${yr.available ? esc(describeTrendLevel(yr)) + ' · ' : ''}${esc(yr.decade.gz)}大运</div>
         ${posL[0] ? `<div class="bzv-tooltip-line bzv-dir-pos">+ ${esc(posL[0])}</div>` : ''}
         ${negL[0] ? `<div class="bzv-tooltip-line bzv-dir-neg">- ${esc(negL[0])}</div>` : ''}
-        ${pendingReasons.length ? `<div class="bzv-tooltip-line">整体待判原因：${esc(pendingReasons.join('；'))}</div>` : ''}
+        ${pendingReasons.length ? `<div class="bzv-tooltip-line">${yr.branch ? '单路待判原因' : '整体待判原因'}：${esc(pendingReasons.join('；'))}</div>` : ''}
         ${comparison ? `<div class="bzv-tooltip-line">${esc(comparison.summary)}${comparison.missing ? ' · 完整区间峰谷未知' : ''}</div>` : ''}
         ${wealthDetail(yr)}
       `;
@@ -4279,7 +4470,8 @@
             <div class="bzv-compare-notes">
               ${posArr.map(x => `<p class="bzv-dir-pos">+ ${esc(x)}</p>`).join('')}
               ${negArr.map(x => `<p class="bzv-dir-neg">- ${esc(x)}</p>`).join('')}
-              ${!yr.available && resArr.length ? `<p>整体待判原因：${esc(resArr.join('；'))}</p>` : ''}
+              ${!yr.available && resArr.length ? `<p>${yr.branch ? '单路待判原因' : '整体待判原因'}：${esc(resArr.join('；'))}</p>` : ''}
+              ${yr.originalPending ? `<p>${esc(followOriginalPendingText(yr))}</p>` : ''}
             </div>
           </div>
         `;
@@ -4419,11 +4611,17 @@
     mainSvg._bzvCtx = { M, W, H, plotW, plotH, n, stepX, flatYears, pts, syncHoverUI, syncCompareUI, rerender, selectYear };
 
     container.querySelector('#bzvLuckLegend').textContent =
-      '主线累计综合推动，副柱显示当年净力度，空心点为待判。点选年份看财运明细，横向拖动可比较两年。';
+      branch !== 'dual'
+        ? '主线累计单路推动，副柱显示当年净力度。空心点为单路待判，金色外圈为原综合待判。'
+        : '主线累计综合推动，副柱显示当年净力度，空心点为待判。点选年份看财运明细，横向拖动可比较两年。';
 
     const selYearObj = flatYears.find(y => y.y === uiState.selectedYear) || flatYears[0];
     uiState.selectedYear = selYearObj.y;
     if (wealthCard) wealthCard.innerHTML = wealthDetail(selYearObj);
+    const followSummary = container.querySelector('#bzvFollowSummary');
+    if (followSummary && selYearObj.branch) {
+      followSummary.textContent = `${selYearObj.y} 年 · ${followYearSummary(selYearObj).join('｜')}`;
+    }
     const amp = selYearObj.amplitude;
     const wm = selYearObj.wealthMerge;
     const wmBase = wm ? (wm.appliedBase ?? (wm.baseRange && wm.baseRange.guaranteed)) : null;
@@ -4431,7 +4629,14 @@
     const detailNotes = [describeTrendLevel(selYearObj), selYearObj.available ? describeAnnualImpulse(selYearObj) : '',
       wmSummary, ...settledRangeDetails(selYearObj), '金带为当年双向作用幅度'].filter(Boolean);
     const netShown = amp ? (Number.isFinite(amp.net) ? amp.net : amp.positive - amp.negative) : 0;
-    container.querySelector('#bzvAmplitudeDetail').innerHTML = `
+    container.querySelector('#bzvAmplitudeDetail').innerHTML = selYearObj.branch ? `
+      <summary>${selYearObj.y} 双边力度来源 · ${esc(FOLLOW_LABEL[branch])}</summary>
+      ${wealthDetail(selYearObj)}
+      ${selYearObj.branchScenarios.map((scenario, i) => `
+        <details><summary>情景 ${i + 1} · 基础 B ${scenario.missingB ? '待判' : formatSigned(scenario.B)} · 财运 W ${scenario.missingW ? '待判' : formatSigned(scenario.W)}</summary>
+          <ul>${scenario.ledger.map(row => `<li>${esc(row.text || row.taskId || '')} · ${esc(row.side === 'positive' ? '助力' : row.side === 'negative' ? '阻力' : '说明')} ${row.contribution}</li>`).join('')}</ul>
+        </details>`).join('')}
+    ` : `
       <summary>${selYearObj.y} 双边力度来源 · ${amp && amp.available ? `助力 ${amp.positive.toFixed(2)} / 阻力 ${amp.negative.toFixed(2)} · 净值 ${formatSigned(netShown)}` : '待判'}</summary>
       <div class="bzv-sub-note">${esc(detailNotes.join('。'))}。${selYearObj.available ? '' : `缺口：${esc((technical ? selYearObj.lines.resPro : selYearObj.lines.resStd).join('；') || '年度条件待判')}。`}</div>
       ${amp ? `<div>强触发：正 ${amp.strongTrigger.positive ? '是' : '否'} / 负 ${amp.strongTrigger.negative ? '是' : '否'}</div>
@@ -4571,6 +4776,12 @@
     renderRelationSection,
     renderLuckSection,
     renderLuckSectionAsync,
+    followReview: Object.freeze({
+      eligible: followEligible, labels: Object.freeze(FOLLOW_LABEL), options: FOLLOW_OPTIONS,
+      questionPool: followQuestionPool, lockQuestions: lockFollowQuestions, judge: judgeFollowAnswers,
+      signature: followDeckSignature, validPreference: followPreference, projectYear: projectFollowYear,
+      routeText: followRouteText, yearSummary: followYearSummary
+    }),
     _state: uiState
   };
 });
