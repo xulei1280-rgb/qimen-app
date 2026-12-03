@@ -9,8 +9,8 @@ function load() {
   const node = () => ({ value: '', checked: false, disabled: false, textContent: '', innerHTML: '', hidden: false,
     classList: { toggle() {}, add() {}, remove() {} }, style: {}, focus() {} });
   const c = { BirthTime: require('./birth-time.js'), console, Date, Math, JSON, prompt: () => '', confirm: () => true,
-    localStorage: { getItem: () => null, setItem() {} },
-    document: { addEventListener() {}, querySelector: () => ({ value: '男' }), querySelectorAll: () => [], getElementById: node } };
+    localStorage: { getItem: () => null, setItem() {} }, testDisplayMode: 'professional',
+    document: { body: { getAttribute: () => c.testDisplayMode }, addEventListener() {}, querySelector: () => ({ value: '男' }), querySelectorAll: () => [], getElementById: node } };
   vm.createContext(c);
   for (const f of ['qimen.js', 'china-locations.js', 'bazi-shensha.js', 'bazi-engine.js']) {
     vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), c, { filename: f });
@@ -19,7 +19,9 @@ function load() {
   for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) vm.runInContext(m[1], c);
   const doc = c.document;
   delete c.document; // Data checks must not mount UI or touch a real browser's storage.
-  vm.runInContext(fs.readFileSync(path.join(root, 'bazi-visuals.js'), 'utf8'), c, { filename: 'bazi-visuals.js' });
+  const visuals = fs.readFileSync(path.join(root, 'bazi-visuals.js'), 'utf8').replace('    computeAnnualLevel,',
+    '    computeAnnualLevel,\n    copyUnderTest: { humanizePendingReason, pendingPlain, describeAnnualImpulsePlain, annualBadgePlain, describeTrendLevelPlain, comparePlain, plainYearPoints },');
+  vm.runInContext(visuals, c, { filename: 'bazi-visuals.js' });
   c.document = doc;
   assert(c.BaziEngine, 'load the real globalThis.BaziEngine export');
   return c;
@@ -736,6 +738,15 @@ async function run() {
       if (idx === 2) return mkScenarioYear(y.year, y.gz, mkRng(1, 1, 'positive'), mkRng(0, 0, 'pending', true), [{ B: 1, W: 0 }], '当年财运待判，未纳入财运加权。');
       if (idx === 3) return mkScenarioYear(y.year, y.gz, mkRng(1, 2, 'positive'), mkRng(1, 8, 'positive'), [{ B: 1, W: 8 }, { B: 2, W: 1 }]);
       if (idx === 4) return mkScenarioYear(y.year, y.gz, mkRng(0, 0, 'pending', true), mkRng(-1, -1, 'negative'), [{ B: 0, W: -1 }]);
+      if (idx === 5) return mkScenarioYear(y.year, y.gz, mkRng(2, 2, 'positive'), mkRng(-1, 2, 'mixed'), [{ B: 2, W: -1 }, { B: 2, W: 2 }]);
+      if (idx === 6) return mkScenarioYear(y.year, y.gz, mkRng(0, 0, 'pending', true), mkRng(0, 0, 'pending', true), [{ B: 0, W: 0 }]);
+      if (idx === 7) {
+        const zero = mkScenarioYear(y.year, y.gz, mkRng(-1, -1, 'negative'), mkRng(4, 4, 'positive'), [{ B: -1, W: 4 }]);
+        zero.annual.direction = 'neutral';
+        zero.annual.amplitude.positive = 1;
+        zero.annual.amplitude.negative = 1;
+        return zero;
+      }
       return mkScenarioYear(y.year, y.gz, mkRng(0, 0, 'neutral'), mkRng(0, 0, 'neutral'), [{ B: 0, W: 0 }]);
     })
   });
@@ -780,6 +791,127 @@ async function run() {
   pendingAt(riskSvg,2062,riskSvg._bzvCtx.pts.find(p=>p.yr.y===2062));
   assert(!find(riskBox.querySelector('#bzvLuckDeltaSvg'),'data-year-bar',2062));
 
+  const copy = fake.BaziVisuals.copyUnderTest;
+  const normalizedSource = fn => fn.toString().split('\n').map(line => line.trim()).join('\n');
+  assert.equal(normalizedSource(copy.humanizePendingReason), normalizedSource(fake.humanizePendingReason),
+    'the standalone and page translators use the same source');
+  const translated = [
+    [null, '关键依据还不够'], ['无对应的内部原因 B / W', '关键依据还不够'],
+    ['可行情景在计入财运加权后出现涨跌反转', '可能偏顺也可能偏紧'],
+    ['该路缺基础 B 证据', '关键依据不足'], ['该路内部可行情景跨零', '方向不一致'],
+    ['A 路常格扶抑与 B 路假从顺势方向分歧，合并区间严格跨零', '两种看法给出的可能走向不一致'],
+    [['缺 W 证据', '配对 B 与 W', '有效根透待核'], '今年财路的关键条件还不明确'],
+    ['仅旺衰数值或阈值', '只有强弱微调'], ['余根未核清；路径转移；合化改性', '有些条件仍在变化'],
+    ['该路缺基础 B 证据｜常格扶抑｜双情景，展示所选年度账本', '关键依据不足']
+  ];
+  const throughPage = translated.map(([raw]) => copy.pendingPlain(raw));
+  const pageCleaner = fake.humanizePendingReason;
+  delete fake.humanizePendingReason;
+  translated.forEach(([raw, expected], index) => {
+    assert.equal(copy.pendingPlain(raw), throughPage[index], 'Node fallback must match the page helper');
+    assert(copy.pendingPlain(raw).includes(expected));
+    assert.doesNotMatch(copy.pendingPlain(raw), /[ABW]\b|待核|缺证|双情景|双路/);
+  });
+  assert.equal(copy.pendingPlain(translated[6][0]), '今年财路的关键条件还不明确');
+  fake.humanizePendingReason = pageCleaner;
+
+  const fakeYear = { available: true, bandUp: 0, bandDown: 0, displayLevel: 0 };
+  for (const [magnitude, positive, negative] of [
+    [0.34999, '小幅偏顺', '略有阻力'], [0.35, '较为顺畅', '稍有压力'],
+    [0.84999, '较为顺畅', '稍有压力'], [0.85, '明显偏顺', '明显承压'],
+    [1.19999, '明显偏顺', '明显承压'], [1.20, '顺势较强', '压力较重']
+  ]) {
+    for (const [value, text, badge] of [[magnitude, positive, '顺利'], [-magnitude, negative, '多留心']]) {
+      const yr = { ...fakeYear, displayImpulse: value };
+      assert.equal(copy.describeAnnualImpulsePlain(yr), text);
+      assert.equal(copy.annualBadgePlain(yr), badge);
+    }
+  }
+  assert.equal(copy.describeAnnualImpulsePlain({ ...fakeYear, displayImpulse: -0 }), '大致平稳');
+  assert.equal(copy.describeAnnualImpulsePlain({ ...fakeYear, displayImpulse: 0, bandUp: 1, bandDown: 1 }), '好坏相抵');
+  assert.equal(copy.describeAnnualImpulsePlain({ ...fakeYear, available: false, displayImpulse: 1 }), '暂难定论');
+  assert.match(copy.describeTrendLevelPlain({ ...fakeYear, displayLevel: 3, cumulativeHasPriorPending: true }), /仅作参考/);
+  for (const [value, want] of [[-0.35001, '低于'], [-0.35, '接近'], [0.35, '接近'], [0.35001, '高于']]) {
+    assert(copy.describeTrendLevelPlain({ ...fakeYear, displayLevel: value }).includes(want));
+  }
+  for (const [value, want] of [[0, '持平'], [0.04999, '持平'], [0.05, '略有'],
+    [0.44999, '略有'], [0.45, '明显'], [1.19999, '明显'], [1.20, '大幅']]) {
+    assert(copy.comparePlain(value, 0).includes(want));
+    assert(copy.comparePlain(-value, 0).includes(want));
+    if (value >= 0.05) {
+      assert.match(copy.comparePlain(value, 0), /终点比起点.*走高/);
+      assert.match(copy.comparePlain(-value, 0), /终点比起点.*回落/);
+    }
+  }
+
+  const paid = (copyText, extra = {}) => ({ ...row('positive', 1), plainText: copyText, ...extra });
+  const paidLedger = [paid('同一条变化'), paid('同一条变化'), paid('排除原因', { exclusion: 'duplicate' }),
+    paid('零分原因', { contribution: 0 }), paid('', { text: '不得直出的原始专业解释', taskId: '不直出' })];
+  const projected = { branch: 'A', selectedScenario: { ledger: paidLedger }, branchScenarios: [{ ledger: [paid('另一情景')] }] };
+  assert.deepEqual(Array.from(copy.plainYearPoints(projected, 'positive')), ['同一条变化', '当年有一项已看到的有利变化']);
+
+  const geometry = () => ({
+    line: main().children.filter(node => node.attrs['data-year-segment']).map(node => node.attrs),
+    band: find(main(), 'data-amplitude-band', true)?.attrs.d,
+    bars: delta().children.filter(node => node.attrs['data-year-bar']).map(node => node.attrs),
+    visible: visibleRange()
+  });
+  Object.assign(state, { selectedYear: 2005, compare: { a: 2003, b: 2005 }, luckZoomDecade: null, luckWindow: { startIdx: 0, endIdx: 29 } });
+  render();
+  const exactGeometry = geometry();
+  fake.testDisplayMode = 'standard';
+  render();
+  assert.deepEqual(geometry(), exactGeometry);
+  assert.deepEqual(state.compare, { a: 2003, b: 2005 });
+  assert.equal(state.selectedYear, 2005);
+  assert.match(container.innerHTML, /黑线看整体起伏.*下方色柱看当年顺逆/);
+  assert.match(container.innerHTML, /aria-label="波动带说明"[\s\S]*aria-label="早年淡入说明"/);
+  assert.match(el('bzvWickBtn').textContent, /波动带：/);
+  assert.match(el('bzvFadeInBtn').textContent, /早年淡入：/);
+  assert.match(el('bzvStepperLabel').innerHTML, /2005.*(小幅偏顺|较为顺畅|略有阻力|稍有压力|大致平稳)/s);
+  assert.match(wealthDetail(), /2005.*财运：/s);
+  assert.match(amplitudeDetail(), /2005 这一年顺在哪、难在哪.*整体高低仅作参考/s);
+  assert.match(comparison(2003, 2005), /区间含 2 个暂难定论的年份.*暂不排高低/s);
+  assert.match(comparison(2003, 2003), /区间含 1 个暂难定论的年份/);
+  assert.match(comparison(2005, 2007), /终点比起点.*回落.*这段走势最高.*最低/s);
+  assert.match(comparison(2007, 2005), /终点比起点.*走高/);
+  assert.match(comparison(2005, 2005), /两年整体持平/);
+  const markerTitle = svg => find(svg, 'data-pending-year', 2003)?.children.find(child => child.tag === 'title').textContent;
+  assert.match(markerTitle(main()), /暂难定论/);
+  assert.match(markerTitle(delta()), /暂难定论/);
+  comparison(2003, 2005);
+  assert(descendants(main()).some(node => node.textContent.includes('A 2003 待定')));
+  assert(descendants(main()).some(node => node.textContent.includes('2003→2005  含 2 个待定年')));
+  const stableYearText = el('bzvStepperLabel').innerHTML;
+  main()._bzvCtx.syncHoverUI(3);
+  assert.match(tooltip(), /2003[\s\S]*暂难定论[\s\S]*财运：[\s\S]*区间含 2 个暂难定论的年份/);
+  assert((tooltip().match(/<div class="bzv-tooltip-(?:head|meta|line)"/g) || []).length <= 5);
+  assert.equal(el('bzvStepperLabel').innerHTML, stableYearText, 'hover does not update the selected-year status');
+  for (const markup of [wealthDetail(), amplitudeDetail(), tooltip(), comparePanel().innerHTML,
+    el('bzvStepperLabel').innerHTML, markerTitle(main()), markerTitle(delta())]) {
+    assert.doesNotMatch(markup.replace(/<[^>]+>/g, ''), /\d+\.\d+|25%|基础 B|财运 W|强触发|最小确定幅度|已锁定区间|待判/);
+  }
+  fake.testDisplayMode = 'professional';
+  render();
+  assert.deepEqual(geometry(), exactGeometry);
+
+  s3Ctx.testDisplayMode = 'standard';
+  for (const [year, proof] of [
+    [2000, /财路偏紧.*财路偏紧的这部分变化已计入/s],
+    [2001, /偏顺也可能偏紧.*虚线过渡/],
+    [2002, /财路走向还不明确，主线暂按整体判断/],
+    [2003, /财路较顺.*财路偏顺的这部分变化已计入/s],
+    [2004, /财路.*整体仍暂难定论，财路暂未并入主线/s],
+    [2005, /财路有进有出.*财路偏紧的这部分变化已计入/s],
+    [2006, /财路和整体走向都还不明确/],
+    [2007, /财路较顺.*整体仍暂难定论，财路暂未并入主线/s]
+  ]) {
+    s3Ctx.BaziVisuals._state.selectedYear = year;
+    s3Ctx.BaziVisuals.renderLuckSection(s3Box, s3Chart);
+    assert.match(s3Detail(), proof);
+  }
+
+  console.log('PASS paired presentation, threshold boundaries, preferred scenario evidence, pending translation parity and unchanged geometry');
   console.log('PASS annual accumulation, strict pending, shared ranges, fade on/off, 30-year focus, inline and drag comparison, 390px state, weight=0 recovery, and extension stability');
   console.log('PASS continuous pending envelope, per-switch help, and hover-independent locked details');
 }

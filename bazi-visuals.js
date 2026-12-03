@@ -39,7 +39,7 @@
   const CY = 290;
 
   const DIR_PRO_MAP = { p: '偏吉', n: '偏凶', m: '吉凶并见', u: '平稳', pending: '待判' };
-  const DIR_STD_MAP = { p: '顺利', n: '多留心', m: '有好有坏', u: '平稳', pending: '待定' };
+  const DIR_STD_MAP = { p: '顺利', n: '多留心', m: '有好有坏', u: '平稳', pending: '暂难定论' };
   const DIST_LABELS = ['同柱上下（距 0）', '紧贴邻柱（距 1）', '隔柱作用（距 2）', '年时遥隔（距 3）'];
   const STEM_IMAGERY = {
     甲: '参天大木',
@@ -922,6 +922,10 @@
   }
 
   function buildPositionFlowEdges(model) {
+    return buildPositionFlowEdgesForView(model);
+  }
+
+  function buildPositionFlowEdgesForView(model, notes) {
     const matrix = computeMatrixPositions(model);
     const { stems, branches } = matrix.grid;
     const outputAction = resolveOutputAction(model.sectors, model.meta.strength);
@@ -1083,13 +1087,15 @@
 
           if (dist === 2) {
             const M = list[i + 1];
+            const gapId = `pos_gap_${row}_${i}`;
             const interMain = pairInters[0];
             if (interMain) {
+              notes?.set(gapId, { kind: 'pair', nodeId: M.id });
               const isTransform = interMain.effect === 'transform';
               const isClue = interMain.active === false || interMain.effect === 'clue';
               const actLbl = interMain.type === '天干合' ? '隔合' : (isTransform ? '六合' : (interMain.type === '刑' ? '自刑' : interMain.type));
               edges.push({
-                id: `pos_gap_${row}_${i}`,
+                id: gapId,
                 fromId: A.id,
                 toId: B.id,
                 rowType: row === 0 ? 'stem' : 'branch',
@@ -1122,30 +1128,38 @@
             let weak = true;
             let status = `隔${M.pillarLabel}${M.char}传导，力度较紧贴减弱`;
 
+            let reason = 'weaker';
             if (boundAny) {
+              reason = 'bound';
               active = false;
               status = `受合绊牵制并隔${M.pillarLabel}${M.char}，难以越位传力`;
             } else if (relKind === 'ctrl' && WX_GEN[from.element] === M.element && WX_GEN[M.element] === to.element) {
               action = '隔克';
               active = false;
+              reason = 'redirected';
               status = `中柱${M.pillarLabel}${M.char}${M.element}通关（${from.element}生${M.element}生${to.element}，贪生忘克）`;
             } else if (WX_CTRL[M.element] === from.element) {
               active = false;
+              reason = 'intercepted';
               status = `发力端遭中柱${M.pillarLabel}${M.char}克制拦截，隔位受阻`;
             } else if (relKind === 'gen' && WX_GEN[from.element] === M.element && WX_GEN[M.element] === to.element) {
+              reason = 'passed';
               action = '通关顺生';
               weak = false;
               status = `经中柱${M.pillarLabel}${M.char}顺势通关传导`;
             } else if (relKind === 'gen' && M.element === to.element && WX_GEN[from.element] === M.element) {
+              reason = 'relayed';
               action = to.isDayMaster ? '隔生' : '隔泄';
               status = `${from.pillarLabel}${from.char}借中柱${M.pillarLabel}${M.char}同气连传`;
             } else if (WX_CTRL[from.element] === M.element) {
+              reason = 'divided';
               action = relKind === 'gen' ? '隔弱生' : action;
               status = `近克中柱${M.pillarLabel}${M.char}分力，隔位弱生`;
             }
 
+            notes?.set(gapId, { kind: reason, nodeId: M.id });
             edges.push({
-              id: `pos_gap_${row}_${i}`,
+              id: gapId,
               fromId: from.id,
               toId: to.id,
               rowType: row === 0 ? 'stem' : 'branch',
@@ -1617,7 +1631,126 @@
     return { x: x0, y: y0, w, h, str: `${x0} ${y0} ${w} ${h}` };
   }
 
-  function renderStarWheelView(svg, model, weightedShares, displayEdges, onUpdate) {
+  const REL_FLOW_WORDS = {
+    生助: '生扶', 助旺: '帮身', 泄秀: '发挥', 泄气: '耗气',
+    生泄: '外泄', 耗力: '耗力', 克制: '制约', 克压: '压制'
+  };
+  const REL_POSITION_WORDS = {
+    ...REL_FLOW_WORDS, 同气: '同气', 盖头: '上克', '盖头·制': '上制下', 截脚: '下克',
+    坐生: '下生', 坐泄: '上生', 合绊: '牵绊', 紧贴生: '相邻生', 紧贴克: '相邻克',
+    比助: '同助', 通关顺生: '借中顺生', 隔合: '隔合', 隔生: '隔生', 隔克: '隔克',
+    隔泄: '隔泄', 隔弱生: '隔弱生', 遥合: '远合', 遥助: '远助', 遥生: '远生', 遥克: '远克',
+    六合: '相合', 自刑: '自刑', 冲: '冲', 刑: '刑', 害: '害', 破: '破'
+  };
+  const REL_DISTANCE_WORDS = ['同柱', '相邻', '隔柱', '远距'];
+  const REL_SECTOR_JOBS = {
+    resource: '为自己提供帮助和支撑', companion: '同类力量帮身，也可能互相竞争',
+    output: '把自身力量用在表达、发挥和产出',
+    wealth: '把力量用在争取和管理资源', officer: '约束自身，也可能带来规则与压力'
+  };
+  const REL_PHENOMENA = {
+    土厚埋金: '土势太重，金的作用不易发挥', 木多火塞: '木势太重，弱火难以接住这份帮助',
+    火多土焦: '火势太重，土偏燥而难以稳定承接', 金多水浊: '金势太重，弱水较难流动',
+    水多木漂: '水势太重，根浅的木较难扎稳', 水多金沉: '弱金把力量大量转给水，自身较难维持',
+    木盛水缩: '弱水持续供给过盛的木，自身力量受到消耗',
+    火多木焚: '弱木持续供给过旺的火，自身力量受到消耗',
+    土多火晦: '弱火持续供给过重的土，自身力量受到消耗',
+    金多土变: '弱土持续供给过重的金，稳定承接较难'
+  };
+  const REL_CHAIN_WORDS = { 生: '相生', 克: '相克', 制: '制约', 泄: '外泄', 通关: '借中传递', 相助: '相助' };
+  const REL_UNKNOWN = '这里有一项相互作用，能否充分发挥还要结合其他条件。';
+  const REL_FALLBACK = '按出生四柱的位置示意力量分布，日主强弱请参照上方判断。';
+
+  function relationShareTier(pct) {
+    if (!Number.isFinite(pct) || pct < 0) return '资料不足';
+    if (pct <= 0.05) return '极微';
+    if (pct < 12) return '偏少';
+    if (pct < 25) return '适中';
+    return pct < 38 ? '较强' : '很强';
+  }
+
+  function relationBalancePlain(shares) {
+    if (!shares.available) return REL_FALLBACK;
+    const keys = ['resource', 'companion', 'output', 'wealth', 'officer'];
+    const values = keys.map(key => shares.byKey[key]?.pct);
+    if (!values.every(Number.isFinite) || values.every(value => value === 0)) return '当前资料不足，无法比较两类力量。';
+    const [resource, companion, output, wealth, officer] = values;
+    const diff = resource + companion - (output + wealth + officer);
+    if (Math.abs(diff) < 5) return '图中帮扶与消耗压力两类大致相当';
+    const degree = Math.abs(diff) >= 15 ? '明显多于' : '略多于';
+    return diff > 0 ? '图中帮扶类' + degree + '消耗与压力类' : '图中消耗与压力类' + degree + '帮扶类';
+  }
+
+  function relationDominantPlain(sectors, shares) {
+    const pcts = sectors.map(sector => shares.byKey[sector.key]?.pct);
+    if (!shares.available || !pcts.every(Number.isFinite)) return '';
+    const max = Math.max(...pcts);
+    if (max <= 0) return '';
+    const names = sectors.filter((_, i) => Math.abs(pcts[i] - max) <= 1e-8).map(sector => sector.wx);
+    return (names.length > 1 ? '并列较突出：' : '最突出：') + names.join('、');
+  }
+
+  function relationPositionLabel(edge, technical = true) {
+    const action = technical ? edge.action : (REL_POSITION_WORDS[edge.action] || '相互作用');
+    return action + (edge.active ? '' : '✕');
+  }
+
+  function relationInteractionTag(inter, dist, technical = true) {
+    if (technical) {
+      if (inter.type === '天干合') return '遥合✕';
+      if (inter.type === '六合') return inter.effect === 'transform' ? '合化' : (inter.effect === 'bind' ? '合绊' : '六合');
+      return inter.type;
+    }
+    if (inter.effect === 'daymaster-combine') return '日主合';
+    if (inter.effect === 'transform') return '合化';
+    if (inter.effect === 'contest') return '争合';
+    if (inter.effect === 'bind') return '牵绊';
+    if (inter.status === '力量悬殊，合意未绊') return '未绊';
+    if (inter.effect === 'clue') return dist >= 3 ? '远合✕' : '隔合✕';
+    if (inter.type === '六合' || inter.type === '天干合') return '相合';
+    return ['冲', '刑', '害', '破'].includes(inter.type) ? inter.type : '作用';
+  }
+
+  function relationInteractionLabel(items, dist, technical = true) {
+    const prefix = technical ? ['同柱', '紧贴', '隔柱', '遥隔'][dist] : REL_DISTANCE_WORDS[dist];
+    return prefix + '·' + items.map(item => relationInteractionTag(item, dist, technical)).join('·');
+  }
+
+  function relationHiddenLabel(hidden, index, count, technical = true) {
+    const tier = index === 0 ? '主气' : index === 1 && count === 3 ? '中气' : '余气';
+    return `${hidden.stem}${hidden.tenGod} ${technical ? hidden.pct + '%' : tier}`;
+  }
+
+  function relationNodeName(model, id, technical = true) {
+    if (technical) return describeRefNode(model, id);
+    if (id === 'dayMaster') return model.meta.dayStem + '日主';
+    const node = model.nodes.find(n => n.id === id);
+    return node ? node.pillarLabel + '「' + node.char + '」' + node.tenGod : '所选干支';
+  }
+
+  function bindRelationTarget(el, key, label, selected, activate) {
+    el.addEventListener('click', activate);
+    if (!key) return;
+    el.setAttribute('data-bzv-target', key);
+    el.setAttribute('role', 'button');
+    el.setAttribute('tabindex', '0');
+    el.setAttribute('aria-label', label);
+    el.setAttribute('aria-pressed', String(!!selected));
+    el.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      if (!event.repeat) activate();
+    });
+  }
+
+  function selectRelationItem(field, id, update) {
+    const next = field === 'selectedEdgeId' || uiState[field] !== id ? id : null;
+    uiState.selectedNodeId = uiState.selectedSectorKey = uiState.selectedEdgeId = null;
+    uiState[field] = next;
+    update(next ? field : 'overview');
+  }
+
+  function renderStarWheelView(svg, model, weightedShares, displayEdges, onUpdate, technical = true) {
     const P = PALETTE;
     const compact = isCompactViewport();
     const nodePos = computeNodePositions(model, compact);
@@ -1667,12 +1800,9 @@
         wedge.classList.add('bzv-anim-disease');
       }
       g.appendChild(wedge);
-      g.addEventListener('click', () => {
-        uiState.selectedSectorKey = uiState.selectedSectorKey === sec.key ? null : sec.key;
-        uiState.selectedNodeId = null;
-        uiState.selectedEdgeId = null;
-        onUpdate();
-      });
+      const pick = () => selectRelationItem('selectedSectorKey', sec.key, onUpdate);
+      const shareLabel = (technical ? share.pct.toFixed(1) + '%' : relationShareTier(share.pct));
+      g.addEventListener('click', pick);
       sectorShapeGroup.appendChild(g);
 
       const labelR = geom.labelR;
@@ -1689,13 +1819,9 @@
         x: lp.x.toFixed(1), y: (lp.y + (compact ? 11.5 : 10.5)).toFixed(1),
         'text-anchor': 'middle', 'font-size': compact ? 11.5 : 10.5, 'font-weight': 600,
         fill: st.text, class: 'bzv-tabular', style: haloStyle
-      }, `${share.pct.toFixed(1)}%${roleTag}`));
-      lg.addEventListener('click', () => {
-        uiState.selectedSectorKey = uiState.selectedSectorKey === sec.key ? null : sec.key;
-        uiState.selectedNodeId = null;
-        uiState.selectedEdgeId = null;
-        onUpdate();
-      });
+      }, shareLabel + roleTag));
+      bindRelationTarget(lg, 'sector-' + sec.key, sec.name + '·' + sec.wx + ' ' + shareLabel +
+        (sec.roleLabel === '中' ? '' : ' ' + sec.roleLabel), isSel, pick);
       sectorLabelGroup.appendChild(lg);
 
       const arrowAngle = cAngle + 36;
@@ -1806,12 +1932,7 @@
             }
           }
         }
-        eg.addEventListener('click', () => {
-          uiState.selectedEdgeId = e.id;
-          uiState.selectedNodeId = null;
-          uiState.selectedSectorKey = null;
-          onUpdate();
-        });
+        eg.addEventListener('click', () => selectRelationItem('selectedEdgeId', e.id, onUpdate));
         edgeLineGroup.appendChild(eg);
       } else {
         const trunkFrom = grp.toDM ? juncPt : cInner;
@@ -1844,12 +1965,7 @@
             cx: juncPt.x.toFixed(1), cy: juncPt.y.toFixed(1), r: 3.1, fill: st.color
           }));
         }
-        tg.addEventListener('click', () => {
-          uiState.selectedEdgeId = primaryEdge.id;
-          uiState.selectedNodeId = null;
-          uiState.selectedSectorKey = null;
-          onUpdate();
-        });
+        tg.addEventListener('click', () => selectRelationItem('selectedEdgeId', primaryEdge.id, onUpdate));
         edgeLineGroup.appendChild(tg);
 
         grp.edges.forEach((e, bIdx) => {
@@ -1896,12 +2012,9 @@
             }
           }
 
-          bg.addEventListener('click', () => {
-            uiState.selectedEdgeId = e.id;
-            uiState.selectedNodeId = null;
-            uiState.selectedSectorKey = null;
-            onUpdate();
-          });
+          bindRelationTarget(bg, e.id === primaryEdge.id ? null : 'edge-' + e.id,
+            relationNodeName(model, e.fromId, technical) + ' → ' + relationNodeName(model, e.toId, technical) + ' ' +
+            relationPositionLabel(e, technical), isEdgeSel, () => selectRelationItem('selectedEdgeId', e.id, onUpdate));
           edgeLineGroup.appendChild(bg);
         });
       }
@@ -1919,13 +2032,11 @@
       pg.appendChild(svgEl('text', {
         x: pillPt.x.toFixed(1), y: (pillPt.y + (compact ? 4.2 : 3.8)).toFixed(1),
         'text-anchor': 'middle', 'font-size': pillFont, 'font-weight': 700, fill: st.color
-      }, pillLbl));
-      pg.addEventListener('click', () => {
-        uiState.selectedEdgeId = primaryEdge.id;
-        uiState.selectedNodeId = null;
-        uiState.selectedSectorKey = null;
-        onUpdate();
-      });
+      }, relationPositionLabel(primaryEdge, technical)));
+      const flowName = (grp.edges.length > 1 ? '同向连线，' + grp.edges.length + ' 条，' : '') +
+        relationNodeName(model, primaryEdge.fromId, technical) + ' → ' + relationNodeName(model, primaryEdge.toId, technical);
+      bindRelationTarget(pg, 'edge-' + primaryEdge.id, flowName + ' ' + relationPositionLabel(primaryEdge, technical),
+        trunkSel, () => selectRelationItem('selectedEdgeId', primaryEdge.id, onUpdate));
       edgePillGroup.appendChild(pg);
     });
 
@@ -1975,13 +2086,9 @@
     dmGroup.appendChild(svgEl('text', {
       x: CX, y: CY + 25, 'text-anchor': 'middle', 'font-size': compact ? 11.5 : 10.5, 'font-weight': 600,
       fill: P.gold, class: 'bzv-tabular', style: dmHalo
-    }, `${model.meta.dayElement} · 扶身 ${model.meta.supportScore}`));
-    dmGroup.addEventListener('click', () => {
-      uiState.selectedNodeId = uiState.selectedNodeId === 'dayMaster' ? null : 'dayMaster';
-      uiState.selectedSectorKey = null;
-      uiState.selectedEdgeId = null;
-      onUpdate();
-    });
+    }, `${model.meta.dayElement} · ${technical ? '扶身 ' + model.meta.supportScore : model.meta.strength}`));
+    bindRelationTarget(dmGroup, 'node-dayMaster', relationNodeName(model, 'dayMaster', technical) + ' ' + model.meta.strength,
+      uiState.selectedNodeId === 'dayMaster', () => selectRelationItem('selectedNodeId', 'dayMaster', onUpdate));
     svg.appendChild(dmGroup);
 
     // Outer Natal Nodes
@@ -2061,17 +2168,14 @@
         }, '令'));
       }
 
-      ng.addEventListener('click', () => {
-        uiState.selectedNodeId = uiState.selectedNodeId === node.id ? null : node.id;
-        uiState.selectedSectorKey = null;
-        uiState.selectedEdgeId = null;
-        onUpdate();
-      });
+      const nodeName = relationNodeName(model, node.id, technical) + (node.kind === '支' ? '，查看藏干' : '');
+      bindRelationTarget(ng, 'node-' + node.id, nodeName, isSel,
+        () => selectRelationItem('selectedNodeId', node.id, onUpdate));
       nodesGroup.appendChild(ng);
 
       if (isExpandedBranch) {
         const satGroup = svgEl('g', { class: uiState.motion ? 'bzv-anim-sat' : '' });
-        starHiddenPills(np, node, nodePos, compact).forEach(pill => {
+        starHiddenPills(np, node, nodePos, compact).forEach((pill, index) => {
           const sx = pill.x;
           const sy = pill.y;
 
@@ -2081,7 +2185,7 @@
             stroke: P.gold, 'stroke-width': 1.2, 'stroke-dasharray': '3 2'
           }));
 
-          const pillTxt = pill.text;
+          const pillTxt = technical ? pill.text : relationHiddenLabel(node.hidden[index], index, node.hidden.length, false);
           const pw = pill.width;
           satGroup.appendChild(svgEl('rect', {
             x: (sx - pw / 2).toFixed(1), y: (sy - 11).toFixed(1),
@@ -2099,7 +2203,7 @@
     svg.appendChild(nodesGroup);
   }
 
-  function renderMatrixRelationView(svg, model, matrix, posEdges, onUpdate) {
+  function renderMatrixRelationView(svg, model, matrix, posEdges, onUpdate, technical = true) {
     const P = PALETTE;
     const colGridGroup = svgEl('g');
     const edgeLineGroup = svgEl('g');
@@ -2175,14 +2279,9 @@
         if (uiState.motion && involved && hasHarm) path.classList.add('bzv-anim-flow');
         eg.appendChild(path);
 
-        const distTag = dist === 0 ? '同柱' : (dist === 1 ? '紧贴' : (dist === 2 ? '隔柱' : '遥隔'));
-        const tags = grp.items.map(it => {
-          if (it.type === '天干合') return '遥合✕';
-          if (it.type === '六合') return it.effect === 'transform' ? '合化' : (it.effect === 'bind' ? '合绊' : '六合');
-          return it.type;
-        });
-        const label = `${distTag}·${tags.join('·')}`;
-        const pw = Math.max(46, label.length * 9.5 + 14);
+        const auditLabel = relationInteractionLabel(grp.items, dist);
+        const label = relationInteractionLabel(grp.items, dist, technical);
+        const pw = Math.max(46, auditLabel.length * 9.5 + 14);
 
         const pg = svgEl('g', { style: 'cursor:pointer', opacity: involved ? (dimLower ? 0.3 : 1) : 0.2 });
         pg.appendChild(svgEl('rect', {
@@ -2195,14 +2294,11 @@
           'text-anchor': 'middle', 'font-size': 10.5, 'font-weight': 700, fill: strokeColor
         }, label));
 
-        const onPick = () => {
-          uiState.selectedEdgeId = grp.items[0].id;
-          uiState.selectedNodeId = null;
-          uiState.selectedSectorKey = null;
-          onUpdate();
-        };
+        const id = grp.items[0].id;
+        const onPick = () => selectRelationItem('selectedEdgeId', id, onUpdate);
+        const name = relationNodeName(model, grp.leftId, technical) + ' 与 ' + relationNodeName(model, grp.rightId, technical) + '，' + label;
         eg.addEventListener('click', onPick);
-        pg.addEventListener('click', onPick);
+        bindRelationTarget(pg, 'edge-' + id, name, isSel, onPick);
         edgeLineGroup.appendChild(eg);
         edgePillGroup.appendChild(pg);
       });
@@ -2263,8 +2359,8 @@
           }
         }
 
-        const label = edge.active ? edge.action : `${edge.action}✕`;
-        const pw = Math.max(44, label.length * 9.5 + 14);
+        const label = relationPositionLabel(edge, technical);
+        const pw = Math.max(44, relationPositionLabel(edge).length * 9.5 + 14);
         pg.appendChild(svgEl('rect', {
           x: (geom.pillPt.x - pw / 2).toFixed(1), y: (geom.pillPt.y - 9.5).toFixed(1),
           width: pw, height: 19, rx: 9.5,
@@ -2275,14 +2371,11 @@
           'text-anchor': 'middle', 'font-size': 10.5, 'font-weight': 700, fill: st.color
         }, label));
 
-        const onPick = () => {
-          uiState.selectedEdgeId = edge.id;
-          uiState.selectedNodeId = null;
-          uiState.selectedSectorKey = null;
-          onUpdate();
-        };
+        const onPick = () => selectRelationItem('selectedEdgeId', edge.id, onUpdate);
+        const name = relationNodeName(model, edge.fromId, technical) + (edge.bidirectional ? ' 与 ' : ' → ') +
+          relationNodeName(model, edge.toId, technical) + '，' + label;
         eg.addEventListener('click', onPick);
-        pg.addEventListener('click', onPick);
+        bindRelationTarget(pg, 'edge-' + edge.id, name, isSel, onPick);
         edgeLineGroup.appendChild(eg);
         edgePillGroup.appendChild(pg);
       });
@@ -2367,20 +2460,17 @@
       }
 
       const subLbl = cell.isDayMaster
-        ? `${cell.element}·日主 (${model.meta.supportScore})`
-        : `${cell.tenGod}·${cell.element} (${cell.weight})`;
+        ? `${cell.element}·日主${technical ? ' (' + model.meta.supportScore + ')' : ''}`
+        : `${cell.tenGod}·${cell.element}${technical ? ' (' + cell.weight + ')' : ''}`;
       ng.appendChild(svgEl('text', {
         x: cell.x, y: cell.y + cell.r + 15, 'text-anchor': 'middle',
         'font-size': 11, 'font-weight': 600, fill: cell.isDayMaster ? P.gold : P.textDark,
         class: 'bzv-tabular'
       }, subLbl));
 
-      ng.addEventListener('click', () => {
-        uiState.selectedNodeId = uiState.selectedNodeId === cell.id ? null : cell.id;
-        uiState.selectedSectorKey = null;
-        uiState.selectedEdgeId = null;
-        onUpdate();
-      });
+      const name = relationNodeName(model, cell.id, technical) + (cell.row === 1 ? '，查看藏干' : '');
+      bindRelationTarget(ng, 'node-' + cell.id, name, isSel,
+        () => selectRelationItem('selectedNodeId', cell.id, onUpdate));
       nodesGroup.appendChild(ng);
     });
 
@@ -2407,7 +2497,7 @@
         satGroup.appendChild(svgEl('text', {
           x: sx.toFixed(1), y: sy + 4,
           'text-anchor': 'middle', 'font-size': 11, 'font-weight': 600, fill: P.textDark, class: 'bzv-tabular'
-        }, pillTxt));
+        }, technical ? pillTxt : relationHiddenLabel(hs, hi, hidden.length, false)));
       });
       nodesGroup.appendChild(satGroup);
     }
@@ -2415,33 +2505,55 @@
     svg.appendChild(nodesGroup);
   }
 
+  const relationScrollPositions = new WeakMap();
+
   function renderRelationSection(container, data, opts) {
     if (!container || !data) return;
-    const recenter = !(opts && opts.recenter === false);
-    const prevScrollEl = container.querySelector('#bzvRelScroll');
-    const prevScrollLeft = prevScrollEl && typeof prevScrollEl.scrollLeft === 'number' ? prevScrollEl.scrollLeft : null;
+    const recenter = opts?.recenter !== false;
+    const technical = isTechnicalMode();
+    const doc = container.ownerDocument || root.document;
+    const active = doc?.activeElement;
+    const focused = active && container.contains?.(active) ? active : null;
+    const focusId = focused?.id;
+    const focusLayer = focused?.getAttribute('data-layer');
+    const focusTarget = focused?.getAttribute('data-bzv-target');
+    const chartKey = chartFingerprint(data);
+    let scrollState = relationScrollPositions.get(container);
+    if (scrollState?.chartKey !== chartKey) {
+      scrollState = { chartKey, positions: new Map() };
+      relationScrollPositions.set(container, scrollState);
+    }
+    const previous = container.querySelector('#bzvRelScroll');
+    // Returning from a hidden view can reset the old scroller before this render.
+    if (!opts?.restoreScroll && previous?.clientWidth > 0 && previous.dataset.chartKey === chartKey) {
+      scrollState.positions.set(previous.dataset.scrollSlot, previous.scrollLeft);
+    }
+    const slot = uiState.relLayer + ':' + (uiState.relLayer === 'flow' && uiState.relZoomed);
+    const previousOffset = scrollState.positions.get(slot);
     const model = buildRelationModel(data);
     const weightedShares = computeWeightedSectorShares(model);
     const displayEdges = buildDisplayFlowEdges(model);
     const matrix = computeMatrixPositions(model);
-    const posEdges = buildPositionFlowEdges(model);
+    const positionNotes = technical ? null : new Map();
+    const posEdges = buildPositionFlowEdgesForView(model, positionNotes);
     const P = PALETTE;
 
     container.classList.toggle('bzv-motion-off', !uiState.motion);
-    container.innerHTML = `
+    const markup = `
       <div class="bzv-panel">
         <div class="bzv-block-title">
           <div class="bzv-block-title-main">
             <strong>原局能量与流通图</strong>
-            <span>${esc(weightBasisText(weightedShares))}</span>
+            <span>${esc(technical ? weightBasisText(weightedShares) : weightedShares.available
+              ? '看五种力量谁多谁少，以及彼此如何配合或牵制' : '按出生四柱位置展示力量分布与相互关系')}</span>
           </div>
         </div>
         <div class="bzv-toolbar">
-          <div class="bzv-btn-group" id="bzvRelLayers"></div>
-          <div class="bzv-btn-group">
+          <div class="bzv-btn-group" id="bzvRelLayers" role="group" aria-label="${technical ? '原局关系视图' : '图解视角'}"></div>
+          <div class="bzv-btn-group" role="group" aria-label="图表操作">
             <button type="button" class="bzv-btn" id="bzvRemoteBtn"></button>
             <button type="button" class="bzv-btn" id="bzvMotionBtn"></button>
-            <button type="button" class="bzv-btn" id="bzvRelResetBtn">重置焦点</button>
+            <button type="button" class="bzv-btn" id="bzvRelResetBtn">${technical ? '重置焦点' : '恢复全景'}</button>
           </div>
         </div>
         <div class="bzv-relation-grid">
@@ -2449,15 +2561,15 @@
             <div class="bzv-stage-canvas">
               <button type="button" class="bzv-stage-zoom-btn" id="bzvRelZoomBtn"></button>
               <div class="bzv-stage-scroll" id="bzvRelScroll">
-                <svg id="bzvRelationSvg" viewBox="0 0 740 580" class="bzv-svg" role="img" aria-label="原局日主能量与四柱位次流通图"></svg>
+                <svg id="bzvRelationSvg" viewBox="0 0 740 580" class="bzv-svg" role="group" aria-label="${technical ? '原局日主能量与四柱位次流通图' : '原局能量与流通图'}"></svg>
               </div>
               <div class="bzv-mobile-hint" id="bzvRelMobileHint"></div>
             </div>
             <div class="bzv-legend" id="bzvRelLegend"></div>
           </div>
-          <aside class="bzv-inspector" aria-live="polite">
+          <aside class="bzv-inspector">
             <div class="bzv-inspector-head">
-              <span class="bzv-inspector-title">交互焦点详解</span>
+              <span class="bzv-inspector-title">${technical ? '交互焦点详解' : '图解说明'}</span>
               <div class="bzv-inspector-head-right">
                 <button type="button" class="bzv-back-btn" id="bzvInspBackBtn" hidden>返回全景</button>
                 <span class="bzv-pill" id="bzvFocusPill"></span>
@@ -2469,17 +2581,26 @@
       </div>
     `;
 
-    const rerender = () => renderRelationSection(container, data, { recenter: true });
-    const rerenderKeepScroll = () => renderRelationSection(container, data, { recenter: false });
+    const oldPanel = container.querySelector(':scope > .bzv-panel');
+    if (oldPanel) oldPanel.outerHTML = markup.trim();
+    else container.innerHTML = markup;
+    let announcement = container.querySelector('#bzvRelAnnouncement');
+    if (!announcement && doc?.createElement) {
+      announcement = doc.createElement('p');
+      announcement.id = 'bzvRelAnnouncement';
+      announcement.className = 'bzv-sr-only';
+      announcement.setAttribute('role', 'status');
+      container.appendChild(announcement);
+    }
+    const rerender = (focus = null, announce = false) => renderRelationSection(container, data, { recenter: true, focus, announce });
+    const rerenderKeepScroll = selected => renderRelationSection(container, data, { recenter: false, announce: !!selected });
 
-    const layerDefs = [
-      ['flow', '日主生克泄耗'],
-      ['position', '四柱位次流通'],
-      ['interactions', '干支合冲刑破']
-    ];
+    const layerDefs = technical
+      ? [['flow', '日主生克泄耗'], ['position', '四柱位次流通'], ['interactions', '干支合冲刑破']]
+      : [['flow', '能量星盘'], ['position', '四柱流向'], ['interactions', '合冲关系']];
     const layerWrap = container.querySelector('#bzvRelLayers');
     layerWrap.innerHTML = layerDefs.map(([k, lbl]) => `
-      <button type="button" data-layer="${k}" class="bzv-btn ${uiState.relLayer === k ? 'is-active' : ''}">${lbl}</button>
+      <button type="button" data-layer="${k}" aria-pressed="${uiState.relLayer === k}" class="bzv-btn ${uiState.relLayer === k ? 'is-active' : ''}">${lbl}</button>
     `).join('');
     layerWrap.querySelectorAll('button').forEach(btn => {
       btn.onclick = () => {
@@ -2492,7 +2613,9 @@
 
     const remoteBtn = container.querySelector('#bzvRemoteBtn');
     remoteBtn.hidden = uiState.relLayer === 'flow';
-    remoteBtn.textContent = uiState.showRemote ? '遥隔：开' : '遥隔：关';
+    remoteBtn.textContent = (technical ? '遥隔' : '远柱连线') + (uiState.showRemote ? '：开' : '：关');
+    remoteBtn.setAttribute('aria-pressed', String(!!uiState.showRemote));
+    if (!technical) remoteBtn.title = '年柱与时柱相隔较远，平时作用较弱；开启后显示远距线索';
     remoteBtn.classList.toggle('is-active', !!uiState.showRemote);
     remoteBtn.onclick = () => {
       uiState.showRemote = !uiState.showRemote;
@@ -2521,6 +2644,7 @@
 
     const motionBtn = container.querySelector('#bzvMotionBtn');
     motionBtn.textContent = uiState.motion ? '动效：开' : '动效：关';
+    motionBtn.setAttribute('aria-pressed', String(!!uiState.motion));
     motionBtn.onclick = () => {
       uiState.motion = !uiState.motion;
       rerenderKeepScroll();
@@ -2530,7 +2654,7 @@
       uiState.selectedNodeId = null;
       uiState.selectedSectorKey = null;
       uiState.selectedEdgeId = null;
-      rerender();
+      rerender('bzvRelResetBtn', true);
     };
 
     const svg = container.querySelector('#bzvRelationSvg');
@@ -2553,33 +2677,37 @@
 
     appendSvgDefs(svg, model.meta.dayElement);
     if (uiState.relLayer === 'flow') {
-      renderStarWheelView(svg, model, weightedShares, displayEdges, rerenderKeepScroll);
+      renderStarWheelView(svg, model, weightedShares, displayEdges, rerenderKeepScroll, technical);
     } else {
       if (typeof svg.setAttribute === 'function') {
         svg.setAttribute('viewBox', '0 0 740 580');
       }
-      renderMatrixRelationView(svg, model, matrix, posEdges, rerenderKeepScroll);
+      renderMatrixRelationView(svg, model, matrix, posEdges, rerenderKeepScroll, technical);
     }
 
     const relScrollEl = container.querySelector('#bzvRelScroll');
     if (compactViewport && relScrollEl) {
+      relScrollEl.dataset.chartKey = chartKey;
+      relScrollEl.dataset.scrollSlot = slot;
       const syncRelScroll = () => {
-        const maxScroll = relScrollEl.scrollWidth - relScrollEl.clientWidth;
-        if (maxScroll > 0) {
-          relScrollEl.scrollLeft = (recenter || prevScrollLeft === null)
-            ? Math.round(maxScroll / 2)
-            : clamp(prevScrollLeft, 0, maxScroll);
-        }
+        if (!relScrollEl.isConnected || !relScrollEl.clientWidth) return;
+        const maxScroll = Math.max(0, relScrollEl.scrollWidth - relScrollEl.clientWidth);
+        relScrollEl.scrollLeft = recenter || previousOffset === undefined
+          ? Math.round(maxScroll / 2) : clamp(previousOffset, 0, maxScroll);
+        scrollState.positions.set(slot, relScrollEl.scrollLeft);
       };
+      relScrollEl.addEventListener('scroll', () => {
+        if (relScrollEl.clientWidth) scrollState.positions.set(slot, relScrollEl.scrollLeft);
+      }, { passive: true });
       syncRelScroll();
-      if (typeof root.requestAnimationFrame === 'function') {
-        root.requestAnimationFrame(syncRelScroll);
-      }
+      root.requestAnimationFrame?.(syncRelScroll);
     }
 
     // Layer-specific Legend
     const legendEl = container.querySelector('#bzvRelLegend');
-    if (uiState.relLayer === 'position') {
+    if (!technical) {
+      legendEl.innerHTML = renderPlainRelationLegend(uiState.relLayer, P);
+    } else if (uiState.relLayer === 'position') {
       legendEl.innerHTML = `
         <div class="bzv-legend-items">
           <span class="bzv-legend-item"><svg width="16" height="10" viewBox="0 0 16 10"><line x1="1" y1="5" x2="15" y2="5" stroke="${P.textDark}" stroke-width="2.2"/></svg>同柱/紧贴（距 0–1）</span>
@@ -2614,7 +2742,18 @@
       `;
     }
 
-    renderRelationInspector(container, model, weightedShares, displayEdges, matrix, posEdges, rerender);
+    const summary = renderRelationInspector(container, model, weightedShares, displayEdges, matrix, posEdges,
+      rerender, technical, positionNotes);
+    const nextFocus = opts?.focus ? container.querySelector('#' + opts.focus)
+      : focusId ? container.querySelector('#' + focusId)
+      : focusLayer ? container.querySelector(`[data-layer="${focusLayer}"]`)
+      : focusTarget ? container.querySelector(`[data-bzv-target="${focusTarget}"]`) : null;
+    if (nextFocus && !nextFocus.hidden) nextFocus.focus?.({ preventScroll: true });
+    if (opts?.announce && announcement) {
+      announcement.textContent = summary;
+    } else if (announcement && announcement.textContent) {
+      announcement.textContent = '';
+    }
   }
 
   function findRootsForElement(model, wx) {
@@ -2725,7 +2864,270 @@
     return n ? `${n.pillarLabel}「${n.char}」${n.tenGod}（${n.element} · 权重 ${n.weight}）` : id;
   }
 
-  function renderRelationInspector(container, model, weightedShares, displayEdges, matrix, posEdges, rerender) {
+  function renderPlainRelationLegend(layer, palette) {
+    const swatch = (color, dashed, shape = 'line') => {
+      const mark = shape === 'circle' ? `<circle cx="8" cy="5" r="3" fill="${color}"/>`
+        : shape === 'rect' ? `<rect x="2" y="3" width="12" height="4" rx="2" fill="${color}"/>`
+        : `<line x1="1" y1="5" x2="15" y2="5" stroke="${color}" stroke-width="2"${dashed ? ' stroke-dasharray="4 2"' : ''}/>`;
+      return `<svg aria-hidden="true" width="16" height="10" viewBox="0 0 16 10">${mark}</svg>`;
+    };
+    const legends = {
+      flow: [
+        ['生扶／帮身（向内）', palette.pos, false, 'circle'], ['发挥／外泄（向外）', palette.sec],
+        ['耗气／耗力（向外）', palette.drain, false, 'rect'], ['制约／压制（向内）', palette.neg],
+        ['受阻✕', palette.neg, true]
+      ],
+      position: [['同柱／相邻', palette.textDark], ['隔柱', palette.gold, true], ['受阻✕／远距', palette.neg, true]],
+      interactions: [['相合／合化／日主合', palette.sec], ['冲／刑／害／破／牵绊／远合✕', palette.neg, true]]
+    };
+    const hints = {
+      flow: '点干支、扇区或连线查看说明，极微的五行也保留小扇面。',
+      position: '点地支可展开藏干，点连线查看关系说明。',
+      interactions: '横线表示相邻作用，上下弧线表示隔柱或远距关系。'
+    };
+    return `<div class="bzv-legend-items">${legends[layer].map(([label, color, dash, shape]) =>
+      `<span class="bzv-legend-item">${swatch(color, dash, shape)}${label}</span>`).join('')}</div><span>${hints[layer]}</span>`;
+  }
+
+  function relationSamePair(interactions, a, b) {
+    return interactions.filter(i => i.leftId === a && i.rightId === b || i.leftId === b && i.rightId === a);
+  }
+
+  function relationInteractionPlain(inter) {
+    const status = inter.status || '';
+    if (status === '合中逢冲' || status === '相冲' && /冲合并见/.test(inter.text || '')) {
+      return '冲与合同时存在，这里的相合没有化解相冲。';
+    }
+    if (status.startsWith('让位')) return '已有三合或三会起主要作用，这组相合暂不单独起作用。';
+    if (status === '破受合制') return '这组相破受同对相合的制约，暂不单独起作用。';
+    if (status.startsWith('受') && status.endsWith('制约') && /三合|三会/.test(status)) {
+      return '这项关系受已经起作用的三合或三会牵制，暂不单独作用。';
+    }
+    if (status === '力量悬殊，合意未绊') return '两边力量相差较大，有相合的迹象，还没有形成牵绊。';
+    if (inter.effect === 'clue') return '这两处位置相隔较远，只作相合线索，尚未形成实际牵绊。';
+    if (inter.effect === 'contest') return '同一处面临多方相合，彼此争合，难以专一合化。';
+    if (inter.effect === 'daymaster-combine') return '日主参与相合，原来的五行并未据此改性。';
+    if (inter.effect === 'transform') {
+      const target = GEN_CYCLE.includes(inter.target) ? '往' + inter.target + '的方向' : '往另一种五行的方向';
+      return status === '合化倾向' ? '有' + target + '转变的倾向，仍要结合条件。'
+        : status === '合化有据' ? '已有支持' + target + '转变的依据。' : REL_UNKNOWN;
+    }
+    if (inter.effect === 'bind') return status === '紧贴牵制'
+      ? '相邻的两处有所牵制，作用减弱。' : '相合后形成牵绊，两边原有作用受到限制。';
+    if (inter.active === false) return REL_UNKNOWN;
+    return {
+      相冲: '两处力量相冲，原有作用受到牵动。',
+      相刑: '两处有相刑关系，需留意彼此牵制。',
+      相害: '两处有相害关系，彼此配合容易受到干扰。',
+      相破: '两处有相破关系，原有配合可能被打断。'
+    }[status] || REL_UNKNOWN;
+  }
+
+  function relationSeasonPlain(seasonal) {
+    if (!seasonal?.commander || !Number.isFinite(seasonal.elapsedDays) || seasonal.elapsedDays < 0) {
+      return '出生日期缺少可核对的节气依据，月内当令的藏干暂不判断。';
+    }
+    const days = seasonal.elapsedDays < 1 ? '节后未满 1 天' : '节后约 ' + Math.round(seasonal.elapsedDays) + ' 天';
+    const supports = seasonal.effect === '司令生扶日主'
+      ? '对自己有生扶作用' : '不直接帮扶自身';
+    return `出生月份在这段时间以「${seasonal.commander}」当令（${days}，${supports}）；日主强弱还须结合地支根气和天干帮扶。`;
+  }
+
+  function relationNodeFeedback(part) {
+    if (!part) return [];
+    const effect = part.change?.effect, target = part.change?.target || part.change?.element;
+    const change = effect === 'bind' ? '这里受相合牵绊，原来的作用减弱。'
+      : effect === 'contest' ? '这里有多方争合，原来的作用受到牵制。'
+      : effect === 'daymaster-combine' ? '这里参与日主相合，原有五行不会因此直接改变。'
+      : effect === 'transform' ? (GEN_CYCLE.includes(target)
+        ? '受合化影响，部分或全部作用转向' + target + '。' : '受合化影响，原有五行的作用有所转变。')
+      : part.usableRetention < 1 ? '这里原有的作用有所减弱。' : '';
+    return [change, part.penalty > 0 ? '这里也受到地支相冲或其他牵制，部分作用受损。' : ''].filter(Boolean);
+  }
+
+  function relationRevealPlain(model, stem, element) {
+    const stems = model.nodes.filter(node => node.kind === '干');
+    const exact = stems.filter(node => node.char === stem);
+    if (exact.length) return '天干已透出：' + exact.map(node => node.pillarLabel + node.char).join('、');
+    if (stem === model.meta.dayStem) return '与日主同干呼应';
+    if (element === model.meta.dayElement || stems.some(node => node.element === element)) return '同五行已在天干出现';
+    return '藏在地支未透出';
+  }
+
+  function relationRootPlain(model, node, hidden) {
+    const index = node.hidden.findIndex(item => item.stem === hidden.stem);
+    const label = relationHiddenLabel(hidden, index, node.hidden.length, false);
+    return node.pillarLabel + '「' + node.char + '」藏 ' + label + ' · ' + relationRevealPlain(model, hidden.stem, node.hidden[index]?.element);
+  }
+
+  function relationFlowContested(model, edge) {
+    return !!edge.nodeId && model.nodes.some(node => node.id === edge.nodeId && node.stemChange?.effect === 'contest');
+  }
+
+  function relationEdgePlain(model, edge, notes) {
+    const from = relationNodeName(model, edge.fromId, false), to = relationNodeName(model, edge.toId, false);
+    const relation = REL_POSITION_WORDS[edge.action] || REL_CHAIN_WORDS[edge.action];
+    const name = from + (edge.bidirectional ? ' 与 ' : ' → ') + to + (relation ? ' · ' + relation : '');
+    if (edge.isRemote) return name + '，两处相隔较远，这条线只作线索。';
+    if (relationFlowContested(model, edge)) return name + '，受争合牵制。';
+    const note = notes?.get(edge.id);
+    if (note) {
+      const middle = relationNodeName(model, note.nodeId, false);
+      const reason = {
+        pair: '两处隔着' + middle + '，详情见同对关系。',
+        bound: '两端受牵制，又隔着' + middle + '，作用难以直接传递。',
+        redirected: '力量先传到' + middle + '并继续相生，原来的直接克制受阻。',
+        intercepted: '发力的一侧被' + middle + '克制，作用受阻。',
+        passed: '经' + middle + '顺着相生关系继续传递。',
+        relayed: '借' + middle + '的同类力量继续传递。',
+        divided: '一部分力量先用在约束' + middle + '，传到另一端的作用减弱。',
+        weaker: '隔着' + middle + '，比相邻两处的作用弱一些。'
+      }[note.kind];
+      if (reason) return name + '，' + reason;
+    }
+    if (edge.active === false) return name + '，作用受到牵制。';
+    if (!relation) {
+      return from + '与' + to + '。' + REL_UNKNOWN;
+    }
+    return name + '，作用可以传递。';
+  }
+
+  function renderPlainRelationInspector(model, shares, flow, matrix, positions, notes, state) {
+    const { meta, sectors, nodes, interactions } = model;
+    const { selectedNodeId, selectedSectorKey, selectedEdgeId, relLayer } = state;
+    const nodeName = id => relationNodeName(model, id, false);
+    const text = value => `<p>${esc(value)}</p>`;
+    const list = lines => lines.map(text).join('');
+    const card = (title, lines, detail = '') => `<div class="bzv-detail-card">
+      <div class="bzv-detail-card-title"><span>${esc(title)}</span>${detail ? '<span>' + esc(detail) + '</span>' : ''}</div>
+      ${list(selectedNodeId ? [...new Set(lines)] : lines)}</div>`;
+    const layout = (focus, title, intro, left, right, badge = '') => ({
+      focus, announcement: focus + '，' + title,
+      html: `<div class="bzv-inspector-main"><strong>${esc(title)}</strong>${badge}</div>${list(intro)}
+        <div class="bzv-detail-grid">${left}${right}</div>`
+    });
+    const signature = meta.dayStem + meta.dayElement + '日主 · ' + (meta.strength || '强弱待核对');
+    const overview = { flow: '星盘全景', position: '四柱流向', interactions: '合冲总览' };
+    const role = sector => sector && sector.role !== 'neutral' ? roleBadgeHtml(sector.role, sector.roleLabel) : '';
+    const roleText = { primaryUse: '重点助力', secondaryUse: '辅助助力', avoid: '易带来负担，需留意', neutral: '中性力量' };
+    const rawPct = sector => shares.byKey[sector.key]?.pct;
+    const visibleNodes = sector => nodes.filter(node => node.sectorKey === sector.key);
+    const presence = sector => visibleNodes(sector).map(node => nodeName(node.id) + (node.isMonthCommand ? '（月令主气）' : ''));
+    const roots = element => findRootsForElement(model, element).map(root => relationRootPlain(model, root.node, root));
+    const detailTier = sector => {
+      if (rawPct(sector) !== 0 || !shares.available) return relationShareTier(rawPct(sector));
+      return visibleNodes(sector).length || roots(sector.wx).length
+        ? '计入图中的力量几乎没有，仍可查看盘面落位' : '几乎没有，盘面与藏干均未出现';
+    };
+    const shareLines = sectors.map(sector => sector.name + '·' + sector.wx + ' ' + relationShareTier(rawPct(sector)) +
+      (sector.role === 'neutral' ? '' : ' · ' + sector.roleLabel));
+    const visibleRoles = sectors.filter(sector => sector.role !== 'neutral')
+      .map(sector => sector.roleLabel + '：' + sector.wx + '（' + sector.name + '）').join(' · ');
+    const near = id => positions.filter(edge => edge.dist <= 1 && (edge.fromId === id || edge.toId === id));
+    const edgeLines = edges => edges.map(edge => relationEdgePlain(model, edge, notes));
+    const connected = (id, ...keys) => interactions.filter(i => [id, ...keys].some(key => i.leftId === key || i.rightId === key));
+    const interLines = items => items.map(i => nodeName(i.leftId) + '与' + nodeName(i.rightId) + '：' + relationInteractionPlain(i));
+    const rootIntro = element => roots(element).length ? roots(element) : ['四柱地支未见同五行藏干。'];
+
+    if (selectedNodeId === 'dayMaster') {
+      const placements = sectors.map(sector => sector.name + '·' + sector.wx + '（' + detailTier(sector) + '）' +
+        (sector.role === 'neutral' ? '' : ' · ' + sector.roleLabel) + '：' + (presence(sector).join('、') || '盘面未直接出现'));
+      const phenomena = [...new Set(meta.phenomena.map(name => REL_PHENOMENA[name] || '其他力量配合提示可查看上方格局依据。'))];
+      return layout('日主核心', signature, [meta.imagery && '意象：' + meta.imagery, relationBalancePlain(shares),
+        relationSeasonPlain(meta.seasonal), ...rootIntro(meta.dayElement), visibleRoles, ...phenomena].filter(Boolean),
+      card('五种力量一览', ['帮扶自身方（印星、比劫）', ...placements.slice(0, 2),
+        '消耗与压力方（食伤、财星、官杀）', ...placements.slice(2)]),
+      card('对日主的影响与紧邻位置', edgeLines(flow.filter(e => e.nodeId).concat(near('dayMaster')))));
+    }
+    const node = nodes.find(n => n.id === selectedNodeId);
+    if (node) {
+      const sector = sectors.find(x => x.key === node.sectorKey);
+      const part = model.effectiveWeights.available ? model.effectiveWeights.parts.find(p => p.id === node.id) : null;
+      const placement = node.id === 'monthBranch' ? '出生月份是原局的重要位置'
+        : node.id === 'dayBranch' ? '日主下方，同柱近身'
+        : ['monthStem', 'hourStem'].includes(node.id) ? '紧邻日主' : '位于日主外围';
+      const direct = flow.find(edge => edge.nodeId === node.id);
+      const local = near(node.id);
+      const hidden = node.hidden.map(item => relationRootPlain(model, node, item));
+      if (node.isMonthCommand) hidden.push(relationSeasonPlain(meta.seasonal));
+      const before = node.kind === '支' ? hidden : rootIntro(node.element).concat(edgeLines(local.filter(edge => edge.dist === 0)));
+      return layout(node.kind === '支' ? '地支（已展开藏干）' : '天干', nodeName(node.id) + '（' + node.element + '）',
+        [placement, ...relationNodeFeedback(part), direct && relationEdgePlain(model, direct, notes)].filter(Boolean),
+        card(node.kind === '支' ? '藏干与透出情况' : '地支藏有同五行与同柱关系', before.length ? before : ['当前没有藏干记录。']),
+        card('相关作用与合冲', [
+          ...edgeLines(flow.filter(e => e !== direct && (e.fromId === node.id || e.toId === node.id)).concat(local)),
+          ...interLines(connected(node.id))
+        ]), role(sector));
+    }
+    const sector = sectors.find(x => x.key === selectedSectorKey);
+    if (sector) {
+      const ids = new Set(visibleNodes(sector).map(n => n.id));
+      const relevant = flow.filter(e => e.sectorKey === sector.key || ids.has(e.fromId) || ids.has(e.toId));
+      const visible = presence(sector);
+      const hidden = roots(sector.wx);
+      return layout('五行力量 · ' + (sector.role === 'neutral' ? '中性' : sector.roleLabel),
+        sector.name + '（' + sector.wx + '）', [REL_SECTOR_JOBS[sector.key], '图中分布：' + detailTier(sector)],
+        card('盘面落位与地支暗藏', [
+          ...(visible.length ? visible : ['盘面未直接出现这一类力量。']),
+          ...(hidden.length ? hidden : ['地支未见这一五行的藏干。'])
+        ]),
+        card('这类力量的作用与关联', [
+          sector.gods.join('、') + ' · ' + roleText[sector.role],
+          ...edgeLines(relevant),
+          ...interLines(interactions.filter(i => ids.has(i.leftId) || ids.has(i.rightId)))
+        ]), role(sector));
+    }
+
+    const posEdge = positions.find(e => e.id === selectedEdgeId);
+    if (posEdge) {
+      const pair = relationSamePair(interactions, posEdge.fromId, posEdge.toId);
+      const obstructed = !posEdge.active || pair.some(i => i.effect === 'contest');
+      const focus = posEdge.isRemote ? '远距线索' : obstructed ? '受阻连线' : '顺畅连线';
+      return layout(focus, REL_DISTANCE_WORDS[posEdge.dist] + ' · ' + relationPositionLabel(posEdge, false), [],
+        card('两端如何作用', [relationEdgePlain(model, posEdge, notes)]),
+        card('两端干支与同对关系', [nodeName(posEdge.fromId), nodeName(posEdge.toId), ...interLines(pair)]));
+    }
+    const edge = flow.find(e => e.id === selectedEdgeId);
+    if (edge) {
+      const branches = edge.nodeId
+        ? flow.filter(item => item.nodeId && item.sectorKey === edge.sectorKey && item.action === edge.action && item.active === edge.active)
+        : [edge];
+      const ids = new Set(branches.flatMap(item => [item.fromId, item.toId]));
+      const related = interactions.filter(i => ids.has(i.leftId) || ids.has(i.rightId));
+      return layout(edge.active && !relationFlowContested(model, edge) ? '顺畅作用' : '受阻作用',
+        nodeName(edge.fromId) + ' → ' + nodeName(edge.toId),
+        [branches.length > 1 ? '有 ' + branches.length + ' 条同向作用合在一起。' : '这里显示一条作用。'],
+        card('作用方向与组成', edgeLines(branches)),
+        card('相关连线与合冲', [
+          ...edgeLines(flow.filter(item => item !== edge && !item.nodeId && (ids.has(item.fromId) || ids.has(item.toId)))),
+          ...(related.length ? interLines(related) : ['未见直接关联的合冲关系。'])
+        ]));
+    }
+    const inter = interactions.find(i => i.id === selectedEdgeId);
+    if (inter) {
+      const pA = matrix.byId[inter.leftId], pB = matrix.byId[inter.rightId];
+      const distance = REL_DISTANCE_WORDS[Math.abs(pA.col - pB.col)];
+      const pair = relationSamePair(interactions, inter.leftId, inter.rightId);
+      return layout('合冲关系 · ' + distance, nodeName(inter.leftId) + ' 与 ' + nodeName(inter.rightId), [],
+        card('同一对干支的关系', pair.map(i => i.type + '：' + relationInteractionPlain(i))),
+        card('位置与两端干支', [distance, nodeName(inter.leftId), nodeName(inter.rightId)]));
+    }
+
+    const blocked = flow.filter(e => !e.active).slice(0, 2);
+    const chains = flow.filter(e => !e.nodeId && e.active).slice(0, 2);
+    const highlights = blocked.concat(chains);
+    if (!highlights.length) highlights.push(...flow.filter(e => e.nodeId).slice().sort((a, b) => b.weight - a.weight).slice(0, 2));
+    const hint = relLayer === 'flow' ? '选中日主、干支、扇区或连线查看作用。'
+      : relLayer === 'position' ? '选中地支可展开藏干，选中连线看力量如何传递。' : '选中连线查看同一对干支涉及的全部关系。';
+    return layout(overview[relLayer], signature, [meta.imagery && '意象：' + meta.imagery,
+      '出生月份是看原局分布时的重要位置。', visibleRoles].filter(Boolean),
+      card('整体力量分布', [relationBalancePlain(shares), shareLines.join(' · ')], relationDominantPlain(sectors, shares)),
+      card('关键看点与操作提示', [...edgeLines(highlights), hint],
+        interactions.length ? '有 ' + interactions.length + ' 条原局合冲' : '原局无明显合冲'));
+  }
+
+  function renderRelationInspector(container, model, weightedShares, displayEdges, matrix, posEdges, rerender,
+    technical = true, positionNotes) {
     const focusPill = container.querySelector('#bzvFocusPill');
     const body = container.querySelector('#bzvInspectorBody');
     const backBtn = container.querySelector('#bzvInspBackBtn');
@@ -2736,8 +3138,14 @@
         uiState.selectedNodeId = null;
         uiState.selectedSectorKey = null;
         uiState.selectedEdgeId = null;
-        rerender();
+        rerender('bzvRelResetBtn', true);
       };
+    }
+    if (!technical) {
+      const view = renderPlainRelationInspector(model, weightedShares, displayEdges, matrix, posEdges, positionNotes, uiState);
+      focusPill.textContent = view.focus;
+      body.innerHTML = view.html;
+      return view.announcement;
     }
 
     const summary = computeSupportVsDrainSummary(model, weightedShares);
@@ -3046,6 +3454,8 @@
         </div>
       `;
     }
+    const selectedName = body.querySelector('.bzv-inspector-main strong')?.textContent;
+    return hasFocus && selectedName ? focusPill.textContent + '，' + selectedName.split('；')[0] : focusPill.textContent;
   }
 
   // ---------- Luck Curve Data Extraction (Lazy & Memoized) ----------
@@ -3090,6 +3500,99 @@
     if (yr.displayImpulse > 0) return `当年助力 +${yr.displayImpulse.toFixed(2)}`;
     if (yr.displayImpulse < 0) return `当年阻力 ${yr.displayImpulse.toFixed(2)}`;
     return '当年净力度 0.00';
+  }
+
+  function humanizePendingReason(raw) {
+    const fallback = '关键依据还不够，整体走向暂难定论';
+    const input = Array.isArray(raw) ? raw : [raw];
+    const reasons = input.flatMap(reason => String(reason ?? '')
+      .replace(/[｜|][^；;\n]*双情景[^；;\n]*/g, '')
+      .split(/[；;\n]+/)).map(reason => {
+      if (/两种看法|常观看法|顺势看法/.test(reason) && !/[AB] 路/.test(reason)) return '';
+      if (/涨跌反转|计入财运权重后.*跨零/.test(reason)) return '加上财路变化后，不同走法可能偏顺也可能偏紧';
+      if (/缺基础\s*B|缺\s*B\s*证据|基础.*缺证/.test(reason)) return '关键依据不足，暂难判断整体升降';
+      if (/缺\s*W|财路待判|财运待判|有效根透待核|配对\s*B\s*与\s*W/.test(reason)) return '今年财路的关键条件还不明确';
+      if (/双路分歧|A\s*路.*B\s*路.*分歧/.test(reason)) return '两种看法给出的可能走向不一致';
+      if (/跨零|方向不同|分歧/.test(reason)) return '正反因素拉扯，不同走法的方向不一致';
+      if (/仅.*(?:旺衰|数值|阈值)|强弱微调/.test(reason)) return '只有强弱微调，还不足以判断方向';
+      if (/余根|路径转移|合化改性|改性|作用路径/.test(reason)) return '有些条件仍在变化，走向暂难定论';
+      return '';
+    });
+    return [...new Set(reasons.filter(Boolean))].join('；') || fallback;
+  }
+
+  function pendingPlain(reasons) {
+    return (root.humanizePendingReason || humanizePendingReason)(reasons);
+  }
+
+  function describeAnnualImpulsePlain(yr) {
+    if (!yr.available) return '暂难定论';
+    const value = yr.displayImpulse;
+    if (value === 0) return yr.bandUp > 0 && yr.bandDown > 0 ? '好坏相抵' : '大致平稳';
+    const magnitude = Math.abs(value);
+    const index = magnitude < 0.35 ? 0 : magnitude < 0.85 ? 1 : magnitude < 1.20 ? 2 : 3;
+    return (value > 0 ? ['小幅偏顺', '较为顺畅', '明显偏顺', '顺势较强']
+      : ['略有阻力', '稍有压力', '明显承压', '压力较重'])[index];
+  }
+
+  function annualBadgePlain(yr) {
+    if (!yr.available) return '暂难定论';
+    if (yr.bandUp > 0 && yr.bandDown > 0) return '有好有坏';
+    return yr.displayImpulse > 0 ? '顺利' : yr.displayImpulse < 0 ? '多留心' : '平稳';
+  }
+
+  function comparePlain(diff, missing) {
+    if (missing) return '区间含 ' + missing + ' 个暂难定论的年份';
+    const magnitude = Math.abs(diff);
+    if (magnitude < 0.05) return '两年整体持平';
+    const degree = magnitude < 0.45 ? '略有' : magnitude < 1.20 ? '明显' : '大幅';
+    return '终点比起点' + degree + (diff > 0 ? '走高' : '回落');
+  }
+
+  function describeTrendLevelPlain(yr) {
+    if (!yr.available) return '当年暂难定论';
+    if (yr.cumulativeHasPriorPending) return '先前有年份暂难定论，整体高低仅作参考';
+    return '整体走势' + (yr.displayLevel > 0.35 ? '高于起点' : yr.displayLevel < -0.35 ? '低于起点' : '接近起点');
+  }
+
+  function wealthLabelPlain(direction) {
+    return { positive: '财路较顺', negative: '财路偏紧', mixed: '财路有进有出',
+      neutral: '财路平稳', pending: '财路待定' }[direction] || '财路待定';
+  }
+
+  function rangeWealthLabelPlain(range) {
+    if (!range || range.reason === 'missing-evidence') return wealthLabelPlain('pending');
+    if (range.min < 0 && range.max > 0) return wealthLabelPlain('mixed');
+    return wealthLabelPlain(range.pending ? 'pending' : range.direction);
+  }
+
+  function firstDecadeFadeWeight(yr, enabled) {
+    return enabled && yr.decadeIndex === 0 ? (yr.yearIndexInDecade + 1) / 10 : 1;
+  }
+
+  function plainEvidenceText(text, fallback) {
+    const value = String(text || '').trim();
+    return !value || /[+-]?\d+\.\d+|\d+\s*[%％]|[A-Z]\s*(?:路|轴)|\b[ABW]\b|[A-Z]+-\d|[A-Z]+-[a-z]+|强触发|跨零|缺证|待核|待判|排除码|已锁定区间|最小确定幅度|按.*裁定/i.test(value)
+      ? fallback : value;
+  }
+
+  function plainYearPoints(yr, side) {
+    const positive = side === 'positive';
+    const easy = yr.branch ? [] : yr.lines[positive ? 'posStd' : 'negStd'];
+    const fallback = positive ? '当年有一项已看到的有利变化' : '当年有一项已看到的不利变化';
+    const paidRows = (yr.branch ? yr.selectedScenario?.ledger : yr.amplitude?.breakdown) || [];
+    const points = easy.filter(Boolean).map(line => plainEvidenceText(line, '')).filter(Boolean);
+    if (!points.length) {
+      for (const row of paidRows) {
+        if (row.side !== side || !(row.contribution > 0) || row.exclusion) continue;
+        const hint = row.sourcePath === 'tone' || /^T-/.test(row.ruleId || '')
+          ? (positive ? '当年干支底色偏有利' : '当年干支底色偏有阻力')
+          : /^W-/.test(row.ruleId || '') ? (positive ? '财路多了一项有利变化' : '财路多了一项阻力')
+          : typeof root.luckTaskLine === 'function' && row.action ? root.luckTaskLine(row, positive) : fallback;
+        points.push(plainEvidenceText(row.plainText, plainEvidenceText(hint, fallback)));
+      }
+    }
+    return [...new Set(points)];
   }
 
   function extractOutlookLines(ann) {
@@ -3156,6 +3659,7 @@
   }
 
   const FOLLOW_LABEL = { A: 'A 路·常格扶抑', B: 'B 路·假从顺势' };
+  const FOLLOW_PLAIN_LABEL = Object.freeze({ dual: '双看法原判', A: '常观看法', B: '顺势看法' });
   const FOLLOW_OPTIONS = Object.freeze({ up: '明显变顺', neutral: '差不多', down: '明显更吃力', skip: '记不清' });
   const followEligible = follow => follow?.status === '入围' && !!follow.type;
   const followAgeTier = age => age >= 16 ? 1 : 0;
@@ -3257,9 +3761,9 @@
     const available = !effective.pending && Number.isFinite(effective.guaranteed);
     const net = available ? effective.guaranteed : null;
     const branchScenarios = (yr.followScenarios || []).filter(scenario => scenario.branch === branch);
-    let positive = 0, negative = 0;
+    let positive = 0, negative = 0, selectedScenario = null;
     if (available) {
-      const selected = branchScenarios.reduce((best, scenario) => {
+      const selected = selectedScenario = branchScenarios.reduce((best, scenario) => {
         if (scenario.appliedTotal !== net) return best;
         return !best || Math.abs(scenario.W) < Math.abs(best.W) ? scenario : best;
       }, null);
@@ -3280,7 +3784,7 @@
     const originalReasons = yr.wealthMerge.reasons?.length ? yr.wealthMerge.reasons : yr.lines.resPro;
     return {
       ...yr, branch, route, otherRoute: routes[branch === 'A' ? 'B' : 'A'],
-      branchScenarios, originalPending, originalReasons, available, net,
+      branchScenarios, selectedScenario, originalPending, originalReasons, available, net,
       d: dirCode(effective.direction),
       proLbl: DIR_PRO_MAP[dirCode(effective.direction)],
       stdLbl: DIR_STD_MAP[dirCode(effective.direction)],
@@ -3298,7 +3802,30 @@
     return range.min === range.max ? values : `${values}（确定值 ${formatSigned(range.guaranteed)}）`;
   }
 
-  function followRouteText(branch, route) {
+  function followRouteImpulsePlain(branch, route, opts) {
+    const effective = route.effective;
+    const available = !effective.pending && Number.isFinite(effective.guaranteed);
+    const year = opts.year;
+    const displayImpulse = available ? netTrendImpulse(effective.guaranteed) *
+      (year ? firstDecadeFadeWeight(year, opts.fadeIn) : 1) : 0;
+    const projected = available && effective.guaranteed === 0 && year
+      ? (year.branch === branch ? year : projectFollowYear(year, branch)) : null;
+    return describeAnnualImpulsePlain({ available, displayImpulse, bandUp: projected?.bandUp, bandDown: projected?.bandDown });
+  }
+
+  function followPendingPlain(yr) {
+    if (!yr.originalPending) return '';
+    const current = yr.route.effective, other = yr.otherRoute.effective;
+    const opposing = !current.pending && !other.pending &&
+      ((current.guaranteed > 0 && other.guaranteed < 0) || (current.guaranteed < 0 && other.guaranteed > 0));
+    const reasons = opposing ? '两种看法对这一年判断相反' : pendingPlain(yr.originalReasons);
+    return '原双看法合起来暂难定论：' + reasons;
+  }
+
+  function followRouteText(branch, route, opts) {
+    if (opts?.technical === false) {
+      return FOLLOW_PLAIN_LABEL[branch] + '：' + followRouteImpulsePlain(branch, route, opts) + '｜' + rangeWealthLabelPlain(route.W);
+    }
     return `${FOLLOW_LABEL[branch]}　合算 ${followRangeText(route.effective)} · 基础 B ${followRangeText(route.B)} · 财运 W ${followRangeText(route.W)}`;
   }
 
@@ -3306,8 +3833,19 @@
     return '原综合待判' + (yr.originalReasons.length ? '：' + yr.originalReasons.join('；') : '');
   }
 
-  function followYearSummary(yr) {
+  function followYearSummary(yr, opts) {
     const branch = yr.branch;
+    if (opts?.technical === false) {
+      const options = { ...opts, year: yr };
+      const missing = [branch, branch === 'A' ? 'B' : 'A'].filter(key => yr.wealthMerge.missingW?.includes(key));
+      return [
+        '当前视角（' + followRouteText(branch, yr.route, options).replace('：', '）：'),
+        '另一看法（' + followRouteText(branch === 'A' ? 'B' : 'A', yr.otherRoute, options).replace('：', '）：'),
+        followPendingPlain(yr),
+        missing.length && yr.wealthMerge.weight !== 0 ? missing.map(key => FOLLOW_PLAIN_LABEL[key]).join('与') +
+          '的财路条件还不明确，相关走向暂按整体判断。' : ''
+      ].filter(Boolean);
+    }
     return [
       ...(yr.originalPending ? [followOriginalPendingText(yr)] : []),
       `当前视角　${followRouteText(branch, yr.route)}`,
@@ -3460,6 +3998,15 @@
     return model;
   }
 
+  const LUCK_SUBTITLE = {
+    standard: '黑线看整体起伏，下方色柱看当年顺逆',
+    professional: '主线为已知年度推动累计，副柱为当年净力度'
+  };
+  const LUCK_DELTA_LABEL = {
+    standard: '当年顺逆（绿偏顺 · 红承压 · 点平稳 · × 暂难定论）',
+    professional: '当年净力度（绿助力 · 红阻力 · 点净零 · × 待判）'
+  };
+
   async function renderLuckSectionAsync(container, data, options) {
     luckSwitchHelpCleanup.get(container)?.();
     if (!container || !data) return Promise.resolve(null);
@@ -3491,7 +4038,7 @@
           <div class="bzv-block-title">
             <div class="bzv-block-title-main">
               <strong>大运流年运势走势</strong>
-              <span>主线为已知年度推动累计，副柱为当年净力度</span>
+              <span>${LUCK_SUBTITLE[isTechnicalMode() ? 'professional' : 'standard']}</span>
             </div>
           </div>
           <div class="bzv-loading" role="status" aria-live="polite">
@@ -3853,18 +4400,25 @@
     const model = buildLuckModel(data, options);
     if (!model || !model.decades.length) return;
     const technical = isTechnicalMode();
+    const mode = technical ? 'professional' : 'standard';
+    const wickLabel = technical ? '包络' : '波动带';
+    const fadeLabel = technical ? '起步体感淡入' : '早年淡入';
+    const followCopy = { technical, fadeIn: uiState.firstDecadeFadeIn };
+    const [deltaLead, deltaPending] = LUCK_DELTA_LABEL[mode].split(' · × ');
     const compactViewport = isCompactViewport();
     const P = PALETTE;
     const branch = typeof root.syncBaziFollowReview === 'function'
       ? root.syncBaziFollowReview(container, data, model, 'resolve') : 'dual';
     const gated = branch === null;
+    const previousDetail = container.querySelector('#bzvAmplitudeDetail');
+    const openDetailYear = previousDetail?.open ? previousDetail.getAttribute('data-detail-year') : null;
 
     container.innerHTML = `
       <div class="bzv-panel bzv-luck-panel">
         <div class="bzv-block-title">
           <div class="bzv-block-title-main">
             <strong>大运流年运势走势</strong>
-              ${gated ? '' : '<span>主线为已知年度推动累计，副柱为当年净力度</span>'}
+              ${gated ? '' : `<span>${LUCK_SUBTITLE[mode]}</span>`}
           </div>
         </div>
         <div class="bzv-toolbar">
@@ -3876,13 +4430,13 @@
           <div class="bzv-btn-group bzv-luck-controls">
             <div class="bzv-switch-help">
               <button type="button" class="bzv-btn" id="bzvWickBtn"></button>
-              <button type="button" id="bzvWickHelpBtn" class="bzv-help-dot" aria-label="包络开关说明" aria-controls="bzvWickPopover" aria-expanded="false">?</button>
-              <div id="bzvWickPopover" class="bzv-help-popover" role="tooltip" hidden>黑线上下这层浅金色阴影带，用来表示这一年背后正反两股力量的拉扯幅度。有些年份净变化接近零、黑线看起来走平，但背后动静其实很大，阴影带就会变宽；关闭后只保留干净的主线。</div>
+              <button type="button" id="bzvWickHelpBtn" class="bzv-help-dot" aria-label="${technical ? '包络开关说明' : '波动带说明'}" aria-controls="bzvWickPopover" aria-expanded="false">?</button>
+              <div id="bzvWickPopover" class="bzv-help-popover" role="tooltip" hidden>${technical ? '黑线上下这层浅金色阴影带，用来表示这一年背后正反两股力量的拉扯幅度。有些年份净变化接近零、黑线看起来走平，但背后动静其实很大，阴影带就会变宽；关闭后只保留干净的主线。' : '黑线上下的浅金色带表示这一年正反力量的拉扯。有些年份黑线走平，金色带却很宽，背后的起伏仍然较多。关掉后只看主线。'}</div>
             </div>
             <div class="bzv-switch-help">
               <button type="button" class="bzv-btn" id="bzvFadeInBtn"></button>
-              <button type="button" id="bzvFadeInHelpBtn" class="bzv-help-dot" aria-label="起步体感淡入说明" aria-controls="bzvFadeInPopover" aria-expanded="false">?</button>
-              <div id="bzvFadeInPopover" class="bzv-help-popover" role="tooltip" hidden>「天时客观强弱」和「人在不同年纪的个人体感」是两层事。孩子几岁时走差运，自己确实不会亏钱破产，个人体感较弱；但家庭变故、父母承压、搬家、生病依然可能发生——能量不是不存在，而是小时候多半由家庭环境替你扛着。因此底层客观账本保持原样（不会把“小时候真的家里出大事”的命盘抹平），只在看图展示层把第一步大运按年份从 10% 逐年淡入到 100%，线条也由浅淡虚线渐变到正常实线；随时关闭「起步体感淡入」开关，即可一键还原 100% 原始客观走势。</div>
+              <button type="button" id="bzvFadeInHelpBtn" class="bzv-help-dot" aria-label="${fadeLabel}说明" aria-controls="bzvFadeInPopover" aria-expanded="false">?</button>
+              <div id="bzvFadeInPopover" class="bzv-help-popover" role="tooltip" hidden>${technical ? '「天时客观强弱」和「人在不同年纪的个人体感」是两层事。孩子几岁时走差运，自己确实不会亏钱破产，个人体感较弱；但家庭变故、父母承压、搬家、生病依然可能发生——能量不是不存在，而是小时候多半由家庭环境替你扛着。因此底层客观账本保持原样（不会把“小时候真的家里出大事”的命盘抹平），只在看图展示层把第一步大运按年份从 10% 逐年淡入到 100%，线条也由浅淡虚线渐变到正常实线；随时关闭「起步体感淡入」开关，即可一键还原 100% 原始客观走势。' : '小时候的变化多半先反映在家庭环境，个人直接感受可能较轻。开启后，第一步大运由浅渐深，只影响看图观感。关闭后恢复未淡入的走势。'}</div>
             </div>
           </div>
         </div>
@@ -3894,8 +4448,8 @@
               <div class="bzv-luck-track" id="bzvLuckTrack">
                 <svg id="bzvLuckMainSvg" viewBox="0 0 920 342" class="bzv-svg bzv-luck-main-svg" role="img" aria-label="大运流年运势走势图"></svg>
                 <div class="bzv-luck-delta-wrap">
-                  <div class="bzv-delta-sticky-label">当年净力度（绿助力 · 红阻力 · 点净零 · × 待判）</div>
-                  <svg id="bzvLuckDeltaSvg" viewBox="0 0 920 ${compactViewport ? 62 : 76}" class="bzv-svg" role="img" aria-label="年度柱，与${branch === 'dual' ? '综合' : '单路'}主线共用年份坐标"></svg>
+                  <div class="bzv-delta-sticky-label">${deltaLead} <span>· × ${deltaPending}</span></div>
+                  <svg id="bzvLuckDeltaSvg" viewBox="0 0 920 ${compactViewport ? 62 : 76}" class="bzv-svg" role="img" aria-label="${technical ? '年度柱，与' + (branch === 'dual' ? '综合' : '单路') + '主线共用年份坐标' : '当年顺逆，与主线共用年份坐标'}"></svg>
                 </div>
               </div>
             </div>
@@ -3906,7 +4460,7 @@
             <span id="bzvLuckLegend"></span>
             <div class="bzv-stepper">
               <button type="button" class="bzv-btn" id="bzvPrevYearBtn">← 前一年</button>
-              <span class="bzv-stepper-label" id="bzvStepperLabel"></span>
+              <span class="bzv-stepper-label" id="bzvStepperLabel" role="status" aria-atomic="true"></span>
               <button type="button" class="bzv-btn" id="bzvNextYearBtn">后一年 →</button>
             </div>
             <button type="button" class="bzv-btn bzv-btn-primary" id="bzvInlineCompareBtn" aria-controls="bzvComparePanel"></button>
@@ -3919,14 +4473,14 @@
       </div>
     `;
     if (typeof root.syncBaziFollowReview === 'function') {
-      root.syncBaziFollowReview(container, data, model, 'mount');
+      root.syncBaziFollowReview(container, data, model, 'mount', uiState.firstDecadeFadeIn);
     }
 
     const rerender = () => renderLuckSection(container, data, options);
     const wickBtn = container.querySelector('#bzvWickBtn');
     const fadeBtn = container.querySelector('#bzvFadeInBtn');
     const closeSwitchHelp = bindLuckSwitchHelp(container, [[wickBtn, 'Wick'], [fadeBtn, 'FadeIn']]);
-    wickBtn.textContent = uiState.showWicks ? '包络：开' : '包络：关';
+    wickBtn.textContent = `${wickLabel}：${uiState.showWicks ? '开' : '关'}`;
     wickBtn.setAttribute('aria-pressed', String(uiState.showWicks));
     wickBtn.onclick = () => {
       closeSwitchHelp();
@@ -3935,7 +4489,7 @@
       container.querySelector('#bzvWickBtn').focus?.({ preventScroll: true });
     };
 
-    fadeBtn.textContent = `起步体感淡入：${uiState.firstDecadeFadeIn ? '开' : '关'}`;
+    fadeBtn.textContent = `${fadeLabel}：${uiState.firstDecadeFadeIn ? '开' : '关'}`;
     fadeBtn.setAttribute('aria-pressed', String(uiState.firstDecadeFadeIn));
     fadeBtn.onclick = () => {
       closeSwitchHelp();
@@ -3948,12 +4502,12 @@
     let displayCumulative = 0, priorPending = false;
     const allFlat = model.allYears.map(original => {
       const yr = branch === 'dual' ? original : projectFollowYear(original, branch);
-      const fadeWeight = uiState.firstDecadeFadeIn && yr.decadeIndex === 0 ? (yr.yearIndexInDecade + 1) / 10 : 1;
+      const fadeWeight = firstDecadeFadeWeight(yr, uiState.firstDecadeFadeIn);
       const displayImpulse = yr.available ? yr.annualImpulse * fadeWeight : 0;
       const displayPrevPlotLevel = displayCumulative;
       displayCumulative += displayImpulse;
       const point = {
-        ...yr, displayImpulse, displayPrevPlotLevel, displayPlotLevel: displayCumulative,
+        ...yr, displayImpulse, displayFadeWeight: fadeWeight, displayPrevPlotLevel, displayPlotLevel: displayCumulative,
         cumulativeHasPriorPending: priorPending,
         displayLevel: yr.available ? displayCumulative : null,
         displayBandUp: yr.bandUp * fadeWeight, displayBandDown: yr.bandDown * fadeWeight
@@ -4185,15 +4739,17 @@
           if (!yr.originalPending) return;
           const marker = svgEl('circle', { cx: x, cy: y, r: clamp(stepX * 0.3, 3.5, 5),
             fill: 'none', stroke: P.gold, 'stroke-width': 1.5, 'data-orig-pending-year': yr.y });
-          marker.appendChild(svgEl('title', {}, [`${yr.y} 原综合待判`, ...yr.originalReasons].join('；')));
+          marker.appendChild(svgEl('title', {}, technical ? [`${yr.y} 原综合待判`, ...yr.originalReasons].join('；') : `${yr.y} ${followPendingPlain(yr)}`));
           mainSvg.appendChild(marker);
           return;
         }
         const marker = svgEl('circle', { cx: x, cy: y, r: clamp(stepX * 0.22, 1.8, 3.0),
           fill: P.paper, stroke: P.textDark, 'stroke-opacity': 0.58, 'stroke-width': 1.3, 'data-pending-year': yr.y });
         const reasons = technical ? yr.lines.resPro : yr.lines.resStd;
-        marker.appendChild(svgEl('title', {}, [`${yr.y} 待判，沿用上一绘图高度`, ...reasons,
-          ...(yr.originalPending ? ['原综合待判', ...yr.originalReasons] : [])].join('；')));
+        const title = technical ? [`${yr.y} 待判，沿用上一绘图高度`, ...reasons,
+          ...(yr.originalPending ? ['原综合待判', ...yr.originalReasons] : [])].join('；')
+          : [`${yr.y} 暂难定论`, pendingPlain(reasons), followPendingPlain(yr)].filter(Boolean).join('；');
+        marker.appendChild(svgEl('title', {}, title));
         mainSvg.appendChild(marker);
       });
     }
@@ -4268,7 +4824,7 @@
     if (!compactViewport) {
       deltaSvg.appendChild(svgEl('text', {
         x: M.left, y: 13, 'font-size': 11, 'font-weight': 600, fill: P.muted
-      }, '当年净力度（绿助力 · 红阻力 · 点净零 · × 待判）'));
+      }, LUCK_DELTA_LABEL[mode]));
     }
     const deltaCompareG = svgEl('g');
     deltaSvg.appendChild(deltaCompareG);
@@ -4283,7 +4839,8 @@
       const mag = yr.available ? (Math.abs(val) / maxStep) * 22 : null;
       if (!yr.available) {
         const marker = svgEl('text', { x: cxB, y: dZero + 3, 'text-anchor': 'middle', fill: P.muted, 'font-size': 10, 'data-pending-year': yr.y }, '×');
-        marker.appendChild(svgEl('title', {}, `${yr.y} 待判`));deltaSvg.appendChild(marker);
+        marker.appendChild(svgEl('title', {}, `${yr.y} ${technical ? '待判' : '暂难定论'}`));
+        deltaSvg.appendChild(marker);
       } else if (val > 0) {
         deltaSvg.appendChild(svgEl('rect', {
           x: cxB - barW / 2, y: dZero - mag, width: barW, height: mag, rx: 1.5,
@@ -4311,6 +4868,7 @@
     mainSvg.appendChild(compareLayerG);
 
     const tooltip = container.querySelector('#bzvLuckTooltip');
+    tooltip.classList.toggle('bzv-tooltip-plain', !technical);
     const wealthCard = container.querySelector('#bzvWealthDetail');
     function fmtRange(range) {
       if (!range || range.min == null || range.max == null) return '待判';
@@ -4323,9 +4881,43 @@
         range && !range.pending && Number.isFinite(range.min) && Number.isFinite(range.max) && range.min !== range.max
           ? [`${label}区间 ${fmtRange(range)}（按最小确定幅度 ${formatSigned(range.guaranteed)} 入账）`] : []);
     }
-    function wealthDetail(yr) {
+    function plainWealthReasons(yr) {
+      if (!yr.wealthAvailable) return [pendingPlain(yr.wealthUncertainty.length ? yr.wealthUncertainty : '财路待判')];
+      return [...new Set(yr.wealthReasons.map(item => plainEvidenceText(item.plainText || item.text, '')).filter(Boolean))].slice(0, 2);
+    }
+
+    function wealthDetailPlain(yr) {
+      const label = yr.branch ? rangeWealthLabelPlain(yr.route.W) : wealthLabelPlain(yr.wealthDir);
+      let lines;
       if (yr.branch) {
-        return followYearSummary(yr).map(line => `<div class="bzv-tooltip-line">${esc(line)}</div>`).join('');
+        lines = followYearSummary(yr, followCopy).slice(1);
+      } else {
+        const m = yr.wealthMerge;
+        let note;
+        if (m?.weight === 0) note = '当前按整体大局展示，财路未单独计入主线。';
+        else if (m?.reversalRisk) note = '加上财路变化后，不同走法可能偏顺也可能偏紧，整体先按虚线过渡。';
+        else if (m?.wealthPending || !yr.wealthAvailable) note = yr.available
+          ? '今年财路走向还不明确，主线暂按整体判断绘制。'
+          : '今年财路和整体走向都还不明确。';
+        else if (!yr.available) note = '今年' + label + '，整体仍暂难定论，财路暂未并入主线。';
+        else if (m?.wealthApplied) {
+          note = '今年财路' + (m.appliedDelta > 0 ? '偏顺' : '偏紧') + '的这部分变化已计入整体走势。';
+          if (m.wealthBounded || [m.baseRange, m.combinedRange].some(range => range && range.min !== range.max)) {
+            note += '不同走法幅度有差别，图上取较稳妥的一档。';
+          }
+        } else if (!m) note = '这里单独说明财路，整体走势请看主线。';
+        else if (yr.wealthImpulse === 0 && yr.wealthDir === 'neutral') note = '今年财路大致持平，整体走势没有因此明显抬升或回落。';
+        else note = '今年的财路变化未单独计入主线。';
+        lines = [note, ...plainWealthReasons(yr)];
+      }
+      return `<strong>${yr.y} ${esc(yr.gz)} · 财运：${esc(label)}</strong>` +
+        lines.map(line => `<div class="bzv-tooltip-line">${esc(line)}</div>`).join('');
+    }
+
+    function wealthDetail(yr) {
+      if (!technical) return wealthDetailPlain(yr);
+      if (yr.branch) {
+        return followYearSummary(yr, followCopy).map(line => `<div class="bzv-tooltip-line">${esc(line)}</div>`).join('');
       }
       const m = yr.wealthMerge;
       const details = yr.wealthReasons.slice(0, 2).map(item => technical ? item.text : item.plainText || item.text);
@@ -4368,6 +4960,26 @@
       const b = allFlat.find(yr => yr.y === uiState.compare.b);
       return a && b ? { a, b, ...compareLuckInterval(allFlat, a, b) } : null;
     }
+    function tooltipPlain(yr, comparison) {
+      const badge = annualBadgePlain(yr);
+      const badgeClass = yr.available && yr.displayImpulse !== 0
+        ? (yr.displayImpulse > 0 ? 'bzv-dir-pos' : 'bzv-dir-neg') : 'bzv-dir-mix';
+      const fade = yr.available && yr.displayFadeWeight !== 1 && yr.annualImpulse !== 0 ? ' · 早年淡入' : '';
+      const preferredSide = yr.displayImpulse < 0 ? 'negative' : 'positive';
+      const otherSide = preferredSide === 'positive' ? 'negative' : 'positive';
+      const primary = yr.available ? plainYearPoints(yr, preferredSide)[0] || plainYearPoints(yr, otherSide)[0]
+        : pendingPlain(yr.lines.resStd).split('；')[0];
+      const tail = yr.branch ? '当前：' + describeAnnualImpulsePlain(yr) + '｜另一看法：' +
+        followRouteImpulsePlain(yr.branch === 'A' ? 'B' : 'A', yr.otherRoute, { ...followCopy, year: yr }) + (yr.originalPending ? ' · 原先暂难定论' : '')
+        : '财运：' + wealthLabelPlain(yr.wealthDir);
+      return `
+        <div class="bzv-tooltip-head"><span>${yr.y} ${esc(yr.gz)}（${yr.a}岁）</span><span class="${badgeClass}">${badge}</span></div>
+        <div class="bzv-tooltip-meta">${describeAnnualImpulsePlain(yr)} · ${esc(yr.decade.gz)}大运${fade}</div>
+        ${[primary, tail, comparison && comparePlain(comparison.diff, comparison.missing)].filter(Boolean).map(line =>
+          `<div class="bzv-tooltip-line">${esc(line)}</div>`).join('')}
+      `;
+    }
+
     function syncHoverUI(idx, sourceSvg = mainSvg) {
       if (idx === null || idx === undefined) {
         tooltip.classList.add('bzv-hidden');
@@ -4400,7 +5012,7 @@
 
       const comparison = selectedInterval();
       const pendingReasons = yr.available ? [] : (technical ? yr.lines.resPro : yr.lines.resStd);
-      tooltip.innerHTML = `
+      tooltip.innerHTML = !technical ? tooltipPlain(yr, comparison) : `
         <div class="bzv-tooltip-head">
           <span>${yr.y} ${esc(yr.gz)}（${yr.a}岁）</span>
           <span class="${badgeCls}">当年状态 ${esc(dirLbl)}</span>
@@ -4446,13 +5058,17 @@
       ).join('');
 
       const renderCol = (tag, yr) => {
-        const answer = technical ? yr.proLbl : yr.stdLbl;
-        const dirLbl = yr.available || answer === '待判' ? answer : '待判 · ' + answer;
+        const dirLbl = !technical ? annualBadgePlain(yr)
+          : (yr.available || yr.proLbl === '待判' ? yr.proLbl : '待判 · ' + yr.proLbl);
         const dcLbl = technical ? yr.decade.natalProLbl : yr.decade.natalStdLbl;
-        const badgeCls = yr.d === 'p' ? 'bzv-dir-pos' : (yr.d === 'n' ? 'bzv-dir-neg' : 'bzv-dir-mix');
-        const posArr = technical ? yr.lines.posPro : yr.lines.posStd;
-        const negArr = technical ? yr.lines.negPro : yr.lines.negStd;
-        const resArr = technical ? yr.lines.resPro : yr.lines.resStd;
+        const dir = technical ? yr.d : (yr.available ? Math.sign(yr.displayImpulse) : 0);
+        const badgeCls = dir === 'p' || dir === 1 ? 'bzv-dir-pos' : dir === 'n' || dir === -1 ? 'bzv-dir-neg' : 'bzv-dir-mix';
+        const posArr = technical ? yr.lines.posPro : plainYearPoints(yr, 'positive');
+        const negArr = technical ? yr.lines.negPro : plainYearPoints(yr, 'negative');
+        const pending = yr.available ? '' : technical
+          ? (yr.lines.resPro.length ? (yr.branch ? '单路待判原因：' : '整体待判原因：') + yr.lines.resPro.join('；') : '')
+          : '暂难定论原因：' + pendingPlain(yr.lines.resStd);
+        const original = yr.originalPending ? (technical ? followOriginalPendingText(yr) : followPendingPlain(yr)) : '';
         return `
           <div class="bzv-compare-col">
             <div class="bzv-compare-col-head">
@@ -4460,18 +5076,17 @@
                 <span class="bzv-compare-tag">${tag}</span>
                 <strong class="bzv-serif bzv-tabular" style="margin-left:6px">${yr.y} ${esc(yr.gz)}（${yr.a}岁）</strong>
               </div>
-              <span class="${badgeCls}" style="font-weight:700">当年状态 ${esc(dirLbl)} · ${esc(yr.tl)}</span>
+              <span class="${badgeCls}" style="font-weight:700">${technical ? '当年状态 ' + esc(dirLbl) + ' · ' + esc(yr.tl) : esc(dirLbl)}</span>
             </div>
             <div class="bzv-compare-metrics">
-              <span><strong>${esc(describeTrendLevel(yr))}</strong></span>
-              <span><strong>${esc(describeAnnualImpulse(yr))}</strong></span>
-              <span>大运 ${esc(yr.decade.gz)}（${esc(dcLbl)}）</span>
+              <span><strong>${esc(technical ? describeTrendLevel(yr) : describeTrendLevelPlain(yr))}</strong></span>
+              <span><strong>${esc(technical ? describeAnnualImpulse(yr) : '当年：' + describeAnnualImpulsePlain(yr))}</strong></span>
+              <span>${technical ? '大运 ' + esc(yr.decade.gz) : esc(yr.decade.gz) + '大运'}（${esc(dcLbl)}）</span>
             </div>
             <div class="bzv-compare-notes">
               ${posArr.map(x => `<p class="bzv-dir-pos">+ ${esc(x)}</p>`).join('')}
               ${negArr.map(x => `<p class="bzv-dir-neg">- ${esc(x)}</p>`).join('')}
-              ${!yr.available && resArr.length ? `<p>${yr.branch ? '单路待判原因' : '整体待判原因'}：${esc(resArr.join('；'))}</p>` : ''}
-              ${yr.originalPending ? `<p>${esc(followOriginalPendingText(yr))}</p>` : ''}
+              ${[pending, original].filter(Boolean).map(line => `<p>${esc(line)}</p>`).join('')}
             </div>
           </div>
         `;
@@ -4485,12 +5100,13 @@
             <label>起点 A <select id="bzvCmpSelectA">${optionsHtml(yrA.y)}</select></label>
             <span>→</span>
             <label>终点 B <select id="bzvCmpSelectB">${optionsHtml(yrB.y)}</select></label>
-            <span class="bzv-compare-diff ${diffCls}">跨度 ${spanYears} 年 · ${esc(summary)}</span>
+            <span class="bzv-compare-diff ${diffCls}">跨度 ${spanYears} 年 · ${esc(technical ? summary : comparePlain(diff, missing))}</span>
           </div>
           <button type="button" class="bzv-btn" id="bzvCompareCloseBtn">关闭对比 ×</button>
           <div class="bzv-compare-extrema">
-            ${missing ? '完整区间峰谷未知' : `已知区间峰值 <strong>${peak.y} ${esc(peak.gz)} (${formatSigned(peak.displayLevel)})</strong> ·
-            谷底 <strong>${trough.y} ${esc(trough.gz)} (${formatSigned(trough.displayLevel)})</strong>`}
+            ${technical ? (missing ? '完整区间峰谷未知' : `已知区间峰值 <strong>${peak.y} ${esc(peak.gz)} (${formatSigned(peak.displayLevel)})</strong> ·
+            谷底 <strong>${trough.y} ${esc(trough.gz)} (${formatSigned(trough.displayLevel)})</strong>`)
+            : (missing ? '区间有年份暂难定论，暂不排高低' : `这段走势最高：<strong>${peak.y} ${esc(peak.gz)}</strong> · 最低：<strong>${trough.y} ${esc(trough.gz)}</strong>`)}
           </div>
         </div>
         <div class="bzv-compare-cols">${renderCol('A', yrA)}${renderCol('B', yrB)}</div>
@@ -4499,10 +5115,12 @@
       const selA = panelEl.querySelector('#bzvCmpSelectA');
       const selB = panelEl.querySelector('#bzvCmpSelectB');
       panelEl.querySelector('#bzvCompareCloseBtn').onclick = exitComparison;
-      const syncFromSelect = () => {
+      const syncFromSelect = event => {
         const va = Number(selA.value), vb = Number(selB.value);
         uiState.compare = { a: va, b: vb };
+        const focusedId = event?.currentTarget?.id;
         rerender();
+        if (focusedId) container.querySelector('#' + focusedId)?.focus?.({ preventScroll: true });
       };
       selA.onchange = syncFromSelect;
       selB.onchange = syncFromSelect;
@@ -4526,7 +5144,7 @@
       }
       const pA = pts[idxA];
       const pB = pts[idxB];
-      const { diff, summary } = selectedInterval();
+      const { diff, missing, summary } = selectedInterval();
       const cmpColor = diff === null || diff === 0 ? P.gold : (diff > 0 ? P.pos : P.neg);
       const xLeft = Math.min(pA.x, pB.x);
       const spanW = Math.max(2, Math.abs(pB.x - pA.x));
@@ -4565,7 +5183,7 @@
 
         const close = Math.abs(pB.x - pA.x) < 88;
         const hy = decadeHeader + (which === 'b' && close ? 26 : 4);
-        const label = `◂ ${tag} ${pt.yr.y}${pt.yr.available ? '' : ' 待判'} ▸`;
+        const label = `◂ ${tag} ${pt.yr.y}${pt.yr.available ? '' : technical ? ' 待判' : ' 待定'} ▸`;
         const hw = pt.yr.available ? 78 : 99;
         const hx = clamp(pt.x - hw / 2, M.left, M.left + plotW - hw);
         const hg = svgEl('g', {
@@ -4590,7 +5208,7 @@
       }
 
       const mx = (pA.x + pB.x) / 2;
-      const callout = `${pA.yr.y}→${pB.yr.y}  ${summary}`;
+      const callout = `${pA.yr.y}→${pB.yr.y}  ${technical ? summary : missing ? '含 ' + missing + ' 个待定年' : comparePlain(diff, 0)}`;
       const cw = callout.length * 10 + 18;
       const cxBox = clamp(mx, M.left + cw / 2 + 4, M.left + plotW - cw / 2 - 4);
       const cyBox = H - 15;
@@ -4610,17 +5228,37 @@
 
     mainSvg._bzvCtx = { M, W, H, plotW, plotH, n, stepX, flatYears, pts, syncHoverUI, syncCompareUI, rerender, selectYear };
 
-    container.querySelector('#bzvLuckLegend').textContent =
-      branch !== 'dual'
+    container.querySelector('#bzvLuckLegend').textContent = technical
+      ? (branch !== 'dual'
         ? '主线累计单路推动，副柱显示当年净力度。空心点为单路待判，金色外圈为原综合待判。'
-        : '主线累计综合推动，副柱显示当年净力度，空心点为待判。点选年份看财运明细，横向拖动可比较两年。';
+        : '主线累计综合推动，副柱显示当年净力度，空心点为待判。点选年份看财运明细，横向拖动可比较两年。')
+      : (branch !== 'dual'
+        ? '黑线按当前所选看法绘制，色柱看当年顺逆。空心点表示本看法暂难定论，金色外圈表示两种看法合起来时，原先暂难定论。'
+        : '黑线看整体走势，色柱看当年顺逆，空心点表示暂难定论。点年份看详情；可拖动或使用跨年对比选择两年。');
 
     const selYearObj = flatYears.find(y => y.y === uiState.selectedYear) || flatYears[0];
     uiState.selectedYear = selYearObj.y;
     if (wealthCard) wealthCard.innerHTML = wealthDetail(selYearObj);
     const followSummary = container.querySelector('#bzvFollowSummary');
     if (followSummary && selYearObj.branch) {
-      followSummary.textContent = `${selYearObj.y} 年 · ${followYearSummary(selYearObj).join('｜')}`;
+      followSummary.textContent = `${selYearObj.y} 年 · ${followYearSummary(selYearObj, followCopy).join('｜')}`;
+    }
+    const amplitudeDetail = container.querySelector('#bzvAmplitudeDetail');
+    amplitudeDetail.setAttribute('data-detail-year', selYearObj.y);
+    if (openDetailYear === String(selYearObj.y)) amplitudeDetail.open = true;
+    function amplitudeDetailPlain() {
+      const title = !selYearObj.available ? '为什么暂难定论（展开看原因）' : selYearObj.branch
+        ? FOLLOW_PLAIN_LABEL[branch] + '看点（展开看要点）' : '这一年顺在哪、难在哪 · ' + describeAnnualImpulsePlain(selYearObj) + '（展开看要点）';
+      const notes = [selYearObj.available ? describeTrendLevelPlain(selYearObj) : pendingPlain(selYearObj.lines.resStd),
+        '浅金色带显示这一年正反力量的拉扯。'];
+      if (selYearObj.branch) notes.push(...followYearSummary(selYearObj, followCopy));
+      const points = ['positive', 'negative'].flatMap(side => plainYearPoints(selYearObj, side)
+        .map(line => (side === 'positive' ? '有利：' : '注意点：') + line));
+      return `
+        <summary>${selYearObj.y} ${esc(title)}</summary>
+        ${notes.map(line => `<p class="bzv-sub-note">${esc(line)}</p>`).join('')}
+        ${points.length ? `<ul>${points.map(line => `<li>${esc(line)}</li>`).join('')}</ul>` : ''}
+      `;
     }
     const amp = selYearObj.amplitude;
     const wm = selYearObj.wealthMerge;
@@ -4629,7 +5267,7 @@
     const detailNotes = [describeTrendLevel(selYearObj), selYearObj.available ? describeAnnualImpulse(selYearObj) : '',
       wmSummary, ...settledRangeDetails(selYearObj), '金带为当年双向作用幅度'].filter(Boolean);
     const netShown = amp ? (Number.isFinite(amp.net) ? amp.net : amp.positive - amp.negative) : 0;
-    container.querySelector('#bzvAmplitudeDetail').innerHTML = selYearObj.branch ? `
+    amplitudeDetail.innerHTML = !technical ? amplitudeDetailPlain() : selYearObj.branch ? `
       <summary>${selYearObj.y} 双边力度来源 · ${esc(FOLLOW_LABEL[branch])}</summary>
       ${wealthDetail(selYearObj)}
       ${selYearObj.branchScenarios.map((scenario, i) => `
@@ -4645,19 +5283,22 @@
     const globalIdx = allFlat.findIndex(y => y.y === selYearObj.y);
 
     const yrHead = `${selYearObj.y} ${selYearObj.gz} · ${selYearObj.a}岁`;
-    const yrChg = selYearObj.available ? describeTrendLevel(selYearObj) : '当年待判';
+    const yrChg = !technical ? describeAnnualImpulsePlain(selYearObj) : selYearObj.available ? describeTrendLevel(selYearObj) : '当年待判';
     container.querySelector('#bzvStepperLabel').innerHTML =
       `<span class="bzv-stepper-yr">${esc(yrHead)}</span><span class="bzv-stepper-sep"> · </span><span class="bzv-stepper-chg">${esc(yrChg)}</span>`;
     const prevBtn = container.querySelector('#bzvPrevYearBtn');
     const nextBtn = container.querySelector('#bzvNextYearBtn');
     prevBtn.disabled = globalIdx <= 0;
     nextBtn.disabled = globalIdx >= allFlat.length - 1;
-    prevBtn.onclick = () => {
-      if (globalIdx > 0) selectYear(allFlat[globalIdx - 1]);
+    const stepYear = (offset, id, alternateId) => {
+      const target = allFlat[globalIdx + offset];
+      if (!target) return;
+      selectYear(target);
+      const button = container.querySelector('#' + id);
+      (button?.disabled ? container.querySelector('#' + alternateId) : button)?.focus?.({ preventScroll: true });
     };
-    nextBtn.onclick = () => {
-      if (globalIdx < allFlat.length - 1) selectYear(allFlat[globalIdx + 1]);
-    };
+    prevBtn.onclick = () => stepYear(-1, 'bzvPrevYearBtn', 'bzvNextYearBtn');
+    nextBtn.onclick = () => stepYear(1, 'bzvNextYearBtn', 'bzvPrevYearBtn');
 
     syncCompareUI();
 
@@ -4721,8 +5362,10 @@
     }
 
     const relContainer = doc.getElementById('baziRelationVisual');
-    if (relContainer) {
-      renderRelationSection(relContainer, snapshot);
+    if (relContainer && (relContainer.clientWidth > 0 || !relContainer.firstElementChild)) {
+      const restoreScroll = detail?.reason === 'view';
+      const preserveScroll = restoreScroll || detail?.reason === 'mode';
+      renderRelationSection(relContainer, snapshot, { recenter: !preserveScroll, restoreScroll });
     }
 
     const luckContainer = doc.getElementById('baziLuckVisual');
@@ -4771,6 +5414,7 @@
     computeMatrixPositions,
     buildPositionFlowEdges,
     computeAnnualLevel,
+    followPlainLabels: FOLLOW_PLAIN_LABEL,
     TREND_PARAMETERS,
     computeCumulativeSeries: (luckModel) => luckModel,
     renderRelationSection,

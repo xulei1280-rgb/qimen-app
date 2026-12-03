@@ -956,7 +956,7 @@ body.keyboard-input .result-area,body.keyboard-input .editor-panel{animation:non
 <link rel="stylesheet" href="premium-base.css?v=20261101.2">
 <link rel="stylesheet" href="bazi-premium.css?v=20261122.1">
 <link rel="stylesheet" href="birth-date-input.css?v=20261122.2">
-<link rel="stylesheet" href="bazi-visuals.css?v=20261203.2">
+<link rel="stylesheet" href="bazi-visuals.css?v=20261203.4">
 </head>
 <body>
 <a class="skip-link" href="#homeTabs">跳到排盘与记录</a>
@@ -1088,7 +1088,7 @@ body.keyboard-input .result-area,body.keyboard-input .editor-panel{animation:non
 <script src="premium-base.js?v=20261101.2" defer></script>
 <script src="bazi-premium.js?v=20261108.6-standard-copy" defer></script>
 <script src="bazi-glossary.js?v=20261122.3" defer></script>
-<script src="bazi-visuals.js?v=20261203.2" defer></script>
+<script src="bazi-visuals.js?v=20261203.4" defer></script>
 <script>
 var currentBazi=null;
 var currentBaziView='structure';
@@ -3804,7 +3804,7 @@ function renderLuckDetail(data,ctx){
   var outlook=getSelectedLuckOutlook(data,ctx),yearOutlook=outlook.years[ctx.yearIndex],relations=selectedRelationTags(data,ctx);
   return '<section class="luck-detail-panel"><div class="luck-block-title">'+modeCopy('阶段与年度判断','岁运判断')+renderDisplayModeControl()+'</div>'+
     '<p>'+ctx.flowYear.year+' '+ctx.flowYear.gz+' · '+ctx.luckRow.gz+'（'+luckStartYear(data,ctx.luckRow)+'起）</p>'+
-    '<div class="luck-outlook-summary">'+renderOutlookBox(ctx.flowYear.year+'年运势',yearOutlook.annual,ctx.flowYear.year+' · 年度综合',{trend:modeCopy(outlookNoteRow(outlookYearVsLastLine(data,ctx,outlook))+outlookNoteRow(outlookDecadePlaceLine(yearOutlook,outlook.natal)),outlookTrendRow(yearOutlook.increment,'比这十年平常')),trendHtml:true,yearCopy:outlookYearCopy(yearOutlook,outlook.natal)})+renderOutlookBox('这十年运势',outlook.natal,'本运对原局',{trend:outlookTrend(outlook.previous,'比上一步大运'),standardTrend:outlookTrend(outlook.previous,'比上一个十年',{更难:'费力一些',稍难:'稍费力一些'})})+'</div>'+
+    '<div class="luck-outlook-summary">'+renderOutlookBox(ctx.flowYear.year+'年运势',yearOutlook.annual,ctx.flowYear.year+' · 年度综合',{trend:modeCopy(outlookNoteRow(outlookYearVsLastLine(data,ctx,outlook))+outlookNoteRow(outlookDecadePlaceLine(yearOutlook,outlook.natal)),outlookTrendRow(yearOutlook.increment,'比这十年平常')),trendHtml:true,yearCopy:outlookYearCopy(yearOutlook,outlook.natal),plainPending:true})+renderOutlookBox('这十年运势',outlook.natal,'本运对原局',{trend:outlookTrend(outlook.previous,'比上一步大运'),standardTrend:outlookTrend(outlook.previous,'比上一个十年',{更难:'费力一些',稍难:'稍费力一些'})})+'</div>'+
     '<details class="outlook-details"><summary>前后比较细节</summary>'+modeCopy('<p class="outlook-note">这里拿这十年和上一个十年比；流年卡上的两行分别与上一年、这步大运的十年比较。</p>','')+renderOutlookBox('这十年比上一个十年',outlook.previous,'较上一运',{compare:true})+renderOutlookBox(ctx.flowYear.year+'年在这步大运的十年中',yearOutlook.increment,'该流年对本运的影响',{compare:true,compareWords:OUTLOOK_PLACE_WORD,professionalOnly:true})+'</details>'+
     '<details class="outlook-details"><summary>关系与时间口径</summary>'+modeCopy('<p>组合关系只说明力量怎样连接或牵制，不能直接当作现实结果。</p>','<p>生克冲合采用引擎已确认作用，流月不改变大运与年度四项比较。</p>')+
     modeCopy('',relations.length?'<p>关系字面对照（不据此判断升降）：'+esc(relations.join('；'))+'</p>':'<p>未见所选干支的字面关系项；有效作用仍按上述依据。</p>')+
@@ -3977,16 +3977,47 @@ function outlookCareAreas(result){
   });
   return areas;
 }
+function humanizePendingReason(raw) {
+  const fallback = '关键依据还不够，整体走向暂难定论';
+  const input = Array.isArray(raw) ? raw : [raw];
+  const reasons = input.flatMap(reason => String(reason ?? '')
+    .replace(/[｜|][^；;\n]*双情景[^；;\n]*/g, '')
+    .split(/[；;\n]+/)).map(reason => {
+    if (/两种看法|常观看法|顺势看法/.test(reason) && !/[AB] 路/.test(reason)) return '';
+    if (/涨跌反转|计入财运权重后.*跨零/.test(reason)) return '加上财路变化后，不同走法可能偏顺也可能偏紧';
+    if (/缺基础\s*B|缺\s*B\s*证据|基础.*缺证/.test(reason)) return '关键依据不足，暂难判断整体升降';
+    if (/缺\s*W|财路待判|财运待判|有效根透待核|配对\s*B\s*与\s*W/.test(reason)) return '今年财路的关键条件还不明确';
+    if (/双路分歧|A\s*路.*B\s*路.*分歧/.test(reason)) return '两种看法给出的可能走向不一致';
+    if (/跨零|方向不同|分歧/.test(reason)) return '正反因素拉扯，不同走法的方向不一致';
+    if (/仅.*(?:旺衰|数值|阈值)|强弱微调/.test(reason)) return '只有强弱微调，还不足以判断方向';
+    if (/余根|路径转移|合化改性|改性|作用路径/.test(reason)) return '有些条件仍在变化，走向暂难定论';
+    return '';
+  });
+  return [...new Set(reasons.filter(Boolean))].join('；') || fallback;
+}
+
 function renderOutlookBox(title,result,professionalTitle,extra){
   var view=outlookDisplayView(result);extra=extra||{};
   var dualBranch=/双情景/.test(result.basis||'');
-  function disclosure(label,lines){
-    var notes=Array.from(new Set(lines.concat(view.unresolvedNotes)));
+  function disclosure(label,lines,plainPending){
+    var notes=Array.from(new Set(lines.concat(plainPending&&view.unresolvedNotes.length
+      ?humanizePendingReason(view.unresolvedNotes).split('；'):view.unresolvedNotes)));
     return notes.length?'<details class="outlook-details"><summary>'+label+'</summary><ul>'+notes.map(function(text){return '<li>'+esc(text)+'</li>';}).join('')+'</ul></details>':'';
   }
   function body(technical){var key=technical?'professional':'standard';
     if(result.direction==='pending'){
       var risks=(result.evidence||[]).filter(function(e){return e.direction==='negative'&&/^T-year-(same|clash|tkdc)$/.test(e.ruleId)});
+      if(!technical&&extra.plainPending){
+        var plainReasons=humanizePendingReason((result.uncertainty||[]).length?result.uncertainty:result.summary);
+        var note='<p class="outlook-note"><b>暂难定论原因：</b>'+esc(plainReasons)+'</p>';
+        if(risks.length)return risks.map(function(e){
+          return '<p><b>已知风险：</b>'+esc(e.plainText||'这一年有一项已确认的不利变化。')+'</p>';
+        }).join('')+note;
+        if(!dualBranch)return note;
+        var plainItems=(result.evidence||[]).length||(result.reservations||[]).length
+          ?view.items.map(function(x){return x.standard;}).filter(Boolean):[];
+        return note+disclosure('查看参考依据',plainItems.length?plainItems:plainReasons.split('；'),true);
+      }
       if(risks.length){
         return risks.map(function(e){return '<p><b>已知风险：</b>'+esc(technical?e.text:e.plainText||e.text)+'</p>'}).join('')+
           '<p class="outlook-note"><b>整体待判原因：</b>'+esc((result.uncertainty||[]).join('；')||result.summary||'决定性条件尚未确认。')+'</p>';
@@ -4032,8 +4063,8 @@ function renderOutlookBox(title,result,professionalTitle,extra){
     var also=opposite.length?'<p class="outlook-note" data-mixed-effect="'+opposite[0].direction+'"><b>'+(result.toneBasis==='tone-tiebreak'?(opposite[0].direction==='positive'?'也有一点好处':'也有一点不利'):(opposite[0].direction==='positive'?'同时也有的好处':'同时也有的不利'))+'：</b>'+outlookMergeSides(opposite.map(function(x){return {direction:x.direction,text:outlookShareCause(items[0].standard,outlookSideCost(items[0].standard,x.standard.replace(/^另一方面，/,'')))}})).map(function(x){return esc(x.text)}).join('')+'</p>':'';
     return '<p>'+esc(items[0][key])+'</p>'+also+disclosure('查看判断依据',rest.map(function(x){return x[key];}));}
   var standardBody=body(false),care=!extra.compare&&/^(多留心|稍需留心)$/.test(outlookPlainResult(view))?outlookCareAreas(result):[];
-  var branchBasis=dualBranch&&result.direction!=='pending'?'<p class="outlook-note" data-branch-basis><b>情景归属：</b>'+esc(result.basis)+'</p>':'';
-  var box='<div class="analysis-box" data-direction="'+esc(view.direction)+'" data-assessment="'+esc(view.assessment||'unavailable')+'"><strong>'+modeCopy(esc(title),esc(professionalTitle||title))+'</strong><span class="outlook-tag outlook-'+view.direction+'">'+modeCopy(esc(extra.compare?(extra.compareWords||{更难:'费力一些',稍难:'稍费力一些'})[outlookCompareWord(view)]||outlookCompareWord(view):outlookPlainResult(view)),esc(view.professionalLabel))+'</span>'+(care.length?'<div class="mode-copy standard-only" data-standard-copy><p class="outlook-note" data-care-areas>多照顾的方面：'+esc(care.join('、'))+'</p></div>':'')+modeCopy(outlookGlossOnce(standardBody),body(true))+branchBasis+outlookToneRow(result,standardBody)+(extra.trendHtml?extra.trend:(extra.standardTrend?'<div class="mode-copy standard-only" data-standard-copy>'+outlookNoteRow(extra.standardTrend)+'</div>':'')+outlookNoteRow(extra.trend))+'</div>';
+  var branchBasis=dualBranch&&result.direction!=='pending'?'<p class="outlook-note'+(extra.plainPending?' professional-only':'')+'" data-branch-basis><b>情景归属：</b>'+esc(result.basis)+'</p>':'';
+  var box='<div class="analysis-box" data-direction="'+esc(view.direction)+'" data-assessment="'+esc(view.assessment||'unavailable')+'"><strong>'+modeCopy(esc(title),esc(professionalTitle||title))+'</strong><span class="outlook-tag outlook-'+view.direction+'">'+modeCopy(esc(extra.plainPending&&result.direction==='pending'?'暂难定论':extra.compare?(extra.compareWords||{更难:'费力一些',稍难:'稍费力一些'})[outlookCompareWord(view)]||outlookCompareWord(view):outlookPlainResult(view)),esc(view.professionalLabel))+'</span>'+(care.length?'<div class="mode-copy standard-only" data-standard-copy><p class="outlook-note" data-care-areas>多照顾的方面：'+esc(care.join('、'))+'</p></div>':'')+modeCopy(outlookGlossOnce(standardBody),body(true))+branchBasis+outlookToneRow(result,standardBody)+(extra.trendHtml?extra.trend:(extra.standardTrend?'<div class="mode-copy standard-only" data-standard-copy>'+outlookNoteRow(extra.standardTrend)+'</div>':'')+outlookNoteRow(extra.trend))+'</div>';
   return extra.professionalOnly&&(!document.body||document.body.getAttribute('data-display-mode')!=='professional')?modeCopy('',box):box;
 }
 function renderProfessionalLuckPanel(data){
@@ -4305,36 +4336,47 @@ function setBaziFollowView(state,branch,source,visual){
   visual.querySelector('[data-follow-branch="'+branch+'"]')?.focus({preventScroll:true});
 }
 
-function baziFollowPickButtons(reviewed,gate){
-  var labels=BaziVisuals.followReview.labels;
+function baziFollowViewLabels(technical){
+  return technical?{dual:'双线原判',...BaziVisuals.followReview.labels}:BaziVisuals.followPlainLabels;
+}
+
+function baziFollowPickButtons(reviewed,gate,technical){
+  var labels=baziFollowViewLabels(technical);
   var emphasized=reviewed&&!reviewed.exposed?(reviewed.recommended||'dual'):null;
-  return Object.entries({...labels,dual:'双线原判'}).map(([branch,label])=>{
+  return Object.entries({A:labels.A,B:labels.B,dual:labels.dual}).map(([branch,label])=>{
     var primary=branch===emphasized||!reviewed&&branch!=='dual';
     var caption=branch===emphasized?(branch==='dual'?'按建议画图：':'按推荐画图：')+label:
-      branch==='dual'?'先看双线原判':'按 '+label+' 画图';
+      branch==='dual'?'先看'+label:'按 '+label+' 画图';
     return '<button type="button" class="bzv-btn'+(primary?' bzv-btn-primary':'')+'" '+
       (gate?'data-follow-gate-pick':'data-follow-pick')+'="'+branch+'">'+esc(caption)+'</button>';
   }).join('');
 }
 
-function baziFollowReviewSummary(checked){
+function baziFollowReviewSummary(checked,technical){
   var result=checked.result;
-  var summary=result.branch?'核对支持 '+BaziVisuals.followReview.labels[result.branch]+'。':
+  var labels=baziFollowViewLabels(technical);
+  if(!technical){
+    var plain=result.branch?'回顾结果更贴合「'+labels[result.branch]+'」。':
+      ({conflict:'回想的几段经历指向不同看法。',insufficient:'有明确感受的年份还不够多。',
+        'same-decade':'有明确感受的年份都来自同一段大运。',holdout:'校验年的感受还不足以印证这套看法。'}[result.reason]||'这几段经历还不足以选定一种看法。');
+    return plain+(checked.exposed?' 已看过对照，本次仅供复核参考。':result.branch?'':' 建议先看双看法原判。');
+  }
+  var summary=result.branch?'核对支持 '+labels[result.branch]+'。':
     ({conflict:'选线答案方向有冲突。',insufficient:'明确支持某一路的选线答案不足两道。',
       'same-decade':'明确支持某一路的选线答案只来自一步大运。',holdout:'留出题未明确支持同一路。'}[result.reason]||'未能确认一路。');
   return summary+(checked.exposed?' 已看过对照，本次仅供复核参考。':result.branch?'':' 建议先看双线原判。');
 }
 
-function renderBaziFollowGate(gate,state,visual){
+function renderBaziFollowGate(gate,state,visual,technical){
   var checked=state.lastReview;
   var alert=state.needsReview?'<p class="bzv-follow-gate-alert" role="status">上次视角已失效，请重新核对。</p>':'';
   if(!state.deck.length){
     gate.innerHTML=alert+'<h3>选一个视角查看走势</h3><p>'+esc(state.unavailable)+'</p>'+
-      '<div class="bzv-follow-actions">'+baziFollowPickButtons(null,true)+'</div>'+
+      '<div class="bzv-follow-actions">'+baziFollowPickButtons(null,true,technical)+'</div>'+
       '<p class="bzv-follow-gate-hint">可以随时用上方按钮切换视角。</p>';
   }else if(checked){
-    gate.innerHTML=alert+'<h3>核对完成，选一个视角画图</h3><p>'+esc(baziFollowReviewSummary(checked))+'</p>'+
-      '<div class="bzv-follow-actions">'+baziFollowPickButtons(checked,true)+
+    gate.innerHTML=alert+'<h3>核对完成，选一个视角画图</h3><p>'+esc(baziFollowReviewSummary(checked,technical))+'</p>'+
+      '<div class="bzv-follow-actions">'+baziFollowPickButtons(checked,true,technical)+
       '<button type="button" class="bzv-btn" data-follow-gate-start>重新回顾问答</button></div>';
   }else{
     gate.innerHTML=alert+'<h3>先回顾几段经历，再决定怎么看</h3>'+
@@ -4350,7 +4392,7 @@ function renderBaziFollowGate(gate,state,visual){
   };
 }
 
-function syncBaziFollowReview(visual,data,model,phase){
+function syncBaziFollowReview(visual,data,model,phase,fadeIn){
   var review=BaziVisuals.followReview;
   if(data!==currentBazi||!review.eligible(model.allYears[0]?.fakeFollow))return 'dual';
   var birthKey=baziChartFingerprint(data,false),panel=visual.closest('.luck-professional');
@@ -4370,6 +4412,9 @@ function syncBaziFollowReview(visual,data,model,phase){
   }
   var state=baziFollowState;
   if(phase==='resolve')return state.branch;
+  var mode=document.body?.getAttribute('data-display-mode')==='professional'?'professional':'standard';
+  var technical=mode==='professional',labels=baziFollowViewLabels(technical);
+  var opts={technical:technical,fadeIn:fadeIn};
   var controls=visual.querySelector('.bzv-luck-controls'),wickWrap=visual.querySelector('#bzvWickBtn')?.closest('.bzv-switch-help');
   var chartToolbar=visual.querySelector('.bzv-toolbar');
   if(controls&&chartToolbar){
@@ -4379,8 +4424,8 @@ function syncBaziFollowReview(visual,data,model,phase){
       toolbar.id='baziFollowToolbar';
       toolbar.className='bzv-follow-toolbar';
       toolbar.setAttribute('role','group');
-      toolbar.setAttribute('aria-label','假从格流年视角');
-      toolbar.innerHTML=Object.entries({dual:'双线原判',...review.labels}).map(([branch,label])=>
+      toolbar.setAttribute('aria-label',technical?'假从格流年视角':'流年视角');
+      toolbar.innerHTML=Object.entries(labels).map(([branch,label])=>
         '<button type="button" class="bzv-btn" data-follow-branch="'+branch+'">'+esc(label)+'</button>').join('')+
         '<button type="button" class="bzv-btn bzv-btn-primary" data-follow-start>回顾问答</button>';
       controls.insertBefore(toolbar,wickWrap||controls.firstChild);
@@ -4405,34 +4450,43 @@ function syncBaziFollowReview(visual,data,model,phase){
     statusEl.hidden=state.branch===null;
     statusEl.classList.toggle('is-alert',!!state.needsReview);
     var status=state.needsReview?'上次视角已失效，请重新核对。':
-      state.source==='auto'?'按问答推荐 · '+review.labels[state.branch]:
-      '手动切换 · '+(review.labels[state.branch]||'双线原判');
+      state.source==='auto'?'按问答推荐 · '+labels[state.branch]:
+      '手动切换 · '+labels[state.branch];
     statusEl.textContent=state.branch===null?'':status+(state.deck.length?'':' '+state.unavailable);
   }
   var gate=visual.querySelector('#baziFollowGate');
-  if(gate)renderBaziFollowGate(gate,state,visual);
+  if(gate)renderBaziFollowGate(gate,state,visual,technical);
 
   var card=panel.querySelector('.luck-outlook-summary > .analysis-box');
   var currentYear=getSelectedLuckContext(data).flowYear.year;
   var row=model.allYears.find(yr=>yr.y===currentYear);
   if(card&&row?.wealthMerge?.byBranch){
-    var old=card.querySelector('[data-follow-year]');
+    var comparison=card.querySelector('[data-follow-year]');
     var branch=state.branch??'dual',key=branch+':'+currentYear;
-    if(old?.dataset.followYear!==key){
-      if(old)old.remove();
-      var comparison=document.createElement(branch==='dual'?'details':'div');
+    if(comparison?.dataset.followYear!==key){
+      if(comparison)comparison.remove();
+      comparison=document.createElement(branch==='dual'?'details':'div');
       comparison.dataset.followYear=key;
       comparison.className='bzv-follow-summary';
       if(branch==='dual'){
-        comparison.innerHTML='<summary>查看本年双路对照</summary>'+Object.entries(row.wealthMerge.byBranch)
-          .map(([branch,route])=>'<p>'+esc(review.routeText(branch,route))+'</p>').join('');
-        comparison.querySelector('summary').onclick=function(){
+        var summary=document.createElement('summary');
+        summary.onclick=function(){
           if(!comparison.open&&state.deck.some(q=>q.year===currentYear))baziFollowExposure(state,state.stamp.deckSignature,true);
         };
-      }else{
-        comparison.innerHTML=review.yearSummary(review.projectYear(row,branch)).map(line=>'<p>'+esc(line)+'</p>').join('');
+        comparison.appendChild(summary);
       }
+      comparison.appendChild(document.createElement('div'));
       card.appendChild(comparison);
+    }
+    var fadeKey=String(!!fadeIn);
+    if(comparison.dataset.followMode!==mode||comparison.dataset.followFade!==fadeKey){
+      comparison.dataset.followMode=mode;
+      comparison.dataset.followFade=fadeKey;
+      if(branch==='dual')comparison.querySelector('summary').textContent=technical?'查看本年双路对照':'查看两种年度看法';
+      var lines=branch==='dual'?Object.entries(row.wealthMerge.byBranch).map(([routeKey,route])=>
+        review.routeText(routeKey,route,{...opts,year:row})):
+        review.yearSummary(review.projectYear(row,branch),opts);
+      comparison.lastElementChild.innerHTML=lines.map(line=>'<p>'+esc(line)+'</p>').join('');
     }
   }
   return state.branch;
@@ -4441,12 +4495,13 @@ function syncBaziFollowReview(visual,data,model,phase){
 function openBaziFollowReview(state,visual,start){
   if(state!==baziFollowState||!state.deck.length||document.getElementById('baziFollowDialog'))return;
   var review=BaziVisuals.followReview,area=document.getElementById('resultArea');
+  var technical=document.body?.getAttribute('data-display-mode')==='professional',labels=baziFollowViewLabels(technical);
   var exposed=baziFollowExposure(state,'routes')||baziFollowExposure(state,state.stamp.deckSignature);
   var dialog=document.createElement('dialog');
   dialog.id='baziFollowDialog';
   dialog.className='bzv-follow-dialog';
   dialog.setAttribute('aria-labelledby','baziFollowTitle');
-  dialog.innerHTML='<h2 id="baziFollowTitle">假从格回顾问答</h2>'+
+  dialog.innerHTML='<h2 id="baziFollowTitle">'+(technical?'假从格回顾问答':'回顾过往，选看盘思路')+'</h2>'+
     (exposed?'<p class="bzv-follow-summary">已看过对照（仅供复核与手动确认）</p>':'')+
     '<form>'+state.deck.map(q=>'<fieldset><legend>'+q.year+' 年 · 虚岁 '+q.age+' · '+esc(q.decadeGz)+
       '大运</legend><p>这一年和前一段比，整体体感怎么变？</p><div class="bzv-follow-options">'+
@@ -4486,11 +4541,12 @@ function openBaziFollowReview(state,visual,start){
     checked={result:result,exposed:exposed,recommended:result.branch&&!exposed?result.branch:null};
     state.lastReview=checked;
     dialog.innerHTML='<h2 id="baziFollowTitle" tabindex="-1">核对结果</h2>'+
-      '<p class="bzv-follow-summary">'+esc(baziFollowReviewSummary(checked))+'</p><ul class="bzv-follow-result">'+state.deck.map(q=>
-        '<li>'+q.year+' 年 · '+(q.role==='holdout'?'留出题':'选线题')+' · 明显变顺支持 '+esc(review.labels[q.upMapsTo])+
-        ' · 明显更吃力支持 '+esc(review.labels[q.downMapsTo])+'</li>').join('')+'</ul>'+
-      '<div class="bzv-follow-actions">'+baziFollowPickButtons(checked,false)+
+      '<p class="bzv-follow-summary">'+esc(baziFollowReviewSummary(checked,technical))+'</p><ul class="bzv-follow-result">'+state.deck.map(q=>
+        '<li>'+q.year+' 年 · '+(q.role==='holdout'?(technical?'留出题':'校验年'):(technical?'选线题':'回顾年'))+' · 明显变顺支持 '+esc(labels[q.upMapsTo])+
+        ' · 明显更吃力支持 '+esc(labels[q.downMapsTo])+'</li>').join('')+'</ul>'+
+      '<div class="bzv-follow-actions">'+baziFollowPickButtons(checked,false,technical)+
       '<button type="button" class="bzv-btn" data-follow-close>'+ (state.branch===null?'关闭':'保留当前视角')+'</button></div>';
+    dialog.scrollTop=0;
     dialog.querySelector('h2').focus({preventScroll:true});
   };
 }

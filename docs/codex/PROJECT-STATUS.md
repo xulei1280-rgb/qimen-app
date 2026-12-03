@@ -16,6 +16,7 @@ Use a dedicated module worktree when work must happen in parallel.
 
 - Shared branch: `main`
 - 自用版八字年度引擎当前为 `luck-outlook-20261128.19`，轨 2 已收官。
+- 自用版八字双图的页面资源版本为 `20261203.4`，第三阶段 A 与 B 合并发布。
 - 2026-11-07 基线确认：后续从 I 盘最新 `main` 开始。确认时为 `8753c85`，包含新格局喜用引擎和夏令时校正；此提交号是记录点，不锁定后续基线。
 - 本地已清理旧格局喜用备份及已合入的历史分支；有独有提交或未提交改动的旧分支仅保留资料，不作开发基线。下方历史交接提到的备份或分支不代表仍在原位置。
 - Project pages: Qimen homepage `index.html`; Bazi page `bazi.html`; Liuyao page `liuyao.html`; Ziwei page `ziwei.html`
@@ -27,6 +28,13 @@ Use a dedicated module worktree when work must happen in parallel.
 - Module rules: `AGENTS.md` and `docs/codex/modules/`
 
 ## Active Handoff
+
+### 八字双图展示与通俗文案 · 第三阶段 A + B — 2026-12-03
+
+- 阶段 A「大运流年走势图」完善通俗／专业双模式。通俗模式用定性档位、短气泡及折叠明细说明走势与财路，优化跨年对比和假从说明，保留选中态、键盘焦点与盲测隔离。
+- 阶段 B「原局能量与流通图」区分图中力量分布和日主旺衰，为星盘、位次流通及合冲补通俗说明，保留专业内容与 SVG 几何。日主及节点详情已去重，星盘争合标为受阻，跨页切模式后恢复横滚，窄屏支持键盘操作与状态播报。
+- Antigravity 已独立签收 A（`c7f697`）与 B（`c05109`）。A 回归覆盖 6 盘 600 年，B 专项覆盖 608 组状态／尺寸。两套 Edge 回归分别通过 1440px、390px、320px 的通俗／专业六组合。页面契约与 720 组原局、18 项奇门基线、语法和差异检查均通过。`bazi-engine.js` 与 `0c9121d` 逐字节一致，本轮未跑 3,300 年全量扫描。
+- 下一步：使用自用版页面抽查普通盘与假从盘的两张图、移动端横滚及键盘焦点。有显示问题时记录命盘、入口、模式与宽度，供后续定点复核。
 
 ### Bazi Annual Luck Calibration · Track 2 Closeout — 2026-12-03
 

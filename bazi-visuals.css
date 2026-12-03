@@ -132,14 +132,6 @@
   overflow-wrap: anywhere;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .bzv-help-dot { display: none; }
-}
-
-@media (hover: none), (pointer: coarse), (max-width: 760px) {
-  .bzv-help-dot { display: inline-flex; }
-}
-
 .bzv-btn {
   display: inline-flex;
   align-items: center;
@@ -345,6 +337,35 @@
   align-items: center;
   gap: 4px;
   white-space: nowrap;
+}
+
+#baziRelationVisual .bzv-inspector-body,
+#baziRelationVisual .bzv-detail-card {
+  overflow-wrap: anywhere;
+}
+
+#baziRelationVisual .bzv-detail-card-title {
+  flex-wrap: wrap;
+}
+
+#baziRelationVisual .bzv-inspector .bzv-pill {
+  white-space: normal;
+}
+
+#baziRelationVisual .bzv-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#baziRelationVisual [data-bzv-target]:focus-visible {
+  outline: 2px solid #9c722f;
+  outline-offset: 2px;
 }
 
 .bzv-inspector {
@@ -701,6 +722,17 @@
   overflow-wrap: anywhere;
 }
 
+#bzvLuckTooltip.bzv-tooltip-plain .bzv-tooltip-meta,
+#bzvLuckTooltip.bzv-tooltip-plain .bzv-tooltip-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#bzvLuckTooltip.bzv-tooltip-plain .bzv-tooltip-head {
+  white-space: nowrap;
+}
+
 .bzv-tooltip-head {
   display: flex;
   align-items: center;
@@ -773,6 +805,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 8px;
+  min-width: 0;
+  max-width: 100%;
   font-size: 12px;
 }
 
@@ -1094,11 +1128,16 @@
     position: sticky;
     left: 10px;
     width: fit-content;
+    max-width: calc(100cqi - 20px);
+    overflow-wrap: anywhere;
     font-size: 11px;
     font-weight: 600;
     color: var(--bzv-muted);
     padding: 3px 2px 0;
     line-height: 1.3;
+  }
+  .bzv-delta-sticky-label span {
+    white-space: nowrap;
   }
   .bzv-stage-scroll,
   .bzv-luck-scroll {
@@ -1121,6 +1160,9 @@
     width: max(176%, 620px);
     max-width: none;
     margin: 0;
+  }
+  .bzv-luck-scroll {
+    container-type: inline-size;
   }
   .bzv-luck-track {
     width: 820px;
@@ -1174,6 +1216,7 @@
   }
   .bzv-stepper-chg {
     display: block;
+    overflow-wrap: anywhere;
     font-size: 10.5px;
     font-weight: 500;
     color: var(--pm-muted, var(--muted, #647269));

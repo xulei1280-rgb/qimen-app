@@ -304,8 +304,8 @@ const shensha = fs.readFileSync('bazi-shensha.js', 'utf8');
 const engine = fs.readFileSync('bazi-engine.js', 'utf8');
 assert(html.includes('<script src="birth-time.js?v=20261107.1"></script>'), 'bazi page should load the birth-time helper');
 assert(/src="bazi-shensha\.js\?v=20261122\.1"><\/script>\s*<script src="bazi-engine\.js\?v=luck-20261128\.19"/.test(html), 'bazi page should load shared rules before the updated engine');
-assert(html.includes('src="bazi-visuals.js?v=20261203.2" defer') &&
-  html.includes('href="bazi-visuals.css?v=20261203.2"'), 'trend chart and styles use the current cache version');
+assert(html.includes('src="bazi-visuals.js?v=20261203.4" defer') &&
+  html.includes('href="bazi-visuals.css?v=20261203.4"'), 'trend chart and styles use the current cache version');
 const defaultFormMatch = html.match(/function resetBaziFormToNow\(\)[\s\S]*?\n}/);
 assert(defaultFormMatch && defaultFormMatch[0].includes('var now=new Date()'), 'bazi default form should use open-time date');
 assert(defaultFormMatch && !defaultFormMatch[0].includes('buildBazi()'), 'opening bazi page should not auto-build a chart');
@@ -2773,8 +2773,29 @@ assert(JSON.stringify(outlookEngine.evaluateLuckOutlook(staleScoreChart, '壬寅
   const priorRisk = entry(calendar(1961,10,17,14),'戊子',2062).annual;
   assert(priorRisk.direction==='pending'&&!priorRisk.amplitude.available&&priorRisk.uncertainty.length&&
     priorRisk.evidence.some(x=>x.ruleId==='T-year-tkdc'&&x.direction==='negative'), '2062 preserves its verified joint clash and decisive evidence gap');
-  const formatted = scriptContext.renderOutlookBox('本年',priorRisk);
-  assert(formatted.includes('已知风险')&&formatted.includes('整体待判原因'), 'both readouts show the known risk and the unresolved condition');
+  const { match, doesNotMatch } = require('node:assert/strict');
+  const displayText = (markup, mode) => [...markup.matchAll(new RegExp('data-' + mode + '-copy>([\\s\\S]*?)</div>', 'g'))]
+    .map(match => match[1].replace(/<[^>]+>/g, '')).join('\n');
+  const renderAnnualBox = result => scriptContext.renderOutlookBox('本年', result, '年度综合', { plainPending: true });
+  const risk = renderAnnualBox(priorRisk);
+  const standard = displayText(risk, 'standard');
+  const professional = displayText(risk, 'professional');
+  match(standard, /暂难定论[\s\S]*已知风险[\s\S]*暂难定论原因/);
+  match(professional, /已知风险[\s\S]*整体待判原因/);
+  doesNotMatch(standard, /待判|有效根透待核|[ABW] 证据/);
+  const synthetic = { ...priorRisk, basis: '常格扶抑｜双情景，展示所选年度账本', label: '待判', assessment: 'determined',
+    evidence: [], reservations: [], uncertainty: ['缺 B 证据'],
+    unresolvedNotes: ['配对 B 与 W', '余根未核清'], review: undefined };
+  const dual = renderAnnualBox(synthetic);
+  match(displayText(dual, 'standard'), /暂难定论原因[\s\S]*关键依据不足[\s\S]*查看参考依据[\s\S]*财路的关键条件还不明确[\s\S]*条件仍在变化/);
+  match(displayText(dual, 'professional'), /整体待判原因[\s\S]*缺 B 证据[\s\S]*查看所选情景账本依据[\s\S]*配对 B 与 W/);
+  doesNotMatch(displayText(dual, 'standard'), /缺 B|配对 B|双情景|余根/);
+  const ordinary = renderAnnualBox({ ...synthetic, basis: '', summary: '未收录的内部依据', uncertainty: [], unresolvedNotes: [] });
+  const ordinaryPlain = displayText(ordinary, 'standard');
+  match(ordinaryPlain, /暂难定论原因[\s\S]*关键依据还不够/);
+  doesNotMatch(ordinaryPlain, /好坏相抵|未收录的内部依据/);
+  doesNotMatch(displayText(scriptContext.renderOutlookBox('这十年',synthetic), 'standard'), /暂难定论原因/,
+    'the existing non-annual cards keep their independent wording');
   const lossOfOfficer = y2018.annual;
   assert(!allEvidence(lossOfOfficer).some(x=>x.taskId==='hurt-officer'&&x.direction==='positive')&&
     byRule(y2018,'W-bridge').some(x=>x.side==='negative'), 'a missing protected officer earns no rescue');
