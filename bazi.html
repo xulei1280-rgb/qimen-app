@@ -328,9 +328,13 @@ body[data-display-mode="professional"] .standard-only{display:none!important}
 }
 .detail-box:nth-child(even) .explain-help-popover,.note-line .explain-help-popover,.pattern-score-help .explain-help-popover,.time-option .explain-help-popover{right:-6px;left:auto}
 .time-option .explain-help-popover{top:auto;bottom:calc(100% + 8px)}
-@media(min-width:761px){.birth-basis .time-option .explain-help-popover{left:0;right:auto}}
+@media(min-width:801px){.birth-basis .time-option .explain-help-popover{left:0;right:auto}}
 .time-option .explain-help:not(.is-open) .explain-help-popover{display:none}
-body.help-popover-open #entryPanel,body.help-popover-open #entryPanel .entry-layout{animation:none;transform:none}
+/* Keep the mobile help dialog fixed to the viewport throughout the form's entrance. */
+@keyframes bazi-entry-fade{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+  #entryPanel.active,#entryPanel[open]>.entry-layout{animation-name:bazi-entry-fade}
+}
 .explain-help-popover b{display:block;margin-bottom:5px;color:#9b2f22;font-size:14px}
 .explain-help-popover p{margin:0 0 8px}
 .explain-help-popover ul{margin:0 0 8px;padding-left:18px}
@@ -345,7 +349,7 @@ body.help-popover-open #entryPanel,body.help-popover-open #entryPanel .entry-lay
 .birth-input-error{color:#9b2f22}
 .birth-input-error:empty{display:none}
 .birth-basis-note{margin:5px 0 6px 96px}
-.birth-location-recent:not([hidden]){display:block;margin-top:5px;text-align:left;white-space:normal}
+.birth-location-recent:not([hidden]){display:block;grid-column:-2 / -1;justify-self:start;max-width:100%;margin-top:5px;text-align:left;white-space:normal}
 .birth-unknown-note{margin:7px 0 12px;padding:6px 9px;border-left:2px solid #dac9ae;background:#f8f2e7}
 .pillar-stack.is-reference,.pillar-table th.is-reference{background:#f7f0e5}
 .pillar-stack.is-reference small span{display:block;font-size:10px;line-height:1.2}
@@ -1040,10 +1044,10 @@ body.keyboard-input .result-area,body.keyboard-input .editor-panel{animation:non
     <div class="options">
       <div class="time-basis birth-basis" role="radiogroup" aria-labelledby="timeBasisLabel">
         <span id="timeBasisLabel" class="options-label">时间校对：</span>
-        <span class="time-option"><label><input id="useTrueSolar" type="radio" name="birthTimeBasis" checked onchange="refreshSolarPreview()"> 真太阳时</label><span id="trueSolarHelp"></span></span>
+        <span class="time-option"><label data-bz-plain><input id="useTrueSolar" type="radio" name="birthTimeBasis" checked onchange="refreshSolarPreview()"> 真太阳时</label><span id="trueSolarHelp"></span></span>
         <label><input id="useBeijingTime" type="radio" name="birthTimeBasis" onchange="refreshSolarPreview()"> 北京时间</label>
       </div>
-      <span class="time-option"><label><input id="useDaylightSaving" type="checkbox" onchange="refreshSolarPreview()"> 夏令时</label><span id="daylightSavingHelp"></span></span>
+      <span class="time-option"><label data-bz-plain><input id="useDaylightSaving" type="checkbox" onchange="refreshSolarPreview()"> 夏令时</label><span id="daylightSavingHelp"></span></span>
       <label class="option-save"><input id="autoSaveBuild" type="checkbox" checked> 排盘后保存</label>
     </div>
 
