@@ -304,10 +304,15 @@ async function run() {
   const el = id => container.querySelector('#' + id);
   const toolbar = container.innerHTML.match(/<div class="bzv-toolbar">[\s\S]*?(?=<div class="bzv-luck-body")/)[0];
   assert.deepEqual([...toolbar.matchAll(/id="([^"]+)"/g)].map(m=>m[1]),
-    ['bzvZoomBackBtn','bzvLuckScopeLabel','bzvLuckScopeHint','bzvWickBtn','bzvWickHelpBtn','bzvWickPopover','bzvFadeInBtn','bzvFadeInHelpBtn','bzvFadeInPopover']);
+    ['bzvScopeNear','bzvScopeDecade','bzvScopeOverview','bzvWindowEarlier','bzvWindowLater','bzvLuckScopeLabel','bzvLuckScopeHint',
+      'bzvLuckScopeNotice','bzvWindowSelected','bzvWickBtn','bzvWickHelpBtn','bzvWickPopover','bzvFadeInBtn','bzvFadeInHelpBtn','bzvFadeInPopover']);
   assert.equal(el('bzvZoomCurrentBtn'), null);
   assert.equal(el('bzvCompareToggleBtn'), null);
-  assert(el('bzvZoomBackBtn').hidden);
+  assert.equal(el('bzvScopeNear').attrs['aria-pressed'], 'true');
+  assert.equal(main()._bzvCtx.flatYears.length, 30, 'new chart defaults to thirty years');
+  assert(el('bzvWindowEarlier').disabled);
+  el('bzvScopeOverview').onclick();
+  assert.equal(main()._bzvCtx.flatYears.length, 100);
   assert.equal(el('bzvFadeInInfoBtn'), null);
   assert.equal(el('bzvFadeInExplain'), null);
   assert.equal(el('bzvFadeInBtn').textContent, '起步体感淡入：开');
@@ -362,7 +367,21 @@ async function run() {
   el('bzvWickBtn').onclick();
   assert.equal(el('bzvWickBtn').textContent, '包络：关');
   assert.equal(find(main(), 'data-amplitude-band', true), undefined);
+  assert(!descendants(main()).some(node => node.attrs['data-band-boundary']));
+  assert.match(el('bzvLuckLegend').textContent, /包络已关闭/);
+  assert.doesNotMatch(el('bzvLuckLegend').textContent, /波动带已关闭/);
   el('bzvWickBtn').onclick();
+  const band = find(main(), 'data-amplitude-band', true);
+  assert.equal(band.attrs.fill, '#3b6ea5');
+  assert.equal(band.attrs['fill-opacity'], '0.24');
+  assert.equal(band.attrs['pointer-events'], 'none');
+  for (const side of ['upper', 'lower']) {
+    const boundary = find(main(), 'data-band-boundary', side);
+    assert.equal(boundary.attrs.stroke, band.attrs.fill);
+    assert.equal(boundary.attrs['stroke-opacity'], '0.56');
+    assert.equal(boundary.attrs['pointer-events'], 'none');
+  }
+  assert.match(el('bzvLuckLegend').textContent, /靛青蓝带/);
   el('bzvFadeInHelpBtn').onclick();
   const detachedPopover = el('bzvFadeInPopover');
   render();
@@ -452,6 +471,7 @@ async function run() {
     const years = main()._bzvCtx.flatYears;
     return [years.length,years[0].y,years.at(-1).y];
   }
+  el('bzvScopeNear').onclick();
   clickYear(2008);
   assert.deepEqual(selected, [0, 8]);
   assert.equal(state.selectedYear, 2008);
@@ -508,11 +528,10 @@ async function run() {
   el('bzvNextYearBtn').onclick();
   assert.deepEqual(visibleRange(), [30,2000,2029]);
   el('bzvNextYearBtn').onclick();
-  assert.deepEqual(visibleRange(), [30,2001,2030]);
-  clickYear(2001);
-  el('bzvPrevYearBtn').onclick();
-  assert.deepEqual(visibleRange(), [30,2000,2029]);
-  el('bzvZoomBackBtn').onclick();
+  assert.deepEqual(visibleRange(), [30,2016,2045]);
+  el('bzvWindowEarlier').onclick();
+  assert.deepEqual(visibleRange(), [30,2006,2035]);
+  el('bzvScopeOverview').onclick();
   assert.deepEqual(visibleRange(), [100,2000,2099]);
   sweep(2020,2041);
   assert.deepEqual([state.compare.a,state.compare.b], [2020,2041]);
@@ -520,6 +539,9 @@ async function run() {
   el('bzvInlineCompareBtn').onclick();
   assert.equal(state.compare, null);
   clickYear(2050);
+  assert.deepEqual(visibleRange(), [100,2000,2099], 'chart selection alone keeps overview');
+  assert.equal(state.selectedYear, 2050);
+  el('bzvScopeNear').onclick();
   assert.deepEqual(visibleRange(), [30,2036,2065]);
   clickYear(2056);
   assert.equal(state.selectedYear, 2056);
@@ -532,10 +554,29 @@ async function run() {
   main().dispatch('pointerup');
   assert.deepEqual([state.compare.a,state.compare.b], [2041,2059]);
   comparePanel().querySelector('#bzvCompareCloseBtn').onclick();
-  el('bzvZoomBackBtn').onclick();
+  el('bzvScopeOverview').onclick();
   clickYear(2095);
+  el('bzvScopeNear').onclick();
   assert.deepEqual(visibleRange(), [30,2070,2099]);
-  el('bzvZoomBackBtn').onclick();
+  assert(el('bzvWindowLater').disabled);
+  clickYear(2088);
+  sweep(2073,2095);
+  el('bzvWindowEarlier').onclick();
+  assert.deepEqual(visibleRange(), [30,2060,2089]);
+  assert.equal(state.compare, null);
+  assert.match(el('bzvLuckScopeNotice').textContent, /已退出对比/);
+  sweep(2073,2075);
+  el('bzvWindowEarlier').onclick();
+  assert.deepEqual(visibleRange(), [30,2050,2079]);
+  assert.deepEqual([state.compare.a,state.compare.b], [2073,2075]);
+  assert.equal(state.selectedYear, 2088);
+  assert.match(el('bzvLuckScopeNotice').textContent, /2088 年不在当前视野/);
+  assert.match(el('bzvAmplitudeDetail').innerHTML, /2088/);
+  assert.equal(find(main(),'data-focus-ring',true).attrs.opacity, '0');
+  el('bzvWindowSelected').onclick();
+  assert.deepEqual(visibleRange(), [30,2070,2099]);
+  assert.equal(state.selectedYear, 2088);
+  el('bzvScopeOverview').onclick();
   descendants(main()).find(node=>node.attrs['data-decade-header']==='1').dispatch('click');
   assert.equal(main()._bzvCtx.flatYears.length, 10);
   assert.equal(state.luckZoomDecade, 1);
@@ -557,12 +598,50 @@ async function run() {
   assert.equal(state.compare, null);
   verifyAlignedCharts();
   verifyMainOnly();
-  el('bzvZoomBackBtn').onclick();
+  el('bzvScopeOverview').onclick();
   clickYear(2012, 'touch');
+  assert.deepEqual(visibleRange(), [100,2000,2099]);
+  el('bzvScopeNear').onclick();
   assert.deepEqual(visibleRange(), [30,2000,2029]);
   verifyAlignedCharts();
   verifyMainOnly();
   assert.equal(evaluated, 10, 'overview, zoom, hover and comparison reuse the whole-cycle model');
+
+  const knotsAt = year => {
+    const { pts } = main()._bzvCtx, i = pts.findIndex(point=>point.yr.y===year);
+    const d = find(main(),'data-amplitude-band',true).attrs.d;
+    const knots = [...d.matchAll(/[MCL]([^MCLZ]+)/g)].map(match=>match[1].trim().split(/[\s,]+/).slice(-2).map(Number));
+    const scale = (pts[1].y - pts[2].y) / (pts[2].yr.displayPlotLevel - pts[1].yr.displayPlotLevel);
+    return (knots[2*pts.length-1-i][1] - knots[i][1]) / scale;
+  };
+  const impulses = model.allYears.map(yr=>yr.annualImpulse);
+  try {
+    for (const sign of [1, -1]) {
+      model.allYears.forEach((yr,i)=>{ if(yr.available)yr.annualImpulse=sign*(i<29?3:i%2?0.35:0.15); });
+      Object.assign(state,{luckScope:'overview',luckZoomDecade:null,luckWindow:null,selectedYear:2050,compare:null});
+      render();
+      const overview=main()._bzvCtx.pts;
+      const overviewBand=knotsAt(2004);
+      const spread = (list, first, last) => Math.abs(list.find(p=>p.yr.y===last).y-list.find(p=>p.yr.y===first).y);
+      el('bzvScopeNear').onclick();
+      const near=main()._bzvCtx.pts;
+      assert(spread(near,2040,2060)>spread(overview,2040,2060)*3,'high positive and negative windows magnify local spread');
+      assert(!descendants(main()).some(node=>node.textContent==='累计起点'));
+      Object.assign(state,{selectedYear:2014,luckWindow:{startIdx:4,endIdx:33}});
+      render();
+      const { pts } = main()._bzvCtx;
+      assert.equal(pts[0].yr.y,2004,'pending sample is first in the visible view');
+      // Normalize SVG envelope widths by each view's own line scale.
+      const localKnots = [...find(main(),'data-amplitude-band',true).attrs.d.matchAll(/[MCL]([^MCLZ]+)/g)]
+        .map(match=>Number(match[1].trim().split(/[\s,]+/).at(-1)));
+      const localScale=(pts[1].y-pts[0].y)/(pts[0].yr.displayPlotLevel-pts[1].yr.displayPlotLevel);
+      assert(Math.abs((localKnots.at(-1)-localKnots[0])/localScale-overviewBand)<0.1,'pending band keeps full-cycle interpolation at the viewport edge');
+    }
+  } finally {
+    model.allYears.forEach((yr,i)=>{yr.annualImpulse=impulses[i]});
+    Object.assign(state,{luckScope:'near',luckZoomDecade:null,luckWindow:null,selectedYear:2012,compare:null});
+    render();
+  }
 
   numberOfDecades++;
   const extended = fake.BaziVisuals.buildLuckModel(data);
@@ -864,7 +943,15 @@ async function run() {
   assert.deepEqual(geometry(), exactGeometry);
   assert.deepEqual(state.compare, { a: 2003, b: 2005 });
   assert.equal(state.selectedYear, 2005);
-  assert.match(container.innerHTML, /黑线看整体起伏.*下方色柱看当年顺逆/);
+  assert.match(container.innerHTML, /黑线看整体顺遂与体感起伏，色柱看当年顺逆<\/span>/);
+  assert.match(container.innerHTML, /<p class="bzv-luck-reassure">看图提示：曲线高低主要反映各阶段的顺遂度与精力耗费，走低多代表这几年更费心、宜稳步应对，并不直接等同于财富多少（具体财路见下方明细）。<\/p>\s*<div class="bzv-luck-stage">/);
+  const hoveredPoint=main()._bzvCtx.pts.find(point=>point.yr.y===2004);
+  main().dispatch('pointermove',{clientX:hoveredPoint.x,clientY:hoveredPoint.y,pointerType:'mouse'});
+  assert.equal(state.hoverYear,2004);
+  render();
+  assert.equal(Number(find(main(),'data-focus-ring',true).attrs.cx),Number(hoveredPoint.x.toFixed(1)));
+  state.hoverYear=null;
+  render();
   assert.match(container.innerHTML, /aria-label="波动带说明"[\s\S]*aria-label="早年淡入说明"/);
   assert.match(el('bzvWickBtn').textContent, /波动带：/);
   assert.match(el('bzvFadeInBtn').textContent, /早年淡入：/);

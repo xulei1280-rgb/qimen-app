@@ -8,7 +8,7 @@ const { load } = require('./check-bazi-luck-state-change.cjs');
 const root = __dirname;
 const snapshotDir = process.env.BAZI_RELATION_BASELINE;
 const baseline = file => snapshotDir ? fs.readFileSync(path.join(snapshotDir, file), 'utf8') :
-  execFileSync('git', ['show', '0c9121d:' + file], { cwd: root, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 });
+  execFileSync('git', ['show', '0a77963:' + file], { cwd: root, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 });
 const current = file => fs.readFileSync(path.join(root, file), 'utf8');
 const filename = 'bazi-visuals.js';
 const fixture = (year, month, day, hour, minute = 0, gender = '男') => ({
@@ -37,7 +37,7 @@ function testContext(source, plain = false) {
   const c = load();
   delete c.document;
   const hook = plain
-    ? 'relationShareTier, relationBalancePlain, relationDominantPlain, relationInteractionLabel, relationInteractionPlain, relationPositionLabel, relationHiddenLabel, relationRootPlain, relationNodeFeedback, relationSeasonPlain, relationEdgePlain, renderPlainRelationInspector, buildPositionFlowEdgesForView, REL_PHENOMENA'
+    ? 'relationShareTier, relationBalancePlain, relationDominantPlain, relationInteractionLabel, relationInteractionPlain, relationPositionLabel, relationHiddenLabel, relationRootPlain, relationNodeFeedback, relationSeasonPlain, relationEdgePlain, plainRelationContext, relationEdgeAttribution, renderPlainRelationInspector, buildPositionFlowEdgesForView, REL_PHENOMENA'
     : '';
   const instrumented = source.replace('    buildRelationModel,\n', '    tested: { renderStarWheelView, renderMatrixRelationView, renderRelationInspector, weightBasisText, ' +
     hook + ' },\n    buildRelationModel,\n');
@@ -48,6 +48,8 @@ function testContext(source, plain = false) {
 
 const contexts = [testContext(current(filename), true), testContext(baseline(filename))];
 const [work, original] = contexts;
+const preview = process.env.BAZI_RELATION_PREVIEW_BASELINE ?
+  testContext(fs.readFileSync(process.env.BAZI_RELATION_PREVIEW_BASELINE, 'utf8'), true) : null;
 const ui = work.BaziVisuals.tested;
 const kv = (node, names) => Object.fromEntries(Object.entries(node.attrs).filter(([key]) => names.has(key)));
 const tree = node => [node.tag, kv(node, geometryAttributes), node.children.map(tree)];
@@ -76,7 +78,7 @@ function draw(c, model, layer, selection, width, technical = true) {
   const notes = new Map();
   if (!technical) v.tested.buildPositionFlowEdgesForView(model.model, notes);
   v.tested.renderRelationInspector({ querySelector: key => parts[key.slice(1)] },
-    model.model, shares, flow, matrix, positions, () => {}, technical, notes);
+    model.model, shares, flow, matrix, positions, () => {}, technical, notes, !technical ? v.tested.plainRelationContext(model.chart) : undefined);
   return { geometry: tree(svg), labels: svgText(svg), copy: readable(svg) + '\n' + parts.bzvFocusPill.textContent + '\n' + parts.bzvInspectorBody.innerHTML };
 }
 
@@ -132,6 +134,12 @@ function nodeChecks() {
   let checks = 0;
   for (const input of [...dense, ordinary, fixture(1993, 11, 12, 2, 30), fixture(2010, 9, 14, 3)]) {
     const newChart = setup(work, input), oldChart = setup(original, input);
+    if(preview){
+      const previewChart=setup(preview,input);
+      for(const layer of ['flow','position','interactions']){
+        assert.deepEqual(draw(work,newChart,layer,{},320,false),draw(preview,previewChart,layer,{},320,false),'default plain overview remains byte-for-byte identical');
+      }
+    }
     for (const key of ['model', 'shares', 'flow', 'matrix', 'positions']) assert.deepEqual(clean(newChart[key]), clean(oldChart[key]), key);
     if (dense.includes(input)) assert.equal(Object.values(newChart.model.meta.pillars).join(' '), expectedPillars[dense.indexOf(input)]);
     for (const [layer, selections] of Object.entries({
@@ -152,6 +160,14 @@ function nodeChecks() {
       // The professional inspector copy stays intact. Only the new SVG aria-labels add text.
       assert.equal(audit.copy.split('\n').slice(1).join('\n'), old.copy.split('\n').slice(1).join('\n'));
       assert.doesNotMatch(plain.copy, terms, layer + ' ' + JSON.stringify(selection));
+      assert.doesNotMatch(audit.copy, /bzv-detail-fold/, 'professional detail remains expanded as before');
+      if(Object.keys(selection).length){
+        const items=plain.copy.match(/<details class="bzv-detail-fold">[\s\S]*?<\/details>/g);
+        assert.equal(items?.length,1,layer+' '+JSON.stringify(selection)+' has one default-closed detail');
+        const paragraphs=[...items[0].matchAll(/<p>([^<]+)<\/p>/g)].map(match=>match[1]);
+        assert(paragraphs.length>=1);
+        assert.deepEqual(paragraphs,[...new Set(paragraphs)],'fold lines are deduplicated');
+      }else assert.doesNotMatch(plain.copy,/bzv-detail-fold/);
       checks++;
     }
   }
@@ -184,10 +200,58 @@ function nodeChecks() {
       assert.deepEqual(rows, [...new Set(rows)], selectedNodeId + ' detail card has no repeated lines');
     }
     if (selectedNodeId === 'dayMaster') {
-      assert.equal(cards[1].filter(line => line.includes('月干「戊」正官 → 癸日主 · 制约')).length, 1);
-      assert.equal(cards[1].filter(line => line.includes('时干「己」七杀 → 癸日主 · 制约')).length, 1);
-    }
+      assert.match(view.html,/日主 · [^<]+（雨露甘霖）/);
+      assert.doesNotMatch(view.announcement,/雨露甘霖/,'day master retains the previous short announcement');
+      assert.match(view.html,/自身底子与助力[\s\S]*?主要牵动与阻力/);
+      assert.equal((view.html.match(/<li data-role=/g)||[]).length,2);
+      assert(cards[1].length<=3);
+      assert(cards[1].every(line=>!line.includes(' → ')));
+      const detail=view.html.split('<details class="bzv-detail-fold">')[1];
+      assert.equal(detail.split('月干「戊」正官 → 癸日主 · 制约').length-1,1);
+      assert.equal(detail.split('时干「己」七杀 → 癸日主 · 制约').length-1,1);
+    }else assert(cards.every(rows=>rows.length<=2),selectedNodeId+' compact cards contain at most two entries each');
   }
+  function overview(model, shares, context = {}, relLayer = 'flow') {
+    return ui.renderPlainRelationInspector(model, shares, [], m.matrix, [], new Map(), { relLayer }, context).html;
+  }
+  for (const layer of ['flow', 'position', 'interactions']) {
+    const full = overview(m.model, m.shares, {}, layer);
+    assert.equal([...full.matchAll(/<li data-role=/g)].length,5);
+    assert.match(full, /<ul class="bzv-relation-shares" role="list">/);
+    assert.match(full, /核心结论与看点/);
+    assert.doesNotMatch(full, /压力轻了一些|卡顿不多|力量够用/);
+  }
+  const emptyRoles = { ...m.model, sectors:m.model.sectors.map(sector=>({...sector,
+    role:sector.key==='output'?'secondaryUse':'neutral',roleLabel:sector.key==='output'?'佐用':'中'})) };
+  const uncertain={...m.chart,patternAnalysis:{mainPattern:'从格：从儿格倾向',specialPatterns:['可能从儿']}};
+  const uncertainCopy=overview(emptyRoles,m.shares,ui.plainRelationContext(uncertain));
+  assert.match(uncertainCopy, /本盘未明确主用；本盘未列忌项/);
+  assert.doesNotMatch(uncertainCopy, /已确认从格|按常格补足/);
+  const degradedOverview=overview(m.model,{...m.shares,available:false});
+  assert.equal((degradedOverview.match(/>位置示意</g)||[]).length,5);
+  assert.doesNotMatch(degradedOverview, /较强|很强|最突出|最高/);
+  for(const bad of [0, NaN]){
+    const invalid={...m.shares,byKey:Object.fromEntries(m.model.sectors.map(sector=>[sector.key,{pct:bad}]))};
+    assert.match(overview(m.model,invalid), /资料不足/);
+    assert.doesNotMatch(overview(m.model,invalid), /偏少|较强|最高|最突出/);
+  }
+  const tied={...m.model,sectors:m.model.sectors.map((sector,index)=>({...sector,
+    role:index<2?'primaryUse':'neutral',roleLabel:index<2?'主用':'中'}))};
+  const equalShares={...m.shares,byKey:Object.fromEntries(tied.sectors.map(sector=>[sector.key,{pct:20}]))};
+  const conditional=ui.plainRelationContext({...m.chart,useful:{primaryUse:[],conditionalUse:[{element:tied.sectors[0].wx,label:'喜中带忌'}]}});
+  assert.match(overview(tied,equalShares,conditional), /喜中带忌.*并列最高（适中）/);
+  const mixed=setup(work,ordinary);
+  const edgeIn=mixed.flow.find(edge=>edge.nodeId&&edge.toId==='dayMaster'),edgeOut=mixed.flow.find(edge=>edge.nodeId&&edge.fromId==='dayMaster');
+  assert(edgeIn && edgeOut);
+  assert.deepEqual(clean(ui.relationEdgeAttribution(mixed.model,edgeIn).ids),[edgeIn.fromId]);
+  assert.deepEqual(clean(ui.relationEdgeAttribution(mixed.model,edgeOut).ids),[edgeOut.toId]);
+  const position={id:'test',fromId:'yearStem',toId:'monthStem',active:false};
+  const attribution=kind=>clean(ui.relationEdgeAttribution(m.model,position,new Map([['test',{kind,nodeId:'dayBranch'}]])).ids);
+  assert.deepEqual(attribution('intercepted'),['yearStem']);
+  assert.deepEqual(attribution('redirected'),['dayBranch']);
+  assert.deepEqual(attribution('bound'),['yearStem','monthStem']);
+  assert.deepEqual(clean(ui.relationEdgeAttribution(m.model,{...position,bidirectional:true,active:true}).ids),['yearStem','monthStem']);
+  assert.deepEqual(clean(ui.relationEdgeAttribution(m.model,{...position,isRemote:true}).ids),[]);
   const noMetal = setup(work, dense[1]);
   const metal = noMetal.model.sectors.find(sector => sector.wx === '金');
   assert.match(draw(work, noMetal, 'flow', { selectedSectorKey: metal.key }, 320, false).copy, /几乎没有，盘面与藏干均未出现/);
@@ -195,6 +259,7 @@ function nodeChecks() {
   const follow = setup(work, fixture(1998, 2, 25, 7, 19, '女'));
   assert.match(follow.chart.patternAnalysis.mainPattern, /从儿/);
   assert.doesNotMatch(drawCenter(follow), /应补足|应增加|要补足|要增加/);
+  assert.match(overview(follow.model,follow.shares,ui.plainRelationContext(follow.chart)), /已确认从格：从儿格/);
   const transformInput = { dayStem: '壬', dayElement: '水', gender: '女',
     pillars: { year: '乙卯', month: '己卯', day: '壬寅', hour: '丁未' } };
   const analysis = work.BaziEngine.analyzePattern(transformInput);
@@ -202,6 +267,12 @@ function nodeChecks() {
   const transform = work.BaziVisuals.buildRelationModel({ ...transformInput, strength: analysis.strength,
     useful: analysis.useful, patternAnalysis: analysis });
   const transformShares = work.BaziVisuals.computeWeightedSectorShares(transform);
+  assert.match(overview(transform,transformShares,ui.plainRelationContext({patternAnalysis:analysis,useful:analysis.useful})), /已确认化气格/);
+  const woodInput={dayStem:'甲',dayElement:'木',gender:'男',pillars:{year:'甲寅',month:'乙卯',day:'甲辰',hour:'丙寅'}};
+  const woodAnalysis=work.BaziEngine.analyzePattern(woodInput);
+  const woodData={...woodInput,strength:woodAnalysis.strength,useful:woodAnalysis.useful,patternAnalysis:woodAnalysis};
+  const wood=work.BaziVisuals.buildRelationModel(woodData);
+  assert.match(overview(wood,work.BaziVisuals.computeWeightedSectorShares(wood),ui.plainRelationContext(woodData)), /已确认专旺格/);
   const transformInter = transform.interactions.find(item => item.effect === 'transform');
   assert(transformInter);
   assert.match(ui.relationInteractionPlain(transformInter), /转变的依据/);
@@ -221,6 +292,7 @@ function nodeChecks() {
   const contestView = ui.renderPlainRelationInspector(contest, v.computeWeightedSectorShares(contest), contestFlow,
     v.computeMatrixPositions(contest), [], new Map(), { relLayer: 'flow', selectedEdgeId: contestedEdge.id });
   assert.equal(contestView.focus, '受阻作用');
+  assert.match(contestView.html, /争合牵制处：月干「甲」/);
   const contestedRow = detailRows(contestView.html)[0].find(row => row.includes('月干「甲」'));
   assert.match(contestedRow, /受争合牵制/);
   assert.doesNotMatch(contestedRow, /作用可以传递/);
@@ -296,7 +368,7 @@ async function browserChecks() {
           ...pills.flatMap((p,i) => pills.slice(i+1).filter(q => overlap(p.rect,q.rect)).map(q => ['pill collision',p.label,q.label])),
           ...pills.flatMap(p => nodes.filter(([, n]) => overlap(p.rect,n)).map(([n]) => ['pill/node',p.label,n]))
         ];
-        const overflowing = [...root.querySelectorAll('.bzv-inspector-body,.bzv-detail-card,.bzv-detail-card-title,.bzv-toolbar')]
+        const overflowing = [...root.querySelectorAll('.bzv-inspector-body,.bzv-detail-card,.bzv-detail-card-title,.bzv-toolbar,.bzv-relation-shares,.bzv-relation-shares li')]
           .filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.className);
         return { failures, overflowing, pageOverflow: document.documentElement.scrollWidth > innerWidth + 1,
           hiddenPills: pills.filter(p => p.rect.height === 22).length };
@@ -305,6 +377,32 @@ async function browserChecks() {
       assert.deepEqual(measured.overflowing, [], label);
       assert.deepEqual(measured.failures, [], label);
       return measured.hiddenPills;
+    }
+
+    async function verifyFold(page, mode, label, open = false) {
+      const inspector=chart(page).locator('#bzvInspectorBody');
+      const fold=inspector.locator('details.bzv-detail-fold');
+      if(mode==='professional'){assert.equal(await fold.count(),0);return}
+      assert.equal(await fold.count(),1,label);
+      assert.equal(await fold.getAttribute('open'),null,label);
+      const compact=await inspector.evaluate(el=>{
+        const cards=[...el.querySelectorAll('.bzv-detail-grid > .bzv-detail-card')];
+        const tooWide=[el,...cards,el.querySelector('.bzv-detail-fold')].some(node=>node.scrollWidth>node.clientWidth+1);
+        return {height:el.getBoundingClientRect().height,viewport:innerHeight,cards:cards.length,tooWide};
+      });
+      assert.equal(compact.cards,2,label);
+      assert(!compact.tooWide && compact.height<=compact.viewport,label+' fits a screen vertically and has no horizontal overflow');
+      if(!open)return;
+      const summary=fold.locator('summary');
+      await summary.focus();
+      await page.keyboard.press('Space');
+      assert(await fold.evaluate(el=>el.open && document.activeElement===el.querySelector('summary')));
+      assert(await fold.locator('.bzv-detail-fold-content').isVisible());
+      await measure(page,label+' opened detail');
+      await assertAx(page,mode);
+      await page.keyboard.press('Space');
+      assert.equal(await fold.getAttribute('open'),null);
+      assert(await summary.evaluate(el=>el===document.activeElement));
     }
 
     async function assertAx(page, mode) {
@@ -354,6 +452,13 @@ async function browserChecks() {
           await loadChart(page, dense[0]);
           await setMode(page, mode);
           assert.equal(await svg(page).locator('animateMotion').count(), 0);
+          const chips=chart(page).getByRole('list').filter({has:page.locator('li[data-role]')});
+          if(mode==='standard'){
+            assert.equal(await chips.getByRole('listitem').count(),5);
+            assert.equal(await chips.locator('button,[tabindex],a').count(),0);
+            await measure(page,width+' plain overview shares');
+            await assertAx(page,mode);
+          }else assert.equal(await chips.count(),0);
           const branch = select(page, 'node-monthBranch');
           await branch.focus();
           await page.keyboard.press('Enter');
@@ -361,7 +466,9 @@ async function browserChecks() {
           assert.deepEqual(await geometry(page), beforeGeometry);
           assert.match(await chart(page).locator('#bzvRelAnnouncement').innerText(), /月令.*戌/);
           assert.equal(await measure(page, width+' '+mode+' expanded dense branch'), 3);
+          await verifyFold(page,mode,width+' branch',true);
           await assertAx(page, mode);
+          await branch.focus();
           await page.keyboard.press('Space');
           assert(await focus(branch, 'false'));
           assert.equal(await page.evaluate(() => BaziVisuals._state.selectedNodeId), null);
@@ -377,12 +484,17 @@ async function browserChecks() {
             if (key.startsWith('node-')) await clickNode(page,key);
             else await target.click();
             assert.equal(await target.getAttribute('aria-pressed'), 'true');
+            await verifyFold(page,mode,width+' '+key,true);
+            if(mode==='standard'&&process.env.BAZI_RELATION_ARTIFACTS)await chart(page).locator('.bzv-inspector').screenshot({
+              path:path.join(process.env.BAZI_RELATION_ARTIFACTS,key+'-'+width+'.png')
+            });
             await assertAx(page, mode);
           }
           const flowEdge = svg(page).locator('[data-bzv-target^="edge-"]').first();
           await flowEdge.focus();
           await page.keyboard.press('Space');
           assert(await focus(flowEdge, 'true'));
+          await verifyFold(page,mode,width+' flow edge',true);
           await assertAx(page, mode);
           const back = chart(page).locator('#bzvInspBackBtn');
           await back.focus();
@@ -401,6 +513,7 @@ async function browserChecks() {
           await motion.click();
           assert(await focus(motion, 'false'));
           await svg(page).locator('[data-bzv-target^="edge-pos_gap"]').first().click();
+          await verifyFold(page,mode,width+' position edge',true);
           await assertAx(page, mode);
           await clickNode(page, 'node-monthBranch');
           assert.equal(await measure(page, width+' '+mode+' matrix hidden'),3);
@@ -410,6 +523,7 @@ async function browserChecks() {
           await page.keyboard.press('Enter');
           assert(await focus(near, 'true'));
           if (mode === 'standard') assert.match(await near.textContent(), /日主合/);
+          await verifyFold(page,mode,width+' interaction edge',true);
           await assertAx(page, mode);
           await layer(page, 'flow');
           await chart(page).locator('#bzvRelResetBtn').click();
@@ -458,6 +572,7 @@ async function browserChecks() {
             }
           }
           await layer(page, 'flow');
+          await chart(page).locator('#bzvRelResetBtn').click();
           if (process.env.BAZI_RELATION_ARTIFACTS) await chart(page).screenshot({
             path:path.join(process.env.BAZI_RELATION_ARTIFACTS, mode+'-'+width+'.png')
           });

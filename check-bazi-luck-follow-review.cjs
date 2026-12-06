@@ -240,7 +240,8 @@ async function checkBrowser() {
       assert.equal(await gate(page).count(), 1);
       assert.equal(await selected(page), null);
       assert.equal(await page.locator('#baziFollowToolbar [data-follow-branch][aria-pressed="false"]:not(.is-active)').count(), 3);
-      assert.equal(await page.locator('#bzvLuckMainSvg, #bzvLuckDeltaSvg, .bzv-luck-footer, #bzvWealthDetail, #bzvAmplitudeDetail, #bzvComparePanel, #bzvFollowSummary').count(), 0);
+      assert.equal(await page.locator('#bzvLuckMainSvg, #bzvLuckDeltaSvg, .bzv-luck-footer, #bzvWealthDetail, #bzvAmplitudeDetail, #bzvComparePanel, #bzvFollowSummary, .bzv-luck-scopes, .bzv-luck-reassure').count(), 0);
+      assert.equal(await page.getByRole('group', { name: '走势图视野' }).count(), 0);
       assert.equal(await page.locator('.bzv-toolbar .bzv-luck-controls > #baziFollowToolbar + .bzv-switch-help > #bzvWickBtn').count(), 1);
       assert(await gate(page).evaluate(el => {
         const box = el.getBoundingClientRect(), body = el.parentElement.getBoundingClientRect();
@@ -250,7 +251,7 @@ async function checkBrowser() {
       }));
     };
     const impulse = (page, year) => page.locator(`#bzvLuckDeltaSvg [data-year-bar="${year}"]`).getAttribute('data-annual-impulse');
-    const routeLeak = /大运流年(?:起伏|运势)走势图|常格扶抑|假从顺势|常观看法|顺势看法|双线原判|双看法原判|A 路|B 路|选线题|留出题|校验年|流年视角/;
+    const routeLeak = /大运流年(?:起伏|运势)走势图|常格扶抑|假从顺势|常观看法|顺势看法|双线原判|双看法原判|A 路|B 路|选线题|留出题|校验年|流年视角|看图提示|走势图视野|近30年|10年大运|百年总览|早10年|晚10年|回到选中年/;
     const technicalLeak = /\d+\.\d+|25%|基础 B|财运 W|强触发|最小确定幅度|配对 B|缺 W|跨零|缺证|待判/;
     const focusInDialog = page => page.evaluate(() => document.querySelector('#baziFollowDialog')?.contains(document.activeElement));
     async function assertBlind(page, technical, exposed) {
@@ -266,6 +267,7 @@ async function checkBrowser() {
           .map(attribute => attribute.value)).join(' '));
       assert.doesNotMatch(semanticAttributes, routeLeak);
       assert.equal(await popup.locator('[data-follow-pick]').count(), 0, 'no hidden result buttons on the question form');
+      assert.equal(await page.locator('.bzv-luck-reassure').count(),0,'the reassurance is absent in the initial and reopened blind review');
       assert(await page.locator('#resultArea').evaluate(el => el.inert && el.getAttribute('aria-hidden') === 'true' &&
         getComputedStyle(el).visibility === 'hidden'));
       assert(await popup.evaluate(el => el.clientWidth <= innerWidth && el.scrollWidth <= el.clientWidth));
@@ -290,9 +292,9 @@ async function checkBrowser() {
           ['viewBox', 'd', 'cx', 'cy', 'r', 'x', 'y', 'width', 'height', 'x1', 'x2', 'y1', 'y2', 'stroke-dasharray'].includes(name))));
     });
     const stateSnapshot = page => page.evaluate(key => {
-      const { selectedYear, luckWindow, luckZoomDecade, compare, showWicks, firstDecadeFadeIn } = BaziVisuals._state;
+      const { selectedYear, luckScope, luckWindow, luckZoomDecade, compare, showWicks, firstDecadeFadeIn } = BaziVisuals._state;
       const { flowMonth } = getSelectedLuckContext(currentBazi);
-      return { selectedYear, luckWindow, luckZoomDecade, compare, showWicks, firstDecadeFadeIn, month: flowMonth?.gz,
+      return { selectedYear, luckScope, luckWindow, luckZoomDecade, compare, showWicks, firstDecadeFadeIn, month: flowMonth?.gz,
         branch: document.querySelector('[data-follow-branch][aria-pressed="true"]')?.dataset.followBranch,
         exposure: Object.entries(sessionStorage).filter(([name]) => name.startsWith('bazi_follow')),
         storage: localStorage.getItem(key) };
@@ -326,11 +328,144 @@ async function checkBrowser() {
     const monthColumn = page => page.locator('.basic-dashboard .pillar-table tr').first().locator('th').nth(1).textContent();
     const expectCopy = async (locator, technical, professional, plain) =>
       assert.match(await locator.innerText(), technical ? professional : plain);
+    async function checkBirthForm(page, mode, width) {
+      await page.locator('#entryPanel').evaluate(el => { el.open = true; });
+      const solar = page.locator('#useTrueSolar'), beijing = page.locator('#useBeijingTime');
+      const search = page.locator('#locationSearch'), build = page.locator('#btnBuild');
+      const year = page.locator('#birthYear'), month = page.locator('#birthMonth'), day = page.locator('#birthDay');
+      const hour = page.locator('#birthHour'), minute = page.locator('#birthMinute'), unknown = page.locator('#birthTimeUnknown');
+      assert(await solar.isChecked());
+      assert(await page.locator('#birthLocationField').isVisible());
+      assert.match(await page.locator('#birthLocationDisplay').innerText(), /请选择出生地/);
+      await build.click();
+      assert(await search.evaluate(el => el === document.activeElement));
+      assert.match(await page.locator('#birthLocationError').innerText(), /确认出生地/);
+      assert.equal(await page.evaluate(() => currentBazi), null);
+      const solarHelp = page.getByRole('button', { name:'真太阳时说明', exact:true });
+      await solarHelp.click();
+      const help = page.locator('#explain-help-true-solar');
+      assert(await help.isVisible());
+      assert(await help.evaluate(el => {
+        const box=el.getBoundingClientRect(); return box.left>=-1 && box.right<=innerWidth+1;
+      }));
+      await page.keyboard.press('Escape');
+      assert(await solarHelp.evaluate(el => el === document.activeElement));
+      await search.fill('南京');
+      await page.locator('#locationList .location-option').first().click();
+      assert.equal(await page.locator('#birthLocationError').innerText(), '');
+      await year.fill('1993'); await month.selectOption('7'); await day.selectOption('14');
+      await hour.selectOption('8'); await minute.selectOption('40');
+      await unknown.check();
+      assert.equal(await hour.inputValue(), '12');
+      assert.equal(await minute.inputValue(), '0');
+      assert(await hour.isDisabled());
+      assert(await beijing.isChecked() && await solar.isDisabled());
+      assert(!await page.locator('#birthLocationField').isVisible());
+      assert.match(await page.locator('#birthUnknownNotice').innerText(), /年、月、日柱也可能不同/);
+      await unknown.uncheck();
+      assert.equal(await hour.inputValue(), '8');
+      assert.equal(await minute.inputValue(), '40');
+      assert(await solar.isChecked());
+      await page.locator('#autoSaveBuild').uncheck();
+      await unknown.check();
+      await build.click();
+      assert.equal(await page.evaluate(() => currentBazi.time.timeUnknown), true);
+      assert.match(await page.locator('.result-heading + .birth-unknown-note').innerText(), /北京时间 12:00/);
+      const conclusion=page.locator('.report-section[data-verdict]');
+      assert.equal(await conclusion.getAttribute('data-verdict'),'成而有瑕');
+      assert.equal(await conclusion.locator('.is-conclusion-note').count(),1);
+      if(mode==='standard'){
+        const heading=conclusion.locator('.pattern-result:visible');
+        assert.match(await heading.innerText(),/伤官配印格成格但有瑕/);
+        assert.doesNotMatch(await heading.innerText(),/现有根基不够/);
+        assert.match(await conclusion.getByText(/现有根基不够/).filter({visible:true}).innerText(),/现有根基不够/);
+      }
+      assert(await page.locator('th.is-reference').innerText().then(s=>s.includes('12:00 参考')));
+      assert(await page.evaluate(() => document.documentElement.scrollWidth<=innerWidth+1));
+      if (process.env.BAZI_BROWSER_ARTIFACTS) {
+        await conclusion.screenshot({ path: path.join(process.env.BAZI_BROWSER_ARTIFACTS, 'conclusion-' + mode + '-' + width + '.png') });
+      }
+      await page.locator('#btnNewBazi').click();
+      assert(await solar.isChecked() && !await unknown.isChecked());
+      assert.match(await page.locator('#birthLocationDisplay').innerText(),/请选择出生地/);
+      assert.match(await page.locator('#birthRecentLocation').innerText(),/南京/);
+      await page.locator('#birthRecentLocation').click();
+      assert.match(await page.locator('#birthLocationDisplay').innerText(),/南京/);
+      await year.fill('1993');await month.selectOption('7');await day.selectOption('14');
+      await unknown.check();
+      const lunar=page.locator('[name="calendarType"][value="lunar"]');
+      await page.locator('.birth-calendar-switch label').filter({has:lunar}).click();
+      assert(await lunar.isChecked() && await hour.isDisabled());
+      assert.equal(await hour.inputValue(),'12');
+      assert.equal(await page.evaluate(() => getUsedTime().input.day),14);
+      if(process.env.BAZI_BROWSER_ARTIFACTS)await page.locator('#entryPanel').screenshot({
+        path:path.join(process.env.BAZI_BROWSER_ARTIFACTS,'birth-'+mode+'-'+width+'.png')
+      });
+    }
+
+    async function checkSavedReopen(page,mode) {
+      const name='重开当年专项';
+      await openChart(page,[1994,7,29,10,0,'女'],name);
+      await page.locator('#btnSaveChart').click();
+      const recordKey=await page.evaluate(()=>activeBaziRecordId);
+      assert(recordKey);
+      const row=page.locator('#historyList .history-main').filter({hasText:name});
+      async function leaveFutureSelection(){
+        await page.locator('#bzvScopeOverview').click();
+        await selectYear(page,2051);
+        await page.locator('.luck-selector details > summary').click();
+        await page.locator('[data-luck-part="month"][data-luck-index="3"]').click();
+        await page.locator('#bzvLuckMainSvg').waitFor();
+        const snapshot=await stateSnapshot(page);
+        assert.equal(snapshot.selectedYear,2051);
+        assert.equal(snapshot.luckScope,'overview');
+        assert(snapshot.month);
+        const stored=await page.evaluate(id=>getBaziRecords().find(record=>record.id===id).luckSelection,recordKey);
+        assert.equal(stored.month,3);
+        await page.locator('[data-view="structure"]').click();
+        await page.locator('[data-view="luck"]').click();
+        assert.deepEqual(await stateSnapshot(page),snapshot);
+        await setMode(page,mode==='standard'?'professional':'standard');
+        assert.deepEqual(await stateSnapshot(page),snapshot);
+        await setMode(page,mode);
+      }
+      async function reopenToday(){
+        await page.locator('[data-home-view="history"]').click();
+        await row.click();
+        await page.locator('[data-view="luck"]').click();
+        await page.locator('#bzvScopeNear[aria-pressed="true"]').waitFor();
+        const result=await page.evaluate(()=>{
+          const { flowYear,flowMonth,luck }=getSelectedLuckContext(currentBazi);
+          const { selectedYear,luckScope,luckWindow,compare }=BaziVisuals._state;
+          const all=BaziVisuals.buildLuckModel(currentBazi).allYears;
+          const start=Math.max(0,Math.min(all.length-30,all.findIndex(yr=>yr.y===luck.currentYear)-14));
+          return { year:flowYear.year, now:luck.currentYear, selectedYear,luckScope,
+            range:[luckWindow.startIdx,luckWindow.endIdx],expected:[start,start+29],compare,month:flowMonth };
+        });
+        assert.equal(result.year,result.now);
+        assert.equal(result.selectedYear,result.now);
+        assert.equal(result.luckScope,'near');
+        assert.deepEqual(result.range,result.expected);
+        assert.equal(result.compare,null);
+        assert.equal(result.month,null);
+        assert.match(await page.locator('#bzvStepperLabel').innerText(),new RegExp(String(result.now)));
+      }
+      await leaveFutureSelection();
+      await reopenToday();
+      await leaveFutureSelection();
+      await page.reload();
+      await reopenToday();
+      await page.reload();
+    }
+
     for (const width of [1440, 390, 320]) for (const mode of ['standard', 'professional']) {
       const mobile = width < 1440, technical = mode === 'professional';
       const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: mobile, isMobile: mobile });
       page.on('pageerror', error => errors.push(error.message));
       await go(page, mode);
+      page.on('dialog', modal => modal.accept());
+      await checkBirthForm(page, mode, width);
+      await checkSavedReopen(page,mode);
       await openChart(page);
       await assertGate(page);
       await selectYear(page, 2008);
@@ -398,6 +533,8 @@ async function checkBrowser() {
       }
       await dialog(page).waitFor({ state: 'detached' });
       assert.equal(await selected(page), 'B');
+      assert.equal(await page.locator('#bzvScopeNear').getAttribute('aria-pressed'), 'true');
+      assert.equal(await page.locator('#bzvLuckMainSvg').evaluate(svg => svg._bzvCtx.n),30);
       assert(await page.locator('[data-follow-branch="B"]').evaluate(el => document.activeElement === el));
       assert.match(await page.locator('[data-follow-status]').innerText(), /按问答推荐/);
       assert.equal(await page.evaluate(key => Object.values(JSON.parse(localStorage.getItem(key)))[0].source, storageKey), 'auto');
@@ -410,8 +547,51 @@ async function checkBrowser() {
       await assertBlind(page, technical, true);
       await dialog(page).getByRole('button', { name: '取消' }).click();
       await dialog(page).waitFor({ state: 'detached' });
+      assert(await page.locator('.bzv-luck-reassure').isVisible(),'reassurance returns after leaving a reopened blind review');
 
+      const overview=page.locator('#bzvScopeOverview');
+      await overview.click();
+      assert.equal(await overview.getAttribute('aria-pressed'),'true');
+      assert.equal(await page.locator('#bzvLuckMainSvg').evaluate(svg=>svg._bzvCtx.n),100);
+      const subtitle=page.locator('.bzv-luck-panel > .bzv-block-title .bzv-block-title-main > span');
+      assert.equal(await subtitle.innerText(),technical?'主线为已知年度推动累计，副柱为当年净力度':'黑线看整体顺遂与体感起伏，色柱看当年顺逆');
+      const reassurance=page.locator('.bzv-luck-reassure');
+      assert.equal(await reassurance.innerText(),technical?
+        '看图提示：主线反映各阶段结构顺逆与承压起伏（综合年度推动含既有财路加权），走低多代表结构承压偏重，不等同于单一财富高低；具体财路与双边来源见下方明细。':
+        '看图提示：曲线高低主要反映各阶段的顺遂度与精力耗费，走低多代表这几年更费心、宜稳步应对，并不直接等同于财富多少（具体财路见下方明细）。');
+      assert(await reassurance.evaluate(el=>{
+        const toolbar=el.closest('.bzv-luck-panel').querySelector('.bzv-toolbar').getBoundingClientRect();
+        const label=el.getBoundingClientRect(),canvas=el.nextElementSibling.querySelector('#bzvLuckScroll').getBoundingClientRect();
+        return label.top>=toolbar.bottom && label.bottom<=canvas.top && el.tabIndex===-1
+          && el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1;
+      }));
+      if(process.env.BAZI_BROWSER_ARTIFACTS)await reassurance.screenshot({
+        path:path.join(process.env.BAZI_BROWSER_ARTIFACTS,'reassurance-'+mode+'-'+width+'.png')
+      });
+      const band=page.locator('#bzvLuckMainSvg [data-amplitude-band]');
+      assert.equal(await band.getAttribute('fill'),'#3b6ea5');
+      assert.equal(await band.getAttribute('fill-opacity'),'0.24');
+      const outlines=page.locator('#bzvLuckMainSvg [data-band-boundary]');
+      assert.equal(await outlines.count(),2);
+      assert(await outlines.evaluateAll(paths=>paths.every(path=>getComputedStyle(path).pointerEvents==='none')));
       await selectYear(page, 2051);
+      const layers=await page.locator('#bzvLuckMainSvg').evaluate(svg=>{
+        const band=svg.querySelector('[data-amplitude-band]');
+        const children=[...svg.children];
+        const backgrounds=new Set([...svg.firstElementChild.querySelectorAll('rect')].map(node=>node.getAttribute('fill')));
+        const ring=svg.querySelector('[data-orig-pending-year]');
+        return {
+          hasGreen:[...backgrounds].some(fill=>fill?.startsWith('rgba(37,111,84')),
+          hasRed:[...backgrounds].some(fill=>fill?.startsWith('rgba(181,67,55')),
+          hasGold:[...backgrounds].some(fill=>fill?.startsWith('rgba(156,114,47')),
+          beneathLines:children.indexOf(band)<children.findIndex(el=>el.hasAttribute('data-year-segment')),
+          ring:ring?.getAttribute('stroke')
+        };
+      });
+      assert.deepEqual(layers,{hasGreen:true,hasRed:true,hasGold:true,beneathLines:true,ring:'#9c722f'});
+      if(process.env.BAZI_BROWSER_ARTIFACTS)await page.locator('#baziLuckVisual').screenshot({
+        path:path.join(process.env.BAZI_BROWSER_ARTIFACTS,'overview-'+mode+'-'+width+'.png')
+      });
       assert.equal(await page.locator('#bzvLuckDeltaSvg [data-pending-year="2051"]').count(), 1);
       assert.equal(await page.locator('#bzvLuckMainSvg [data-year-segment="2051"]').getAttribute('stroke-dasharray'), '3 2.5');
       await expectCopy(page.locator('#bzvFollowSummary'), technical, /原综合待判.*缺 B 证据/, /暂难定论.*关键依据不足/);
@@ -426,6 +606,7 @@ async function checkBrowser() {
       await page.locator('#bzvCompareCloseBtn').click();
       assert.equal(await page.locator('#bzvLuckMainSvg [data-orig-pending-year="2051"]').count(), 1);
       await selectYear(page, 2025);
+      await page.locator('#bzvScopeNear').click();
       assert.equal(await page.locator('#bzvLuckMainSvg [data-pending-year="2025"]').count(), 1);
       await expectCopy(page.locator('[data-follow-year="A:2025"]'), technical,
         /原综合待判[\s\S]*当前视角[\s\S]*另一路/, /当前视角（常观看法）[\s\S]*另一看法（顺势看法）[\s\S]*原双看法合起来暂难定论/);
@@ -455,11 +636,26 @@ async function checkBrowser() {
       assert.match(await monthColumn(page), /^流月/);
       const main = page.locator('#bzvLuckMainSvg');
       // Exercise the chart's selected-year entry point without relying on the scroll offset at a particular width.
-      await main.evaluate(svg => svg._bzvCtx.selectYear(svg._bzvCtx.flatYears.find(row => row.y === 2025), true));
+      await main.evaluate(svg => svg._bzvCtx.selectYear(svg._bzvCtx.flatYears.find(row => row.y === 2025)));
       await page.locator('.luck-selector details > summary').click();
       await page.locator('[data-luck-part="month"][data-luck-index="3"]').click();
       assert.match(await monthColumn(page), /^流月/);
+      const beforeRoam=await stateSnapshot(page);
+      for (let step=0;step<3;step++) await page.locator('#bzvWindowLater').click();
+      const afterRoam=await stateSnapshot(page);
+      assert.equal(afterRoam.selectedYear,beforeRoam.selectedYear);
+      assert.equal(afterRoam.month,beforeRoam.month);
+      assert.match(await page.locator('#bzvLuckScopeNotice').innerText(),/2025 年不在当前视野/);
+      await page.locator('#bzvWindowSelected').click();
+      assert(await page.locator('#bzvScopeNear').evaluate(el=>el===document.activeElement));
+      assert.deepEqual(await stateSnapshot(page),beforeRoam);
+      await page.locator('[data-view="structure"]').click();
+      await page.locator('[data-view="luck"]').click();
+      assert.deepEqual(await stateSnapshot(page),beforeRoam);
       await page.locator('#bzvWickBtn').click();
+      assert.equal(await outlines.count(),0);
+      assert.equal(await band.count(),0);
+      assert.match(await page.locator('#bzvLuckLegend').innerText(),technical?/包络已关闭。/:/波动带已关闭。/);
       await page.locator('#bzvFadeInBtn').click();
       await page.locator('#bzvInlineCompareBtn').click();
       const a = page.locator('#bzvCmpSelectA'), b = page.locator('#bzvCmpSelectB');
@@ -487,7 +683,7 @@ async function checkBrowser() {
       await page.locator('#bzvCompareCloseBtn').click();
       assert(await page.locator('#bzvInlineCompareBtn').evaluate(el => el === document.activeElement));
 
-      await page.locator('#bzvZoomBackBtn').click();
+      await page.locator('#bzvScopeOverview').click();
       await main.locator('[data-decade-header]').nth(2).click();
       const zoomed = await stateSnapshot(page);
       assert.equal(typeof zoomed.luckZoomDecade, 'number');
@@ -496,7 +692,7 @@ async function checkBrowser() {
       await setMode(page, mode);
       assert.deepEqual(await stateSnapshot(page), zoomed);
       await assertViewport(page, mobile);
-      await page.locator('#bzvZoomBackBtn').click();
+      await page.locator('#bzvScopeOverview').click();
       await choose(page, 'dual');
       await page.locator('#bzvFadeInBtn').click();
       assert.deepEqual(await Promise.all([2016, 2017].map(year => impulse(page, year))), branchImpulse);
@@ -583,7 +779,12 @@ async function checkBrowser() {
     assert.equal(await page.locator('#baziFollowToolbar').count(), 0);
 
     const baseline = await browser.newPage();
-    await baseline.route(url, route => route.fulfill({ contentType: 'text/html', body: atBaseline('bazi.html', '0c9121d') }));
+    // #116 used to fall into retry because a mixed evidence layer had no display name.
+    // Apply the display-only fallback on the comparison page while keeping the old SVG renderer intact.
+    const beforeHtml=atBaseline('bazi.html','0c9121d').replace(
+      "layerNames[main.level][1]+'先于'+layerNames[other.level][1]",
+      "(layerNames[main.level]?.[1]||'当前层已采用证据')+'先于'+(layerNames[other.level]?.[1]||'另一层已采用证据')");
+    await baseline.route(url, route => route.fulfill({ contentType: 'text/html', body: beforeHtml }));
     for (const [file, contentType] of [['bazi-visuals.js', 'text/javascript'], ['bazi-visuals.css', 'text/css']]) {
       await baseline.route('**/' + file + '?v=20261203.2', route =>
         route.fulfill({ contentType, body: atBaseline(file, '0c9121d') }));
@@ -592,12 +793,14 @@ async function checkBrowser() {
     for (const chartPage of [baseline, page]) {
       await renderChart(chartPage, specialInput, '真特殊格对照', false);
       const chart = chartPage.locator('#baziLuckVisual');
-      await chart.locator('#bzvLuckMainSvg, [data-bzv-luck-retry]').waitFor();
+      await chart.locator('#bzvLuckMainSvg').waitFor();
+      assert.equal(await chart.locator('[data-bzv-luck-retry]').count(),0);
       assert.equal(await chartPage.locator('#baziFollowToolbar').count(), 0);
     }
-    assert.deepEqual(await geometry(page), await geometry(baseline), '#116 keeps the .19 drawing and exact data attributes');
+    await page.locator('#bzvScopeOverview').click();
+    assert.deepEqual(await geometry(page), await geometry(baseline), '#116 keeps the .19 overview drawing and exact data attributes');
     const specialState = async current => {
-      const { storage, exposure, ...chart } = await stateSnapshot(current);
+      const { storage, exposure, luckScope, ...chart } = await stateSnapshot(current);
       return chart;
     };
     assert.deepEqual(await specialState(page), await specialState(baseline), '#116 keeps the .19 chart state');

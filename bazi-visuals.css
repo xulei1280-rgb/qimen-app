@@ -1377,3 +1377,90 @@
 .bzv-follow-dialog .bzv-btn { min-height: 44px; }
 .bzv-follow-result { padding-inline-start: 1.25rem; }
 .bzv-follow-result li + li { margin-top: 0.5rem; }
+
+.bzv-luck-panel > .bzv-block-title .bzv-block-title-main > span {
+  flex: 1 0 100%;
+  min-width: 0;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.bzv-luck-scopes { display: grid; gap: 6px; min-width: 0; }
+.bzv-luck-scopes [hidden] { display: none; }
+.bzv-luck-scope-description,
+.bzv-luck-scope-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  color: var(--pm-muted, var(--muted, #647269));
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.bzv-luck-scope-description strong { color: var(--pm-ink, var(--ink, #263d34)); }
+.bzv-luck-scope-note:has(> span:empty):has(> button[hidden]) { display: none; }
+#baziRelationVisual .bzv-relation-shares {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  list-style: none;
+  padding: 0;
+  margin: 3px 0 0;
+}
+#baziRelationVisual .bzv-relation-shares li {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  min-width: 0;
+  max-inline-size: 100%;
+  padding: 3px 8px;
+  border: 1px solid rgba(110, 84, 44, .19);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+#baziRelationVisual .bzv-relation-shares li > * { min-width: 0; max-inline-size: 100%; }
+#baziRelationVisual .bzv-relation-shares li .bzv-role-badge { white-space: normal; }
+
+.bzv-luck-reassure {
+  margin: 0;
+  padding: 8px 11px;
+  border-left: 3px solid #dcc391;
+  border-radius: 0 8px 8px 0;
+  background: #f8f0e0;
+  color: #645239;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+#baziRelationVisual .bzv-detail-fold {
+  margin-top: 10px;
+  min-width: 0;
+  border: 1px solid rgba(110, 84, 44, .16);
+  border-radius: 8px;
+  background: rgba(251, 250, 247, .78);
+}
+#baziRelationVisual .bzv-detail-fold > summary {
+  padding: 8px 10px;
+  color: var(--pm-ink, var(--ink, #263d34));
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#baziRelationVisual .bzv-detail-fold > summary:focus-visible {
+  outline: 2px solid var(--pm-ink, var(--ink, #263d34));
+  outline-offset: -2px;
+}
+#baziRelationVisual .bzv-detail-fold-content {
+  display: grid;
+  gap: 8px;
+  padding: 0 10px 8px;
+  overflow-wrap: anywhere;
+}
+#baziRelationVisual .bzv-detail-fold-content h4 {
+  margin: 0 0 3px;
+  color: var(--pm-muted, var(--muted, #647269));
+  font-size: 12px;
+}
+@media (max-width: 640px) {
+  .bzv-luck-reassure { margin-inline: 8px; }
+}

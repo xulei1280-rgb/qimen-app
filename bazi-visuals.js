@@ -103,8 +103,11 @@
     selectedSectorKey: null,
     selectedEdgeId: null,
     relZoomed: false,
+    luckScope: 'near',
     luckZoomDecade: null,
     luckWindow: null,
+    luckFollowSelection: false,
+    luckScopeNotice: '',
     showWicks: true,
     firstDecadeFadeIn: true,
     selectedDecadeIndex: 0,
@@ -204,6 +207,7 @@
       data.gender || '',
       data.dayStem || '',
       data.time && data.time.used,
+      ...(data.time?.timeUnknown === true ? [true] : []),
       data.useful && data.useful.decision && data.useful.decision.version
     ]);
   }
@@ -2743,7 +2747,7 @@
     }
 
     const summary = renderRelationInspector(container, model, weightedShares, displayEdges, matrix, posEdges,
-      rerender, technical, positionNotes);
+      rerender, technical, positionNotes, technical ? undefined : plainRelationContext(data));
     const nextFocus = opts?.focus ? container.querySelector('#' + opts.focus)
       : focusId ? container.querySelector('#' + focusId)
       : focusLayer ? container.querySelector(`[data-layer="${focusLayer}"]`)
@@ -2992,20 +2996,58 @@
     return name + '，作用可以传递。';
   }
 
-  function renderPlainRelationInspector(model, shares, flow, matrix, positions, notes, state) {
+  function plainRelationContext(data) {
+    const analysis = data.patternAnalysis;
+    const qualification = analysis?.specialPatternQualification;
+    const useful = getUsefulSummary(data);
+    return {
+      qualified: qualification?.name && qualification.name === analysis.mainPattern ? qualification : null,
+      conditional: useful.conditional || [],
+      conditionalLabels: useful.conditionalLabels || {}
+    };
+  }
+
+  function relationEdgeAttribution(model, edge, notes, contest = relationFlowContested(model, edge)) {
+    const note = notes?.get(edge.id);
+    if (edge.isRemote) return { ids: [], lead: '仅作远距线索，不能确定作用落在哪一端。' };
+    if (contest) return { ids: edge.nodeId ? [edge.nodeId] : [edge.fromId, edge.toId], lead: '争合牵制处' };
+    if (note?.kind === 'intercepted') return { ids: [edge.fromId], lead: '发力的一端受阻' };
+    if (note?.kind === 'redirected') return { ids: [note.nodeId], lead: '作用先转到中间一端' };
+    if (note?.kind === 'divided') return { ids: [note.nodeId], lead: '部分作用先落在中间一端' };
+    if (note?.kind === 'bound') return { ids: [edge.fromId, edge.toId], lead: '两端均受牵制' };
+    if (note?.kind === 'pair') return { ids: [], lead: '需结合两端合冲，详见同对关系。' };
+    if (edge.bidirectional) return { ids: [edge.fromId, edge.toId], lead: edge.active ? '相互作用的两端' : '受阻关系的两端' };
+    if (edge.nodeId) return { ids: [edge.nodeId], lead: edge.active ? '这条作用涉及' : '受牵制的作用涉及' };
+    if (edge.active === false) return { ids: [], lead: '这条作用未能直接传递，资料不足以单定受影响一端。' };
+    return { ids: [edge.toId], lead: '作用落到' };
+  }
+
+  function renderPlainRelationInspector(model, shares, flow, matrix, positions, notes, state, context = {}) {
     const { meta, sectors, nodes, interactions } = model;
     const { selectedNodeId, selectedSectorKey, selectedEdgeId, relLayer } = state;
     const nodeName = id => relationNodeName(model, id, false);
     const text = value => `<p>${esc(value)}</p>`;
     const list = lines => lines.map(text).join('');
-    const card = (title, lines, detail = '') => `<div class="bzv-detail-card">
+    const card = (title, lines, detail = '', extra = '') => `<div class="bzv-detail-card">
       <div class="bzv-detail-card-title"><span>${esc(title)}</span>${detail ? '<span>' + esc(detail) + '</span>' : ''}</div>
-      ${list(selectedNodeId ? [...new Set(lines)] : lines)}</div>`;
-    const layout = (focus, title, intro, left, right, badge = '') => ({
-      focus, announcement: focus + '，' + title,
+      ${list(selectedNodeId ? [...new Set(lines)] : lines)}${extra}</div>`;
+    const layout = (focus, title, intro, left, right, badge = '', fold = '', announcementTitle = title) => ({
+      focus, announcement: focus + '，' + announcementTitle,
       html: `<div class="bzv-inspector-main"><strong>${esc(title)}</strong>${badge}</div>${list(intro)}
-        <div class="bzv-detail-grid">${left}${right}</div>`
+        <div class="bzv-detail-grid">${left}${right}</div>${fold}`
     });
+    function foldDetails(label, groups) {
+      const seen = new Set();
+      const body = groups.map(([heading, lines]) => {
+        const distinct = lines.filter(line => {
+          if (!line || seen.has(line)) return false;
+          seen.add(line);
+          return true;
+        });
+        return distinct.length ? `<section><h4>${esc(heading)}</h4>${list(distinct)}</section>` : '';
+      }).join('');
+      return body ? `<details class="bzv-detail-fold"><summary>${esc(label)}</summary><div class="bzv-detail-fold-content">${body}</div></details>` : '';
+    }
     const signature = meta.dayStem + meta.dayElement + '日主 · ' + (meta.strength || '强弱待核对');
     const overview = { flow: '星盘全景', position: '四柱流向', interactions: '合冲总览' };
     const role = sector => sector && sector.role !== 'neutral' ? roleBadgeHtml(sector.role, sector.roleLabel) : '';
@@ -3019,25 +3061,100 @@
       return visibleNodes(sector).length || roots(sector.wx).length
         ? '计入图中的力量几乎没有，仍可查看盘面落位' : '几乎没有，盘面与藏干均未出现';
     };
-    const shareLines = sectors.map(sector => sector.name + '·' + sector.wx + ' ' + relationShareTier(rawPct(sector)) +
-      (sector.role === 'neutral' ? '' : ' · ' + sector.roleLabel));
-    const visibleRoles = sectors.filter(sector => sector.role !== 'neutral')
-      .map(sector => sector.roleLabel + '：' + sector.wx + '（' + sector.name + '）').join(' · ');
+    const usableShares = shares.available && sectors.every(sector => Number.isFinite(rawPct(sector)) && rawPct(sector) >= 0) &&
+      sectors.some(sector => rawPct(sector) > 0);
+    const conditionalLabel = sector => context.conditional?.includes(sector.wx)
+      ? '（' + (context.conditionalLabels?.[sector.wx] || '有条件') + '）' : '';
+    const shareChips = items => `<ul class="bzv-relation-shares" role="list">${items.map(sector => {
+      const band = usableShares ? relationShareTier(rawPct(sector)) : shares.available ? '资料不足' : '位置示意';
+      return `<li data-role="${esc(sector.role)}"><span>${esc(sector.name)}·${esc(sector.wx)}</span><span>${esc(band)}</span>${sector.role === 'neutral' ? '' :
+        roleBadgeHtml(sector.role, sector.roleLabel + conditionalLabel(sector))}</li>`;
+    }).join('')}</ul>`;
+    function roleResult(kind, lead, empty) {
+      const group = sectors.filter(sector => sector.role === kind);
+      if (!group.length) return empty;
+      const label = sector => sector.wx + conditionalLabel(sector);
+      if (!usableShares) return lead + group.map(label).join('、');
+      const peak = Math.max(...group.map(rawPct));
+      const highest = group.filter(sector => Math.abs(rawPct(sector) - peak) <= 1e-8);
+      return lead + group.map(label).join('、') + '，图中' +
+        (group.length === 1 ? '占比' + relationShareTier(peak) :
+          highest.map(label).join('、') + (highest.length > 1 ? '并列最高' : '占比最高') + '（' + relationShareTier(peak) + '）');
+    }
+    function sectorForNode(id) {
+      const node = nodes.find(item => item.id === id);
+      return node && sectors.find(sector => sector.key === node.sectorKey);
+    }
+    function attributionLine(edge, contest) {
+      const { ids, lead } = relationEdgeAttribution(model, edge, notes, contest);
+      const known = ids.map(id => [id, sectorForNode(id)]).filter(([, sector]) => sector);
+      if (!known.length) return ids.length ? '这条关系没有可单独标注取用角色的一端。' : lead;
+      return lead + '：' + known.map(([id, sector]) => nodeName(id) + '（' +
+        (sector.role === 'neutral' ? '未列为主用、佐用或忌' : sector.roleLabel + conditionalLabel(sector)) + '）').join('、') + '。';
+    }
     const near = id => positions.filter(edge => edge.dist <= 1 && (edge.fromId === id || edge.toId === id));
     const edgeLines = edges => edges.map(edge => relationEdgePlain(model, edge, notes));
-    const connected = (id, ...keys) => interactions.filter(i => [id, ...keys].some(key => i.leftId === key || i.rightId === key));
+    const connected = id => interactions.filter(i => i.leftId === id || i.rightId === id);
     const interLines = items => items.map(i => nodeName(i.leftId) + '与' + nodeName(i.rightId) + '：' + relationInteractionPlain(i));
-    const rootIntro = element => roots(element).length ? roots(element) : ['四柱地支未见同五行藏干。'];
+    const compactNames = items => {
+      const names = [...new Set(items.filter(Boolean))];
+      return names.slice(0, 3).join('、') + (names.length > 3 ? '等 ' + names.length + ' 处' : '');
+    };
+    const rootOverview = (element, empty = '四柱地支未见同五行藏干。') => {
+      const places = [...new Map(findRootsForElement(model, element).map(({ node }) => [node.id, node])).values()];
+      return places.length ? '地支见 ' + places.length + ' 处同五行藏干：' + places.map(node => node.pillarLabel + node.char).join('、') + '。' : empty;
+    };
+    const roleSummary = sector => !sector || sector.role === 'neutral' ? '未列为主用、佐用或忌' : sector.roleLabel + conditionalLabel(sector);
+    const compactRole = id => nodeName(id) + (id === 'dayMaster' ? '' : '（' + roleSummary(sectorForNode(id)) + '）');
+    const stopped = edge => edge.active === false || relationFlowContested(model, edge) ||
+      ['bound', 'redirected', 'intercepted'].includes(notes?.get(edge.id)?.kind);
+    function edgeOverview(edges, name, splitSupport = false) {
+      const groups = { support: [], drain: [], active: [], blocked: [], remote: [] };
+      for (const edge of edges) {
+        if (splitSupport && (edge.isRemote || typeof edge.active !== 'boolean')) continue;
+        const key = edge.isRemote ? 'remote' : stopped(edge) ? 'blocked' : edge.active === true
+          ? splitSupport ? ['resource', 'companion'].includes(edge.sectorKey) ? 'support' : 'drain' : 'active' : 'remote';
+        groups[key].push(name(edge));
+      }
+      const labels = { support: '顺畅帮扶', drain: '顺畅消耗/压力', active: '可传递', blocked: '受到牵制', remote: '仅作线索' };
+      return Object.entries(groups).flatMap(([key, values]) => {
+        const names = compactNames(values);
+        return names ? [labels[key] + '：' + names + '。'] : [];
+      });
+    }
+    const shortNodeName = id => {
+      const node = nodes.find(item => item.id === id);
+      return node ? node.pillarLabel + '「' + node.char + '」' : id === 'dayMaster' ? '日主' : nodeName(id);
+    };
+    const peerName = (edge, id) => shortNodeName(edge.fromId === id ? edge.toId : edge.fromId);
+    const pairOverview = items => items.length ? '相关合冲 ' + items.length + ' 条（' +
+      [...new Set(items.map(i => i.type))].join('、') + '）。' : '未见直接相关的合冲。';
+    const foldLabel = '展开查看逐项明细';
 
     if (selectedNodeId === 'dayMaster') {
-      const placements = sectors.map(sector => sector.name + '·' + sector.wx + '（' + detailTier(sector) + '）' +
-        (sector.role === 'neutral' ? '' : ' · ' + sector.roleLabel) + '：' + (presence(sector).join('、') || '盘面未直接出现'));
-      const phenomena = [...new Set(meta.phenomena.map(name => REL_PHENOMENA[name] || '其他力量配合提示可查看上方格局依据。'))];
-      return layout('日主核心', signature, [meta.imagery && '意象：' + meta.imagery, relationBalancePlain(shares),
-        relationSeasonPlain(meta.seasonal), ...rootIntro(meta.dayElement), visibleRoles, ...phenomena].filter(Boolean),
-      card('五种力量一览', ['帮扶自身方（印星、比劫）', ...placements.slice(0, 2),
-        '消耗与压力方（食伤、财星、官杀）', ...placements.slice(2)]),
-      card('对日主的影响与紧邻位置', edgeLines(flow.filter(e => e.nodeId).concat(near('dayMaster')))));
+      const placements = sectors.map(sector => sector.name + '·' + sector.wx + '（' +
+        (usableShares ? detailTier(sector) : shares.available ? '资料不足' : '位置示意') + '）' +
+        (sector.role === 'neutral' ? '' : ' · ' + roleSummary(sector)) + '：' + (presence(sector).join('、') || '盘面未直接出现'));
+      const phenomena = meta.phenomena.map(name => REL_PHENOMENA[name] || '其他力量配合提示可查看上方格局依据。');
+      const roles = ['primaryUse', 'secondaryUse', 'avoid'].flatMap(kind => {
+        const group = sectors.filter(sector => sector.role === kind);
+        return group.length ? [group[0].roleLabel + '：' + group.map(sector => sector.wx + conditionalLabel(sector)).join('、')] : [];
+      });
+      const balance = usableShares || !shares.available ? relationBalancePlain(shares) : '当前资料不足，无法比较两类力量。';
+      const intro = [balance.replace(/。$/, ''), roles.length ? roles.join('，') : '取用请参照上方格局喜用'].join('；') + '。';
+      const seasonal = meta.seasonal?.commander && Number.isFinite(meta.seasonal.elapsedDays) && meta.seasonal.elapsedDays >= 0
+        ? '月内以「' + meta.seasonal.commander + '」当令。' : '月内当令的藏干暂不判断。';
+      const direct = flow.filter(edge => edge.nodeId);
+      const summary = edgeOverview(direct, edge => shortNodeName(edge.nodeId), true);
+      const help = sectors.filter(sector => ['resource', 'companion'].includes(sector.key));
+      return layout('日主核心', signature + (meta.imagery ? '（' + meta.imagery + '）' : ''), [intro],
+        card('自身底子与助力', [rootOverview(meta.dayElement), seasonal], '', shareChips(help)),
+        card('主要牵动与阻力', summary.length ? summary : ['暂未找到可概括的日主直联。']),
+        '', foldDetails('展开查看五类落位与逐条连线', [
+          ['五类落位', placements],
+          ['根气与月内当令', [...roots(meta.dayElement), relationSeasonPlain(meta.seasonal), ...phenomena]],
+          ['日主直联与紧邻位置', edgeLines(direct.concat(near('dayMaster')))]
+        ]), signature);
     }
     const node = nodes.find(n => n.id === selectedNodeId);
     if (node) {
@@ -3048,59 +3165,83 @@
         : ['monthStem', 'hourStem'].includes(node.id) ? '紧邻日主' : '位于日主外围';
       const direct = flow.find(edge => edge.nodeId === node.id);
       const local = near(node.id);
+      const linked = flow.filter(edge => edge !== direct && (edge.fromId === node.id || edge.toId === node.id)).concat(local);
+      const pairs = connected(node.id);
+      const feedback = relationNodeFeedback(part);
+      const directCopy = direct && (direct.isRemote ? '对日主只作远距线索' : stopped(direct) ? '对日主的直接作用受牵制'
+        : direct.active === true ? '对日主的直接作用可传递' : '');
+      const changes = part?.change?.effect === 'transform' ? '原有作用有转变' : part?.change?.effect === 'daymaster-combine'
+        ? '参与日主相合' : part?.change?.effect === 'bind' || part?.change?.effect === 'contest' ? '受相合牵制' : '';
+      const weakened = part?.penalty > 0 ? '部分作用受损' : !changes && part?.usableRetention < 1 ? '原有作用有所减弱' : '';
+      const intro = [placement, roleSummary(sector), directCopy, changes, weakened].filter(Boolean).join('；') + '。';
+      const branch = node.kind === '支';
+      const sameColumn = local.filter(edge => edge.dist === 0);
+      const base = branch ? [node.hidden.length ? '藏干：' + node.hidden.map((item, index) => relationHiddenLabel(item, index, node.hidden.length, false)).join('、') + '。'
+        : '当前没有藏干记录。'] :
+        [rootOverview(node.element), ...(sameColumn.length ? ['同柱关系：' + [...new Set(sameColumn.map(edge => relationPositionLabel(edge, false)))].join('、') + '。'] : [])];
+      const grouped = edgeOverview(linked, edge => peerName(edge, node.id));
+      const condensed = grouped.length ? [grouped.join(' '), pairOverview(pairs)] : [pairOverview(pairs)];
       const hidden = node.hidden.map(item => relationRootPlain(model, node, item));
       if (node.isMonthCommand) hidden.push(relationSeasonPlain(meta.seasonal));
-      const before = node.kind === '支' ? hidden : rootIntro(node.element).concat(edgeLines(local.filter(edge => edge.dist === 0)));
-      return layout(node.kind === '支' ? '地支（已展开藏干）' : '天干', nodeName(node.id) + '（' + node.element + '）',
-        [placement, ...relationNodeFeedback(part), direct && relationEdgePlain(model, direct, notes)].filter(Boolean),
-        card(node.kind === '支' ? '藏干与透出情况' : '地支藏有同五行与同柱关系', before.length ? before : ['当前没有藏干记录。']),
-        card('相关作用与合冲', [
-          ...edgeLines(flow.filter(e => e !== direct && (e.fromId === node.id || e.toId === node.id)).concat(local)),
-          ...interLines(connected(node.id))
-        ]), role(sector));
+      return layout(branch ? '地支（已展开藏干）' : '天干', nodeName(node.id) + '（' + node.element + '）', [intro],
+        card(branch ? '内藏要点' : '根基要点', base), card('作用与合冲要点', condensed), role(sector),
+        foldDetails(foldLabel, [
+          [branch ? '藏干与透出情况' : '地支藏有同五行与同柱关系', branch ? hidden : roots(node.element).concat(edgeLines(sameColumn))],
+          ['节点的具体作用', [...feedback, ...(direct ? edgeLines([direct]) : [])]],
+          ['相关连线及合冲', [...edgeLines(linked), ...interLines(pairs)]]
+        ]));
     }
     const sector = sectors.find(x => x.key === selectedSectorKey);
     if (sector) {
       const ids = new Set(visibleNodes(sector).map(n => n.id));
       const relevant = flow.filter(e => e.sectorKey === sector.key || ids.has(e.fromId) || ids.has(e.toId));
+      const pairs = interactions.filter(i => ids.has(i.leftId) || ids.has(i.rightId));
       const visible = presence(sector);
       const hidden = roots(sector.wx);
-      return layout('五行力量 · ' + (sector.role === 'neutral' ? '中性' : sector.roleLabel),
-        sector.name + '（' + sector.wx + '）', [REL_SECTOR_JOBS[sector.key], '图中分布：' + detailTier(sector)],
-        card('盘面落位与地支暗藏', [
-          ...(visible.length ? visible : ['盘面未直接出现这一类力量。']),
-          ...(hidden.length ? hidden : ['地支未见这一五行的藏干。'])
-        ]),
-        card('这类力量的作用与关联', [
-          sector.gods.join('、') + ' · ' + roleText[sector.role],
-          ...edgeLines(relevant),
-          ...interLines(interactions.filter(i => ids.has(i.leftId) || ids.has(i.rightId)))
-        ]), role(sector));
+      const band = usableShares ? detailTier(sector) : shares.available ? '图中资料不足' : '图中仅作位置示意';
+      const title = sector.name + '（' + sector.wx + '）';
+      const grouped = edgeOverview(relevant, edge => shortNodeName(edge.nodeId || (ids.has(edge.fromId) ? edge.fromId : edge.toId)));
+      return layout('五行力量 · ' + (sector.role === 'neutral' ? '中性' : sector.roleLabel), title,
+        [REL_SECTOR_JOBS[sector.key] + '；' + roleSummary(sector) + '；' + (usableShares ? '图中占比：' : '') + band + '。'],
+        card('盘面落位', [visible.length ? '明面见：' + compactNames(visible) + '。' : '盘面未直接出现这一类力量。',
+          rootOverview(sector.wx, '地支未见这一五行的藏干。')]),
+        card('作用与牵制要点', grouped.length ? [grouped.join(' '), pairOverview(pairs)] : [pairOverview(pairs)]), role(sector),
+        foldDetails(foldLabel, [
+          ['盘面落位与地支暗藏', [...visible, ...hidden]],
+          ['逐条连线与合冲', [sector.gods.join('、') + ' · ' + roleText[sector.role], ...edgeLines(relevant), ...interLines(pairs)]]
+        ]));
     }
 
     const posEdge = positions.find(e => e.id === selectedEdgeId);
     if (posEdge) {
       const pair = relationSamePair(interactions, posEdge.fromId, posEdge.toId);
-      const obstructed = !posEdge.active || pair.some(i => i.effect === 'contest');
-      const focus = posEdge.isRemote ? '远距线索' : obstructed ? '受阻连线' : '顺畅连线';
-      return layout(focus, REL_DISTANCE_WORDS[posEdge.dist] + ' · ' + relationPositionLabel(posEdge, false), [],
+      const contest = pair.some(item => item.effect === 'contest');
+      const focus = posEdge.isRemote ? '远距线索' : stopped(posEdge) || contest ? '受阻连线' : '顺畅连线';
+      return layout(focus, REL_DISTANCE_WORDS[posEdge.dist] + ' · ' + relationPositionLabel(posEdge, false),
+        [attributionLine(posEdge, contest)],
         card('两端如何作用', [relationEdgePlain(model, posEdge, notes)]),
-        card('两端干支与同对关系', [nodeName(posEdge.fromId), nodeName(posEdge.toId), ...interLines(pair)]));
+        card('位置与合冲要点', [pairOverview(pair)]), '',
+        foldDetails(foldLabel, [
+          ['连线两端', [compactRole(posEdge.fromId), compactRole(posEdge.toId)]],
+          ['同对合冲', interLines(pair)]
+        ]));
     }
     const edge = flow.find(e => e.id === selectedEdgeId);
     if (edge) {
       const branches = edge.nodeId
-        ? flow.filter(item => item.nodeId && item.sectorKey === edge.sectorKey && item.action === edge.action && item.active === edge.active)
+        ? [edge, ...flow.filter(item => item !== edge && item.nodeId && item.sectorKey === edge.sectorKey && item.action === edge.action && item.active === edge.active)]
         : [edge];
       const ids = new Set(branches.flatMap(item => [item.fromId, item.toId]));
       const related = interactions.filter(i => ids.has(i.leftId) || ids.has(i.rightId));
-      return layout(edge.active && !relationFlowContested(model, edge) ? '顺畅作用' : '受阻作用',
-        nodeName(edge.fromId) + ' → ' + nodeName(edge.toId),
-        [branches.length > 1 ? '有 ' + branches.length + ' 条同向作用合在一起。' : '这里显示一条作用。'],
-        card('作用方向与组成', edgeLines(branches)),
-        card('相关连线与合冲', [
-          ...edgeLines(flow.filter(item => item !== edge && !item.nodeId && (ids.has(item.fromId) || ids.has(item.toId)))),
-          ...(related.length ? interLines(related) : ['未见直接关联的合冲关系。'])
+      const linked = flow.filter(item => item !== edge && !item.nodeId && (ids.has(item.fromId) || ids.has(item.toId)));
+      return layout(edge.active && !stopped(edge) ? '顺畅作用' : '受阻作用',
+        nodeName(edge.fromId) + ' → ' + nodeName(edge.toId), [attributionLine(edge)],
+        card('作用方向与组成', [relationEdgePlain(model, edge, notes),
+          ...(branches.length > 1 ? ['这条连线合并了 ' + branches.length + ' 条同向作用。'] : [])]),
+        card('相关连线与合冲', [pairOverview(related)]), '',
+        foldDetails(foldLabel, [
+          ['连线两端与合流分支', [compactRole(edge.fromId), compactRole(edge.toId), ...edgeLines(branches.slice(1))]],
+          ['相关作用及合冲', [...edgeLines(linked), ...interLines(related)]]
         ]));
     }
     const inter = interactions.find(i => i.id === selectedEdgeId);
@@ -3108,26 +3249,47 @@
       const pA = matrix.byId[inter.leftId], pB = matrix.byId[inter.rightId];
       const distance = REL_DISTANCE_WORDS[Math.abs(pA.col - pB.col)];
       const pair = relationSamePair(interactions, inter.leftId, inter.rightId);
-      return layout('合冲关系 · ' + distance, nodeName(inter.leftId) + ' 与 ' + nodeName(inter.rightId), [],
-        card('同一对干支的关系', pair.map(i => i.type + '：' + relationInteractionPlain(i))),
-        card('位置与两端干支', [distance, nodeName(inter.leftId), nodeName(inter.rightId)]));
+      return layout('合冲关系 · ' + distance, nodeName(inter.leftId) + ' 与 ' + nodeName(inter.rightId),
+        ['涉及：' + compactRole(inter.leftId) + '、' + compactRole(inter.rightId) + '。'],
+        card('主要关系', [inter.type + '：' + relationInteractionPlain(inter)]),
+        card('位置与合冲要点', [distance + '关系。' + pairOverview(pair)]), '',
+        foldDetails(foldLabel, [
+          ['两端位置', [distance, nodeName(inter.leftId), nodeName(inter.rightId)]],
+          ['同一对干支的全部关系', pair.map(i => i.type + '：' + relationInteractionPlain(i))]
+        ]));
     }
 
-    const blocked = flow.filter(e => !e.active).slice(0, 2);
-    const chains = flow.filter(e => !e.nodeId && e.active).slice(0, 2);
-    const highlights = blocked.concat(chains);
-    if (!highlights.length) highlights.push(...flow.filter(e => e.nodeId).slice().sort((a, b) => b.weight - a.weight).slice(0, 2));
-    const hint = relLayer === 'flow' ? '选中日主、干支、扇区或连线查看作用。'
-      : relLayer === 'position' ? '选中地支可展开藏干，选中连线看力量如何传递。' : '选中连线查看同一对干支涉及的全部关系。';
+    const qualifications = context.qualified;
+    const result = (qualifications ? '本盘已确认' + qualifications.name + '，取用沿已确认的主势。' : '') +
+      roleResult('primaryUse', '本盘主用为', '本盘未明确主用') + '；' +
+      roleResult('avoid', '本盘忌项为', '本盘未列忌项') + '。' +
+      (usableShares ? '' : shares.available ? '图中资料不足，暂不判断占比档位。' : '图中仅示意四柱落位，不判断有效占比。');
+    const constrained = [
+      ...flow.filter(edge => relationFlowContested(model, edge) || (edge.nodeId && edge.active === false)),
+      ...positions.filter(edge => ['bound', 'intercepted'].includes(notes?.get(edge.id)?.kind))
+    ];
+    const affected = new Set(constrained.flatMap(edge => relationEdgeAttribution(model, edge, notes).ids)
+      .map(id => sectorForNode(id)?.role).filter(Boolean));
+    const relevant = [];
+    if (affected.has('primaryUse')) relevant.push('主用');
+    if (affected.has('secondaryUse')) relevant.push('佐用');
+    if (affected.has('avoid')) relevant.push('忌项');
+    const impact = relevant.length ? '图中' + relevant.join('、') + '的部分作用受到牵制，具体落点可点选连线查看。'
+      : '连线说明力量怎样传递或受牵制，整体判断请参照上方格局喜用。';
+    const hint = relLayer === 'flow' ? '想看具体哪一柱，可点图里的字、扇区或连线。'
+      : relLayer === 'position' ? '点选地支可展开藏干，点选连线可查看力量如何传递。' : '点选连线可查看同一对干支涉及的全部关系。';
     return layout(overview[relLayer], signature, [meta.imagery && '意象：' + meta.imagery,
-      '出生月份是看原局分布时的重要位置。', visibleRoles].filter(Boolean),
-      card('整体力量分布', [relationBalancePlain(shares), shareLines.join(' · ')], relationDominantPlain(sectors, shares)),
-      card('关键看点与操作提示', [...edgeLines(highlights), hint],
+      '出生月份是看原局分布时的重要位置。'].filter(Boolean),
+      `<div class="bzv-detail-card">
+        <div class="bzv-detail-card-title"><span>整体力量分布</span>${usableShares ? `<span>${esc(relationDominantPlain(sectors, shares))}</span>` : ''}</div>
+        ${text(usableShares || !shares.available ? relationBalancePlain(shares) : '当前资料不足，无法比较两类力量。')}${shareChips(sectors)}
+      </div>`,
+      card('核心结论与看点', [result, impact, hint],
         interactions.length ? '有 ' + interactions.length + ' 条原局合冲' : '原局无明显合冲'));
   }
 
   function renderRelationInspector(container, model, weightedShares, displayEdges, matrix, posEdges, rerender,
-    technical = true, positionNotes) {
+    technical = true, positionNotes, plainContext) {
     const focusPill = container.querySelector('#bzvFocusPill');
     const body = container.querySelector('#bzvInspectorBody');
     const backBtn = container.querySelector('#bzvInspBackBtn');
@@ -3142,7 +3304,7 @@
       };
     }
     if (!technical) {
-      const view = renderPlainRelationInspector(model, weightedShares, displayEdges, matrix, posEdges, positionNotes, uiState);
+      const view = renderPlainRelationInspector(model, weightedShares, displayEdges, matrix, posEdges, positionNotes, uiState, plainContext);
       focusPill.textContent = view.focus;
       body.innerHTML = view.html;
       return view.announcement;
@@ -3999,8 +4161,12 @@
   }
 
   const LUCK_SUBTITLE = {
-    standard: '黑线看整体起伏，下方色柱看当年顺逆',
+    standard: '黑线看整体顺遂与体感起伏，色柱看当年顺逆',
     professional: '主线为已知年度推动累计，副柱为当年净力度'
+  };
+  const LUCK_REASSURANCE = {
+    standard: '看图提示：曲线高低主要反映各阶段的顺遂度与精力耗费，走低多代表这几年更费心、宜稳步应对，并不直接等同于财富多少（具体财路见下方明细）。',
+    professional: '看图提示：主线反映各阶段结构顺逆与承压起伏（综合年度推动含既有财路加权），走低多代表结构承压偏重，不等同于单一财富高低；具体财路与双边来源见下方明细。'
   };
   const LUCK_DELTA_LABEL = {
     standard: '当年顺逆（绿偏顺 · 红承压 · 点平稳 · × 暂难定论）',
@@ -4263,9 +4429,9 @@
       drag = null;
       if (!ctx) return;
       if (!wasMoved) {
-        ctx.selectYear(anchorObj, true);
+        ctx.selectYear(anchorObj);
       } else if (dragMode === 'sweep' && uiState.compare && uiState.compare.a === uiState.compare.b) {
-        ctx.selectYear(anchorObj, true);
+        ctx.selectYear(anchorObj);
       } else if (dragMode !== 'touch-tap') {
         ctx.rerender();
       }
@@ -4410,6 +4576,7 @@
     const branch = typeof root.syncBaziFollowReview === 'function'
       ? root.syncBaziFollowReview(container, data, model, 'resolve') : 'dual';
     const gated = branch === null;
+    const blindReviewOpen = root.document?.getElementById?.('baziFollowDialog')?.open === true;
     const previousDetail = container.querySelector('#bzvAmplitudeDetail');
     const openDetailYear = previousDetail?.open ? previousDetail.getAttribute('data-detail-year') : null;
 
@@ -4422,16 +4589,30 @@
           </div>
         </div>
         <div class="bzv-toolbar">
-          <div class="bzv-btn-group">
-            <button type="button" class="bzv-btn" id="bzvZoomBackBtn"${gated ? ' hidden' : ''}>← 返回总览</button>
-            <strong class="bzv-serif" id="bzvLuckScopeLabel" style="font-size:13.5px; color:${P.ink}"></strong>
-            <span id="bzvLuckScopeHint" style="font-size:12px; color:${P.muted}"></span>
-          </div>
+          ${gated ? '' : `<div class="bzv-luck-scopes">
+            <div class="bzv-btn-group" role="group" aria-label="走势图视野">
+              <button type="button" class="bzv-btn" id="bzvScopeNear">近30年</button>
+              <button type="button" class="bzv-btn" id="bzvScopeDecade">10年大运</button>
+              <button type="button" class="bzv-btn" id="bzvScopeOverview">百年总览</button>
+            </div>
+            <div class="bzv-btn-group" role="group" aria-label="近30年翻窗" ${uiState.luckScope !== 'near' ? 'hidden' : ''}>
+              <button type="button" class="bzv-btn" id="bzvWindowEarlier">‹ 早10年</button>
+              <button type="button" class="bzv-btn" id="bzvWindowLater">晚10年 ›</button>
+            </div>
+            <div class="bzv-luck-scope-description">
+              <strong class="bzv-serif" id="bzvLuckScopeLabel"></strong>
+              <span id="bzvLuckScopeHint"></span>
+            </div>
+            <div class="bzv-luck-scope-note">
+              <span id="bzvLuckScopeNotice" role="status"></span>
+              <button type="button" class="bzv-btn" id="bzvWindowSelected" hidden>回到选中年</button>
+            </div>
+          </div>`}
           <div class="bzv-btn-group bzv-luck-controls">
             <div class="bzv-switch-help">
               <button type="button" class="bzv-btn" id="bzvWickBtn"></button>
               <button type="button" id="bzvWickHelpBtn" class="bzv-help-dot" aria-label="${technical ? '包络开关说明' : '波动带说明'}" aria-controls="bzvWickPopover" aria-expanded="false">?</button>
-              <div id="bzvWickPopover" class="bzv-help-popover" role="tooltip" hidden>${technical ? '黑线上下这层浅金色阴影带，用来表示这一年背后正反两股力量的拉扯幅度。有些年份净变化接近零、黑线看起来走平，但背后动静其实很大，阴影带就会变宽；关闭后只保留干净的主线。' : '黑线上下的浅金色带表示这一年正反力量的拉扯。有些年份黑线走平，金色带却很宽，背后的起伏仍然较多。关掉后只看主线。'}</div>
+              <div id="bzvWickPopover" class="bzv-help-popover" role="tooltip" hidden>${technical ? '黑线上下这层靛青蓝波动带，用来表示这一年背后正反两股力量的拉扯幅度。有些年份净变化接近零、黑线看起来走平，但背后动静其实很大，阴影带就会变宽；关闭后只保留干净的主线。' : '黑线上下的靛青蓝波动带表示这一年正反力量的拉扯。有些年份黑线走平，波动带却很宽，背后的起伏仍然较多。关掉后只看主线。'}</div>
             </div>
             <div class="bzv-switch-help">
               <button type="button" class="bzv-btn" id="bzvFadeInBtn"></button>
@@ -4443,6 +4624,7 @@
         ${!gated && branch !== 'dual' ? '<div class="bzv-follow-summary" id="bzvFollowSummary"></div>' : ''}
         <div class="bzv-luck-body">
           ${gated ? '<div id="baziFollowGate" class="bzv-follow-gate"></div>' : `
+          ${blindReviewOpen ? '' : `<p class="bzv-luck-reassure">${LUCK_REASSURANCE[mode]}</p>`}
           <div class="bzv-luck-stage">
             <div class="bzv-luck-scroll" id="bzvLuckScroll">
               <div class="bzv-luck-track" id="bzvLuckTrack">
@@ -4520,59 +4702,105 @@
       uiState.selectedYear = defDc && defDc.years[0] ? defDc.years[0].y : allFlat[0].y;
     }
 
-    if (uiState.luckZoomDecade !== null && (uiState.luckZoomDecade < 0 || uiState.luckZoomDecade >= model.decades.length)) {
-      uiState.luckZoomDecade = null;
-    }
-
+    const selected = allFlat.find(yr => yr.y === uiState.selectedYear);
+    const selectedIdx = allFlat.indexOf(selected);
     const windowSize = Math.min(30, allFlat.length);
+    const finalStart = allFlat.length - windowSize;
     function setWindow(startIdx) {
-      const start = clamp(startIdx, 0, allFlat.length - windowSize);
+      const start = clamp(startIdx, 0, finalStart);
       uiState.luckWindow = { startIdx: start, endIdx: start + windowSize - 1 };
     }
-    const isDecade = uiState.luckZoomDecade !== null;
-    if (isDecade) uiState.luckWindow = null;
-    if (uiState.luckWindow) {
-      const idx = allFlat.findIndex(yr => yr.y === uiState.selectedYear);
-      const { startIdx, endIdx } = uiState.luckWindow;
-      setWindow(idx < startIdx ? idx : idx > endIdx ? idx - windowSize + 1 : startIdx);
+    const isDecade = uiState.luckScope === 'decade';
+    const isOverview = uiState.luckScope === 'overview';
+    if (isDecade && (uiState.luckFollowSelection || !model.decades[uiState.luckZoomDecade])) {
+      uiState.luckZoomDecade = selected.decadeIndex;
     }
-    const isOverview = !isDecade && !uiState.luckWindow;
+    if (!isDecade && !isOverview) {
+      const window = uiState.luckWindow;
+      if (!window || (uiState.luckFollowSelection && (selectedIdx < window.startIdx || selectedIdx > window.endIdx))) {
+        setWindow(selectedIdx - 14);
+      } else {
+        setWindow(window.startIdx);
+      }
+    }
+    uiState.luckFollowSelection = false;
     const flatYears = isDecade ? allFlat.filter(yr => yr.decadeIndex === uiState.luckZoomDecade)
-      : uiState.luckWindow ? allFlat.slice(uiState.luckWindow.startIdx, uiState.luckWindow.endIdx + 1)
-      : allFlat;
+      : isOverview ? allFlat : allFlat.slice(uiState.luckWindow.startIdx, uiState.luckWindow.endIdx + 1);
     const decadeSlices = model.decades.map(dc => ({
       dc, years: flatYears.filter(yr => yr.decadeIndex === dc.index)
     })).filter(slice => slice.years.length);
     if (uiState.compare && [uiState.compare.a, uiState.compare.b].some(y => !flatYears.some(yr => yr.y === y))) {
       uiState.compare = null;
+      uiState.luckScopeNotice = '对比年份移出当前视野，已退出对比。';
     }
-    if (!flatYears.some(yr => yr.y === uiState.selectedYear)) uiState.selectedYear = flatYears[0].y;
-
+    const offscreen = !flatYears.includes(selected);
     const trackEl = container.querySelector('#bzvLuckTrack');
-    if (trackEl && trackEl.classList) {
-      trackEl.classList.toggle('is-decade-zoom', isDecade);
-    }
+    trackEl?.classList.toggle('is-decade-zoom', isDecade);
 
-    const zoomBackBtn = container.querySelector('#bzvZoomBackBtn');
+    function refocus(id, fallbackId) {
+      const button = container.querySelector('#' + id);
+      (button?.hidden || button?.disabled ? container.querySelector('#' + fallbackId) : button)?.focus?.({ preventScroll: true });
+    }
+    function clearScopeFeedback() {
+      uiState.hoverYear = null;
+      uiState.luckScopeNotice = '';
+    }
+    const scopeIds = { near: 'bzvScopeNear', decade: 'bzvScopeDecade', overview: 'bzvScopeOverview' };
+    for (const [scope, id] of Object.entries(scopeIds)) {
+      const button = container.querySelector('#' + id);
+      const active = uiState.luckScope === scope;
+      button.setAttribute('aria-pressed', String(active));
+      button.classList.toggle('is-active', active);
+      button.onclick = () => {
+        if (active) return;
+        clearScopeFeedback();
+        uiState.luckScope = scope;
+        uiState.luckZoomDecade = scope === 'decade' ? selected.decadeIndex : null;
+        if (scope === 'near') setWindow(selectedIdx - 14);
+        else uiState.luckWindow = null;
+        rerender();
+        refocus(id);
+      };
+    }
+    if (!isDecade && !isOverview) {
+      const { startIdx } = uiState.luckWindow;
+      for (const [id, offset, fallbackId] of [
+        ['bzvWindowEarlier', -10, 'bzvWindowLater'], ['bzvWindowLater', 10, 'bzvWindowEarlier']
+      ]) {
+        const button = container.querySelector('#' + id);
+        button.disabled = startIdx === (offset < 0 ? 0 : finalStart);
+        button.onclick = () => {
+          clearScopeFeedback();
+          setWindow(startIdx + offset);
+          rerender();
+          refocus(id, fallbackId);
+        };
+      }
+    }
+    const notice = container.querySelector('#bzvLuckScopeNotice');
+    notice.textContent = [uiState.luckScopeNotice, offscreen ? `选中的 ${selected.y} 年不在当前视野。` : ''].filter(Boolean).join(' ');
+    const returnBtn = container.querySelector('#bzvWindowSelected');
+    returnBtn.hidden = !offscreen;
+    returnBtn.onclick = () => {
+      clearScopeFeedback();
+      if (isDecade) uiState.luckZoomDecade = selected.decadeIndex;
+      else setWindow(selectedIdx - 14);
+      rerender();
+      refocus(scopeIds[uiState.luckScope]);
+    };
     const scopeLabel = container.querySelector('#bzvLuckScopeLabel');
     const scopeHint = container.querySelector('#bzvLuckScopeHint');
-    zoomBackBtn.hidden = isOverview;
-    zoomBackBtn.onclick = () => {
-      uiState.luckZoomDecade = null;
-      uiState.luckWindow = null;
-      rerender();
-    };
     if (isOverview) {
       scopeLabel.textContent = `全盘总览（${model.decades.length}步大运）`;
-      scopeHint.textContent = '点年份看前后30年 · 点大运标题看十年';
+      scopeHint.textContent = '切到近30年或10年大运查看局部起伏。';
     } else if (isDecade) {
       const zDc = model.decades[uiState.luckZoomDecade];
       const lbl = technical ? zDc.natalProLbl : zDc.natalStdLbl;
       scopeLabel.textContent = `${zDc.gz}大运（${lbl}）`;
-      scopeHint.textContent = `${zDc.startYear}–${zDc.endYear} · ${zDc.startAge}–${zDc.endAge}岁`;
+      scopeHint.textContent = `${zDc.startYear}–${zDc.endYear} · ${zDc.startAge}–${zDc.endAge}岁。局部纵轴随区间适配。`;
     } else {
       scopeLabel.textContent = `${flatYears.length}年视图`;
-      scopeHint.textContent = `${flatYears[0].y}–${flatYears.at(-1).y}`;
+      scopeHint.textContent = `${flatYears[0].y}–${flatYears.at(-1).y}。局部纵轴随区间适配。`;
     }
 
     const compareBtn = container.querySelector('#bzvInlineCompareBtn');
@@ -4581,7 +4809,7 @@
       rerender();
       container.querySelector('#bzvInlineCompareBtn').focus?.({ preventScroll: true });
     }
-    compareBtn.disabled = flatYears.length < 2;
+    compareBtn.disabled = flatYears.length < 2 || (offscreen && !uiState.compare);
     compareBtn.onclick = () => {
       if (uiState.compare) return exitComparison();
       const idx = flatYears.findIndex(yr => yr.y === uiState.selectedYear);
@@ -4602,27 +4830,29 @@
     const stepX = n > 1 ? plotW / (n - 1) : plotW;
     const xOf = idx => (n === 1 ? M.left + plotW / 2 : M.left + idx * stepX);
 
-    const envelopeWidths = getLuckEnvelopeWidths(flatYears);
+    const allEnvelopeWidths = getLuckEnvelopeWidths(allFlat);
+    const startAt = allFlat.indexOf(flatYears[0]);
+    const envelopeWidths = allEnvelopeWidths.slice(startAt, startAt + flatYears.length);
     const extVals = flatYears.flatMap((yr, idx) => {
       const { up, down } = envelopeWidths[idx];
       return [yr.displayPrevPlotLevel, yr.displayPlotLevel - down, yr.displayPlotLevel + up];
     });
     function levelScale(values, top, height) {
-      const min = Math.min(0, ...values), max = Math.max(0, ...values);
+      const min = Math.min(...values), max = Math.max(...values);
       const span = Math.max(2.4, max - min), pad = Math.max(0.45, span * 0.10);
       const yMin = (min + max - span) / 2 - pad;
       const yMax = (min + max + span) / 2 + pad;
       return value => top + (yMax - value) * height / (yMax - yMin);
     }
-    const yOf = levelScale(extVals, M.top, plotH);
+    const yOf = levelScale(isOverview ? [0, ...extVals] : extVals, M.top, plotH);
 
     const mainSvg = container.querySelector('#bzvLuckMainSvg');
     mainSvg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     bindLuckPointerEvents(mainSvg);
-    function selectYear(yr, fromChart = false) {
-      if (fromChart && isOverview) setWindow(allFlat.indexOf(yr) - 14);
-      uiState.hoverYear = null;
-      if (isDecade || uiState.luckZoomDecade !== null) uiState.luckZoomDecade = yr.decadeIndex;
+    function selectYear(yr) {
+      clearScopeFeedback();
+      if (isDecade) uiState.luckZoomDecade = yr.decadeIndex;
+      else if (!isOverview && !flatYears.includes(yr)) setWindow(allFlat.indexOf(yr) - 14);
       notifySelectYear(yr);
       if (container.querySelector('#bzvLuckMainSvg') === mainSvg) rerender();
     }
@@ -4654,8 +4884,8 @@
       const cxBand = (xStart + xEnd) / 2;
       const statusDot = dc.natalDir === 'positive' ? P.pos : (dc.natalDir === 'negative' ? P.neg : P.mix);
       const dcLbl = technical ? dc.natalProLbl : dc.natalStdLbl;
-      const hdr = svgEl('g', { style: isOverview ? 'cursor:pointer' : 'default', 'data-decade-header': dc.index });
-      hdr.appendChild(svgEl('title', {}, `${dc.gz}大运（${dcLbl}）\n${years[0].y}–${years.at(-1).y} · ${years[0].a}–${years.at(-1).a}岁${isOverview ? '\n点击放大该大运' : ''}`));
+      const hdr = svgEl('g', { style: !isDecade ? 'cursor:pointer' : 'default', 'data-decade-header': dc.index });
+      hdr.appendChild(svgEl('title', {}, `${dc.gz}大运（${dcLbl}）\n${years[0].y}–${years.at(-1).y} · ${years[0].a}–${years.at(-1).a}岁${!isDecade ? '\n点击放大该大运' : ''}`));
       hdr.appendChild(svgEl('rect', {
         x: xStart.toFixed(1), y: 2, width: bw.toFixed(1), height: decadeHeader - 4, fill: 'transparent'
       }));
@@ -4686,14 +4916,14 @@
         }, `${dc.startYear}–${dc.endYear} · ${dc.startAge}–${dc.endAge}岁`));
       }
 
-      if (isOverview) {
+      if (!isDecade) {
         hdr.addEventListener('click', () => {
+          clearScopeFeedback();
+          uiState.luckScope = 'decade';
           uiState.luckZoomDecade = dc.index;
-          if (uiState.selectedYear < dc.startYear || uiState.selectedYear > dc.endYear) {
-            selectYear(years[0]);
-          } else {
-            rerender();
-          }
+          uiState.luckWindow = null;
+          if (selected.decadeIndex !== dc.index) selectYear(allFlat.find(year => year.decadeIndex === dc.index));
+          else rerender();
         });
       }
       bandGroup.appendChild(hdr);
@@ -4708,15 +4938,28 @@
       line.appendChild(svgEl('title', {}, label));
       svg.appendChild(line);
     }
-    referenceLine(mainSvg, yOf(0), '累计起点');
+    if (isOverview || (Math.min(...extVals) <= 0 && Math.max(...extVals) >= 0)) {
+      referenceLine(mainSvg, yOf(0), '累计起点');
+    }
     if (uiState.showWicks) {
+      const color = '#3b6ea5';
       const upper = pts.map(({ x, yr }, idx) => ({ x, y: yOf(yr.displayPlotLevel + envelopeWidths[idx].up) }));
       const lower = pts.map(({ x, yr }, idx) => ({ x, y: yOf(yr.displayPlotLevel - envelopeWidths[idx].down) }));
+      const upperPath = monotonePath(upper);
+      const lowerPath = monotonePath(lower);
       mainSvg.appendChild(svgEl('path', {
-        d: `${monotonePath(upper)} ${monotonePath(lower.reverse()).replace(/^M/, 'L')} Z`,
-        fill: P.gold, opacity: 0.18, stroke: n === 1 ? P.gold : undefined,
-        'stroke-width': n === 1 ? 3 : undefined, 'data-amplitude-band': 'true'
+        d: `${upperPath} ${monotonePath(lower.slice().reverse()).replace(/^M/, 'L')} Z`,
+        fill: color, 'fill-opacity': 0.24, 'pointer-events': 'none', 'data-amplitude-band': 'true',
+        ...(n === 1 && upper[0].y !== lower[0].y ? { stroke: color, 'stroke-opacity': 0.56, 'stroke-width': 3 } : {})
       }));
+      if (n > 1 && upperPath !== lowerPath) {
+        for (const [side, d] of [['upper', upperPath], ['lower', lowerPath]]) {
+          mainSvg.appendChild(svgEl('path', {
+            d, fill: 'none', stroke: color, 'stroke-width': 1.15, 'stroke-opacity': 0.56,
+            'pointer-events': 'none', 'data-band-boundary': side
+          }));
+        }
+      }
     }
     function drawYearLine() {
       const fadeDashes = ['3 5', '5 4', '7 3', '10 2', 'none'];
@@ -4798,17 +5041,17 @@
     });
     mainSvg.appendChild(dotsG);
 
-    const activeIdx = Math.max(0, flatYears.findIndex(y => y.y === (uiState.hoverYear || uiState.selectedYear)));
+    const activeIdx = flatYears.findIndex(y => y.y === (uiState.hoverYear ?? uiState.selectedYear));
     const actPt = pts[activeIdx] || pts[0];
     const crossLine = svgEl('line', {
       x1: actPt.x.toFixed(1), y1: M.top, x2: actPt.x.toFixed(1), y2: M.top + plotH,
       stroke: P.textDark, 'stroke-width': 1, 'stroke-dasharray': '4 3',
-      opacity: uiState.compare ? 0 : 0.52
+      opacity: uiState.compare || activeIdx < 0 ? 0 : 0.52
     });
     const focusRing = svgEl('circle', {
       cx: actPt.x.toFixed(1), cy: actPt.y.toFixed(1), r: 6.5,
       fill: 'none', stroke: P.gold, 'stroke-width': 2.2,
-      opacity: uiState.compare ? 0 : 1, 'data-focus-ring': 'true'
+      opacity: uiState.compare || activeIdx < 0 ? 0 : 1, 'data-focus-ring': 'true'
     });
     mainSvg.appendChild(crossLine);
     mainSvg.appendChild(focusRing);
@@ -4860,7 +5103,7 @@
     const deltaCross = svgEl('line', {
       x1: actPt.x.toFixed(1), y1: dTop, x2: actPt.x.toFixed(1), y2: dH - 4,
       stroke: P.textDark, 'stroke-width': 1, 'stroke-dasharray': '3 3',
-      opacity: uiState.compare ? 0 : 0.5
+      opacity: uiState.compare || activeIdx < 0 ? 0 : 0.5
     });
     deltaSvg.appendChild(deltaCross);
 
@@ -4983,8 +5226,11 @@
     function syncHoverUI(idx, sourceSvg = mainSvg) {
       if (idx === null || idx === undefined) {
         tooltip.classList.add('bzv-hidden');
-        const curIdx = Math.max(0, flatYears.findIndex(y => y.y === uiState.selectedYear));
-        const pt = pts[curIdx] || pts[0];
+        const pt = pts.find(point => point.yr.y === uiState.selectedYear);
+        crossLine.setAttribute('opacity', uiState.compare || !pt ? 0 : 0.52);
+        focusRing.setAttribute('opacity', uiState.compare || !pt ? 0 : 1);
+        deltaCross.setAttribute('opacity', uiState.compare || !pt ? 0 : 0.5);
+        if (!pt) return;
         crossLine.setAttribute('x1', pt.x.toFixed(1));
         crossLine.setAttribute('x2', pt.x.toFixed(1));
         focusRing.setAttribute('cx', pt.x.toFixed(1));
@@ -5002,6 +5248,7 @@
       focusRing.setAttribute('cx', pt.x.toFixed(1));
       focusRing.setAttribute('cy', pt.y.toFixed(1));
       focusRing.setAttribute('opacity', uiState.compare ? 0 : 1);
+      deltaCross.setAttribute('opacity', uiState.compare ? 0 : 0.5);
       deltaCross.setAttribute('x1', pt.x.toFixed(1));
       deltaCross.setAttribute('x2', pt.x.toFixed(1));
 
@@ -5228,16 +5475,16 @@
 
     mainSvg._bzvCtx = { M, W, H, plotW, plotH, n, stepX, flatYears, pts, syncHoverUI, syncCompareUI, rerender, selectYear };
 
-    container.querySelector('#bzvLuckLegend').textContent = technical
+    container.querySelector('#bzvLuckLegend').textContent = (technical
       ? (branch !== 'dual'
         ? '主线累计单路推动，副柱显示当年净力度。空心点为单路待判，金色外圈为原综合待判。'
         : '主线累计综合推动，副柱显示当年净力度，空心点为待判。点选年份看财运明细，横向拖动可比较两年。')
       : (branch !== 'dual'
         ? '黑线按当前所选看法绘制，色柱看当年顺逆。空心点表示本看法暂难定论，金色外圈表示两种看法合起来时，原先暂难定论。'
-        : '黑线看整体走势，色柱看当年顺逆，空心点表示暂难定论。点年份看详情；可拖动或使用跨年对比选择两年。');
+        : '黑线看整体走势，色柱看当年顺逆，空心点表示暂难定论。点年份看详情；可拖动或使用跨年对比选择两年。')) +
+      (uiState.showWicks ? (technical ? ' 靛青蓝带表示双向作用幅度，待判处的宽度仅作示意。' : ' 靛青蓝带表示正反力量的拉扯，暂难定论处的宽度仅作示意。') : technical ? ' 包络已关闭。' : ' 波动带已关闭。');
 
-    const selYearObj = flatYears.find(y => y.y === uiState.selectedYear) || flatYears[0];
-    uiState.selectedYear = selYearObj.y;
+    const selYearObj = selected;
     if (wealthCard) wealthCard.innerHTML = wealthDetail(selYearObj);
     const followSummary = container.querySelector('#bzvFollowSummary');
     if (followSummary && selYearObj.branch) {
@@ -5250,7 +5497,7 @@
       const title = !selYearObj.available ? '为什么暂难定论（展开看原因）' : selYearObj.branch
         ? FOLLOW_PLAIN_LABEL[branch] + '看点（展开看要点）' : '这一年顺在哪、难在哪 · ' + describeAnnualImpulsePlain(selYearObj) + '（展开看要点）';
       const notes = [selYearObj.available ? describeTrendLevelPlain(selYearObj) : pendingPlain(selYearObj.lines.resStd),
-        '浅金色带显示这一年正反力量的拉扯。'];
+        uiState.showWicks ? '靛青蓝波动带显示这一年正反力量的拉扯，暂难定论处仅作示意。' : '波动带已关闭。'];
       if (selYearObj.branch) notes.push(...followYearSummary(selYearObj, followCopy));
       const points = ['positive', 'negative'].flatMap(side => plainYearPoints(selYearObj, side)
         .map(line => (side === 'positive' ? '有利：' : '注意点：') + line));
@@ -5265,10 +5512,11 @@
     const wmBase = wm ? (wm.appliedBase ?? (wm.baseRange && wm.baseRange.guaranteed)) : null;
     const wmSummary = wm ? (wm.reversalRisk ? '含反转风险（按待判处理）' : wm.wealthPending ? '当年财运待判，未纳入财运加权' : wm.wealthApplied ? `基础推动 ${formatSigned(wmBase)}，财运加权 ${formatSigned(wm.appliedDelta)}` : `基础推动 ${formatSigned(wmBase)}`) : '';
     const detailNotes = [describeTrendLevel(selYearObj), selYearObj.available ? describeAnnualImpulse(selYearObj) : '',
-      wmSummary, ...settledRangeDetails(selYearObj), '金带为当年双向作用幅度'].filter(Boolean);
+      wmSummary, ...settledRangeDetails(selYearObj), uiState.showWicks ? '靛青蓝波动带为当年双向作用幅度，待判处仅作示意' : '包络已关闭'].filter(Boolean);
     const netShown = amp ? (Number.isFinite(amp.net) ? amp.net : amp.positive - amp.negative) : 0;
     amplitudeDetail.innerHTML = !technical ? amplitudeDetailPlain() : selYearObj.branch ? `
       <summary>${selYearObj.y} 双边力度来源 · ${esc(FOLLOW_LABEL[branch])}</summary>
+      <p class="bzv-sub-note">${uiState.showWicks ? '靛青蓝波动带为当年双向作用幅度，待判处仅作示意。' : '包络已关闭。'}</p>
       ${wealthDetail(selYearObj)}
       ${selYearObj.branchScenarios.map((scenario, i) => `
         <details><summary>情景 ${i + 1} · 基础 B ${scenario.missingB ? '待判' : formatSigned(scenario.B)} · 财运 W ${scenario.missingW ? '待判' : formatSigned(scenario.W)}</summary>
@@ -5303,7 +5551,7 @@
     syncCompareUI();
 
     const luckScrollEl = container.querySelector('#bzvLuckScroll');
-    if (isCompactViewport() && luckScrollEl && actPt) {
+    if (isCompactViewport() && luckScrollEl && activeIdx >= 0) {
       const centerLuckScroll = () => {
         if (luckScrollEl.scrollWidth > luckScrollEl.clientWidth) {
           const targetX = (actPt.x / W) * luckScrollEl.scrollWidth - luckScrollEl.clientWidth * 0.48;
@@ -5328,6 +5576,7 @@
     const doc = root.document;
     if (!doc || !doc.getElementById) return;
     const snapshot = (detail && detail.snapshot) || lastSnapshot || root.currentBazi;
+    const reopening = detail?.reason === 'render';
     lastSnapshot = snapshot || null;
 
     if (!snapshot || !snapshot.pillars || (detail && detail.reason === 'reset')) {
@@ -5337,15 +5586,19 @@
     }
 
     const nextKey = chartFingerprint(snapshot);
-    if (nextKey !== uiState.chartKey) {
+    if (nextKey !== uiState.chartKey || reopening) {
       luckJobToken++;
       uiState.chartKey = nextKey;
       uiState.selectedNodeId = null;
       uiState.selectedSectorKey = null;
       uiState.selectedEdgeId = null;
       uiState.relZoomed = false;
+      uiState.luckScope = 'near';
       uiState.luckZoomDecade = null;
       uiState.luckWindow = null;
+      uiState.luckFollowSelection = false;
+      uiState.luckScopeNotice = '';
+      uiState.selectedYear = null;
       uiState.hoverYear = null;
       uiState.compare = null;
     }
@@ -5353,11 +5606,11 @@
     const lc = (detail && detail.luckContext) || lastLuckContext;
     if (lc && lc.flowYear) {
       lastLuckContext = lc;
-      const prevDecade = uiState.selectedDecadeIndex;
       uiState.selectedDecadeIndex = lc.luckIndex;
       uiState.selectedYear = lc.flowYear.year;
-      if (uiState.luckZoomDecade !== null && lc.luckIndex !== prevDecade) {
-        uiState.luckZoomDecade = lc.luckIndex;
+      if (detail?.reason === 'luck-year' || detail?.reason === 'luck-luck') {
+        uiState.luckFollowSelection = true;
+        uiState.luckScopeNotice = '';
       }
     }
 

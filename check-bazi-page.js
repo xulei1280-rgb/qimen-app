@@ -1,3 +1,4 @@
+const assertStrict = require('node:assert/strict');
 const fs = require('fs');
 {const readFileSync=fs.readFileSync;fs.readFileSync=function(){const out=readFileSync.apply(fs,arguments);return typeof out==='string'?out.replace(/\r\n/g,'\n'):out}} // 兼容 CRLF 检出
 const crypto = require('crypto');
@@ -304,10 +305,10 @@ const shensha = fs.readFileSync('bazi-shensha.js', 'utf8');
 const engine = fs.readFileSync('bazi-engine.js', 'utf8');
 assert(html.includes('<script src="birth-time.js?v=20261107.1"></script>'), 'bazi page should load the birth-time helper');
 assert(/src="bazi-shensha\.js\?v=20261122\.1"><\/script>\s*<script src="bazi-engine\.js\?v=luck-20261128\.19"/.test(html), 'bazi page should load shared rules before the updated engine');
-assert(html.includes('src="bazi-visuals.js?v=20261203.4" defer') &&
-  html.includes('href="bazi-visuals.css?v=20261203.4"'), 'trend chart and styles use the current cache version');
+assert(html.includes('src="bazi-visuals.js?v=20261206.1" defer') &&
+  html.includes('href="bazi-visuals.css?v=20261206.1"'), 'trend chart and styles use the current cache version');
 const defaultFormMatch = html.match(/function resetBaziFormToNow\(\)[\s\S]*?\n}/);
-assert(defaultFormMatch && defaultFormMatch[0].includes('var now=new Date()'), 'bazi default form should use open-time date');
+assert(defaultFormMatch && defaultFormMatch[0].includes('var now=dateToTime(new Date())'), 'bazi default form should use open-time date');
 assert(defaultFormMatch && !defaultFormMatch[0].includes('buildBazi()'), 'opening bazi page should not auto-build a chart');
 [
   'window.BaziEngine',
@@ -341,7 +342,9 @@ assert(/function buildBazi\(\)[\s\S]*showBaziResult\(\)/.test(html), 'buildBazi 
 assert(/function buildBazi\(\)[\s\S]*autoSaveBuild[\s\S]*saveBaziRecord/.test(html), 'buildBazi should auto-save when the checkbox is enabled');
 assert(/id="autoSaveBuild" type="checkbox" checked/.test(html), 'auto-save should default on');
 assert(!html.includes('birthTimeDisplay'), 'birth time fields should have no duplicate summary');
-assert(/id="useBeijingTime" type="radio" name="birthTimeBasis" checked [^>]+> 北京时间/.test(html) && /id="useTrueSolar" type="radio" name="birthTimeBasis" onchange=/.test(html) && html.includes('时间校对：'), 'time correction should default to Beijing time');
+assert(/id="useTrueSolar" type="radio" name="birthTimeBasis" checked [^>]+> 真太阳时/.test(html) &&
+  html.indexOf('id="useTrueSolar"')<html.indexOf('id="useBeijingTime"') &&
+  !/id="useBeijingTime"[^>]+checked/.test(html) && html.includes('请选择出生地'), 'new form defaults to true solar time with unconfirmed location');
 assert(html.includes('id="birthLocationField"') && html.includes('locationField.hidden=!enabled'), 'birth address should only be shown for true solar time');
 assert(/function buildBazi\(\)[\s\S]*editingActiveRecord[\s\S]*saveBaziRecord/.test(html), 'editing a saved bazi should sync the saved record after rebuilding');
 assert(html.includes('修改时间和地址') && html.includes('onclick="editCurrentBaziInput()"'), 'basic info should expose an edit time/location action');
@@ -388,6 +391,64 @@ vm.runInContext(engine.replace('root.BaziEngine=api;', 'root.__patternReview={fl
 inlineScripts.forEach((script, index) => vm.runInContext(script, scriptContext, { filename: `bazi-inline-${index}.js` }));
 // Record-action tests use a DOM stub; real form restoration runs in the browser check.
 scriptContext.birthDateInput={setDate(){}};
+
+{
+  const e=scriptContext.BaziEngine;
+  const profile=(year,month,day,hour)=>e.createBaziProfile({input:{year,month,day,hour,minute:0},gender:'男',useTrueSolar:false});
+  assertStrict.notEqual(profile(2026,2,4,0).pillars.year,profile(2026,2,4,12).pillars.year,'unknown hour can cross the year term');
+  assertStrict.notEqual(profile(2026,3,5,12).pillars.month,profile(2026,3,5,22).pillars.month,'unknown hour can cross a month term');
+  assertStrict.notEqual(profile(1993,7,14,12).pillars.day,profile(1993,7,14,23).pillars.day,'unknown hour can cross the 23:00 day boundary');
+  const known=profile(1993,7,14,12),unknown={...known,time:{...known.time,timeUnknown:true,location:null}};
+  const time=known.time,legacy=JSON.stringify(['',known.gender,time.input,time.used,time.enabled,!!time.daylightSaving,time.enabled&&time.location,known.pillars]);
+  assertStrict.equal(scriptContext.baziChartFingerprint(known,false),legacy);
+  assertStrict.equal(scriptContext.baziChartFingerprint({...known,time:{...time,timeUnknown:false}},false),legacy);
+  assertStrict.notEqual(scriptContext.baziChartFingerprint(unknown,false),legacy);
+  assertStrict.match(scriptContext.buildAiContextSnapshot(unknown),/时辰未知.*年、月、日柱也可能不同/);
+  assertStrict.doesNotMatch(scriptContext.buildAiContextSnapshot(known),/时辰未知/);
+  const before=scriptContext.currentBazi, originalBody=scriptContext.document.body;
+  try{
+    for(const mode of ['standard','professional']){
+      scriptContext.document.body={getAttribute:()=>mode};
+      scriptContext.currentBazi=known;
+      assertStrict.match(scriptContext.buildAiPrompt('测试提示'),/每个判断都写成确定的结论/);
+      scriptContext.currentBazi=unknown;
+      const prompt=scriptContext.buildAiPrompt('测试提示');
+      assertStrict.match(prompt,/出生地未提供/);
+      assertStrict.match(prompt,/以年、月、日三柱为主.*不得把占位时柱/);
+      assertStrict.doesNotMatch(prompt,/每个判断都写成确定的结论|自定义地点/);
+      assertStrict.match(scriptContext.buildBaziReport(),/时辰未知.*年、月、日柱也可能不同/);
+      assertStrict.doesNotMatch(scriptContext.buildBaziReport(),/有病方为贵|自定义地点/);
+    }
+    const confirmed=profile(2002,6,27,19),broken=profile(1993,7,14,23),waiting=profile(2002,6,27,8);
+    const samples=[[known,'成而有瑕',true],[confirmed,'已成',false],[broken,'已破',true],[waiting,'待成',true]];
+    const renderConclusion=data=>scriptContext.renderStructure(data).match(/<section class="report-section" data-verdict[^>]*>[\s\S]*?<\/section>/)[0];
+    for(const [data,verdict,shows] of samples){
+      const entire=scriptContext.renderStructure(data),card=renderConclusion(data);
+      assert(card.includes('data-verdict="'+verdict+'"'));
+      assertStrict.equal(card.includes('is-conclusion-note'),shows);
+      assertStrict.equal((entire.match(/有病方为贵/g)||[]).length,shows?2:1);
+      if(shows)assertStrict.match(card,/<small class="classical-pattern-note is-conclusion-note">[^<]+<\/small><\/section>$/);
+      assertStrict.doesNotMatch(scriptContext.buildPatternContextText(data,false),/有病方为贵/);
+      assertStrict.doesNotMatch(scriptContext.buildPatternContextText(data,true),/有病方为贵/);
+    }
+    const standardStructureView=scriptContext.standardStructureView;
+    try{
+      scriptContext.standardStructureView=data=>({...standardStructureView(data),verdict:'待核'});
+      assertStrict.doesNotMatch(renderConclusion(known),/is-conclusion-note/);
+    }finally{scriptContext.standardStructureView=standardStructureView}
+    const waitingView=scriptContext.standardStructureView(waiting);
+    const waitingSupport=waitingView.support[0].standard;
+    const waitingCard=renderConclusion(waiting);
+    assert(waitingView.headline.standard.includes(waitingSupport),'fixture repeats the support fallback');
+    assertStrict.equal(waitingCard.split(waitingSupport).length-1,1,'visible conclusion leaves support fallback solely in its evidence row');
+    assert(scriptContext.buildPatternContextText(waiting,false).includes(waitingView.headline.standard),'AI retains the existing conclusion text');
+    const view=scriptContext.standardStructureView(known),reason=view.limits.find(item=>view.headline.standard.endsWith('：'+item.standard)).standard;
+    assertStrict.equal(renderConclusion(known).split(reason).length-1,1);
+    assert(scriptContext.buildPatternContextText(known,false).includes(view.headline.standard));
+    const nested={...view,name:'从格：从某格',verdict:'已破',headline:{...view.headline,standard:'从格：从某格破格：'+reason}};
+    assertStrict.match(scriptContext.pagePatternConclusion(known,nested),/从格：从某格<\/span>破格。/);
+  }finally{scriptContext.currentBazi=before;scriptContext.document.body=originalBody}
+}
 for(const [itemLeft,expected] of [[0,0],[360,260],[840,600]]){
   const track={scrollLeft:40,scrollWidth:880,clientWidth:280,clientLeft:2,getBoundingClientRect:()=>({left:25})};
   track.querySelector=()=>({getBoundingClientRect:()=>({left:27+itemLeft-track.scrollLeft,width:80})});
@@ -3029,17 +3090,21 @@ async function checkBaziRecordActions() {
   let allowConfirm=true,failWrites=false,failReads=false,apiKey='test-key',requests=0;
   const node=id=>{
     if(!nodes.has(id))nodes.set(id,{value:'',checked:false,hidden:false,disabled:false,innerHTML:'',textContent:'',style:{},
-      classList:{toggle(){},add(){},remove(){}},focus(){},scrollIntoView(){},remove(){},
+      classList:{toggle(){},add(){},remove(){}},setAttribute(){},focus(){this.focused=true},scrollIntoView(){},remove(){},
       querySelector(){return this.innerHTML.includes('class="fact-check"')?{}:null}});
     return nodes.get(id);
   };
   scriptContext.document={getElementById:node,querySelectorAll:()=>[],querySelector:()=>({value:'男'})};
   scriptContext.window={scrollTo(){},matchMedia:()=>({matches:true})};
-  scriptContext.localStorage={getItem(key){if(failReads)throw new Error('storage denied');return storage.get(key)||null},setItem(key,value){if(failWrites)throw new Error('quota');storage.set(key,String(value))}};
+  scriptContext.localStorage={getItem(key){if(failReads)throw new Error('storage denied');return storage.get(key)||null},setItem(key,value){if(failWrites)throw new Error('quota');storage.set(key,String(value))},removeItem(key){storage.delete(key)}};
+  Object.defineProperty(node('useBeijingTime'),'checked',{set(value){if(value)node('useTrueSolar').checked=false;this.active=value},get(){return !!this.active}});
+  Object.defineProperty(node('useTrueSolar'),'checked',{set(value){if(value)node('useBeijingTime').active=false;this.active=value},get(){return !!this.active}});
   scriptContext.alert=message=>alerts.push(message);
   scriptContext.confirm=message=>{confirmations.push(message);return allowConfirm};
   scriptContext.getApiKey=()=>apiKey;
   scriptContext.setInterval=()=>1;scriptContext.clearInterval=()=>{};
+  scriptContext.birthDateInput={setDate(type,date,clock){node('birthHour').value=String(clock.hour);node('birthMinute').value=String(clock.minute)},
+    inputTime(){return {year:1990,month:6,day:3,hour:Number(node('birthHour').value),minute:Number(node('birthMinute').value)}}};
   const profile=name=>scriptContext.BaziEngine.createBaziProfile({person:name,gender:'男',input:{year:1998,month:10,day:10,hour:1,minute:50},useTrueSolar:false});
   let nextChart=profile('记录甲');
   scriptContext.calculateBazi=()=>JSON.parse(JSON.stringify(nextChart));
@@ -3050,12 +3115,48 @@ async function checkBaziRecordActions() {
   const saved=id=>records().find(item=>item.id===id);
 
   node('autoSaveBuild').checked=true;
+  scriptContext.resetBaziFormToNow();
+  assert(node('useTrueSolar').checked && !node('birthLocationField').hidden && scriptContext.selectedLocation===null);
+  node('locationPanel').hidden=true;
+  assertStrict.equal(scriptContext.buildBazi(),false);
+  assertStrict.match(node('birthLocationError').textContent,/确认出生地/);
+  assert(node('locationSearch').focused && records().length===0 && scriptContext.currentBazi===null);
+  storage.set(scriptContext.BAZI_RECENT_LOCATION,'bad json');
+  assertStrict.equal(scriptContext.recentBirthLocation(),null);
+  assert(!storage.has(scriptContext.BAZI_RECENT_LOCATION));
+  failReads=true;assertStrict.equal(scriptContext.recentBirthLocation(),null);failReads=false;
+  const summer=scriptContext.BaziEngine.createBaziProfile({input:{year:1990,month:6,day:3,hour:8,minute:30},location:{name:'保留地点',lng:116,lat:39},useTrueSolar:true,useDaylightSaving:true});
+  scriptContext.fillBaziFormFromData(summer);
+  assert(node('useTrueSolar').checked && node('useDaylightSaving').checked && scriptContext.selectedLocation.name==='保留地点');
+  scriptContext.fillBaziFormFromData({...summer,time:{...summer.time,location:{name:'坏地点',lng:null}}});
+  assertStrict.equal(scriptContext.selectedLocation,null,'invalid record must not borrow prior or default location');
+  scriptContext.fillBaziFormFromData(nextChart);
+  assert(node('useBeijingTime').checked && !node('useTrueSolar').checked,'legacy disabled correction remains disabled');
   assert(scriptContext.buildBazi()===true && records().length===1 && node('btnSaveChart').hidden, 'successful build auto-save must hide the redundant manual save entry');
   const firstId=scriptContext.activeBaziRecordId;
+  const initial=scriptContext.getSelectedLuckContext(scriptContext.currentBazi);
+  scriptContext.restoreLuckSelection({luck:7,year:4,month:2});
+  assert(scriptContext.syncActiveBaziRecord());
+  assertStrict.deepEqual(saved(firstId).luckSelection,{luck:7,year:4,month:2});
+  scriptContext.loadBaziRecord(firstId);
+  const reopened=scriptContext.getSelectedLuckContext(scriptContext.currentBazi);
+  assertStrict.equal(reopened.flowYear.year,initial.luck.currentYear,'reopening a stored future selection returns to the current flow year');
+  assertStrict.equal(reopened.flowMonth,null,'reopening clears the selected month');
+  assertStrict.deepEqual(saved(firstId).luckSelection,{luck:7,year:4,month:2},'loading the record keeps the stored field compatible');
+  const realLuckData=scriptContext.getLuckData;
+  try{
+    const inactive=initial.luck.rows.map(row=>({...row,active:false}));
+    const limits=[inactive[0].startYear,inactive.at(-1).startYear+9];
+    for (const [reference,expected] of [[limits[0]-10,limits[0]],[limits[1]+10,limits[1]]]){
+      scriptContext.getLuckData=()=>({...initial.luck,rows:inactive,currentYear:reference});
+      scriptContext.resetLuckSelection();
+      assertStrict.equal(scriptContext.getSelectedLuckContext(scriptContext.currentBazi).flowYear.year,expected,'reference outside the chart clamps to the nearest endpoint');
+    }
+  } finally {scriptContext.getLuckData=realLuckData;scriptContext.resetLuckSelection()}
   const emptyPanel=scriptContext.renderAiPanel();
   assert(!emptyPanel.includes('id="btnSaveBazi"') && emptyPanel.includes('id="aiFollowup" hidden') && emptyPanel.includes('id="aiHistoryTools" hidden'), 'before the first answer, redundant AI save and continuation tools must not clutter the panel');
   node('autoSaveBuild').checked=false;
-  scriptContext.newBaziChart();nextChart=profile('记录乙');scriptContext.buildBazi();
+  scriptContext.newBaziChart();node('useBeijingTime').checked=true;nextChart=profile('记录乙');scriptContext.buildBazi();
   assert(records().length===1 && !scriptContext.activeBaziRecordId && !node('btnSaveChart').hidden, 'unchecked charting must retain manual save without creating a record');
   allowConfirm=false;scriptContext.newBaziChart();
   assert(scriptContext.currentBazi.person==='记录乙', 'canceling new must preserve an unsaved chart');
@@ -3064,7 +3165,7 @@ async function checkBaziRecordActions() {
   const secondId=scriptContext.activeBaziRecordId;
   assert(secondId!==firstId && scriptContext.saveBaziRecord() && records().length===2, 'saving again must update the same record');
 
-  scriptContext.newBaziChart();nextChart=profile('记录丙');scriptContext.buildBazi();
+  scriptContext.newBaziChart();node('useBeijingTime').checked=true;nextChart=profile('记录丙');scriptContext.buildBazi();
   node('aiQuestion').value='首问';apiKey='';
   await scriptContext.analyzeBazi();
   assert(records().length===2, 'canceling API-key entry must not generate an empty AI record');
@@ -3095,7 +3196,7 @@ async function checkBaziRecordActions() {
   allowConfirm=true;scriptContext.buildBazi();
   assert(scriptContext.activeBaziRecordId===thirdId && saved(thirdId).aiHistory.length===0 && saved(thirdId).createdTs===created, 'confirmed birth replacement must update the same record and clear only its old answers');
 
-  scriptContext.newBaziChart();nextChart=profile('记录丁');scriptContext.buildBazi();
+  scriptContext.newBaziChart();node('useBeijingTime').checked=true;nextChart=profile('记录丁');scriptContext.buildBazi();
   failWrites=true;const beforeRequests=requests;node('aiQuestion').value='保存失败前的首问';
   await scriptContext.analyzeBazi();
   assert(requests===beforeRequests && scriptContext.baziRecordSaveFailed && !node('btnSaveChart').hidden && records().length===3, 'failed initial persistence must retain recovery and avoid a paid request whose record cannot be created');
@@ -3108,10 +3209,41 @@ async function checkBaziRecordActions() {
   allowConfirm=false;scriptContext.newBaziChart();assert(scriptContext.aiHistory.length===1, 'unsaved answers must not disappear when new is canceled');
   failWrites=false;allowConfirm=true;scriptContext.saveBaziRecord();scriptContext.loadBaziRecord(fourthId);
   assert(scriptContext.aiHistory.length===1 && !scriptContext.renderAiPanel().includes('id="aiFollowup" hidden'), 'reopening the saved record must restore its conversation and follow-up entry');
+  const completeKnown=scriptContext.BaziEngine.createBaziProfile({person:'正午原盘',gender:'男',input:{year:1993,month:7,day:14,hour:12,minute:0},useTrueSolar:false});
+  scriptContext.editCurrentBaziInput();
+  nextChart=completeKnown;
+  allowConfirm=true;assert(scriptContext.buildBazi());
+  scriptContext.aiHistory=[{q:'已知正午提问',a:'占位前的旧回答'}];scriptContext.syncActiveBaziRecord();
+  scriptContext.editCurrentBaziInput();
+  assert(!node('birthTimeUnknown').checked);
+  nextChart={...completeKnown,time:{...completeKnown.time,timeUnknown:true}};
+  allowConfirm=false;
+  assert(!scriptContext.buildBazi() && saved(fourthId).aiHistory.length===1);
+  allowConfirm=true;assert(scriptContext.buildBazi());
+  assert(scriptContext.activeBaziRecordId===fourthId && saved(fourthId).bazi.time.timeUnknown===true);
+  assertStrict.equal(saved(fourthId).aiHistory.length,0);
+  scriptContext.loadBaziRecord(fourthId);scriptContext.editCurrentBaziInput();
+  assert(node('birthTimeUnknown').checked && node('birthHour').disabled);
+  node('birthTimeUnknown').checked=false;scriptContext.toggleBirthTimeUnknown();
+  assertStrict.equal(node('birthHour').value,'','reopened noon placeholder must not become a known time');
+  let backup;
+  scriptContext.Blob=class { constructor(parts){backup=parts[0]} };
+  scriptContext.URL={createObjectURL:()=>'',revokeObjectURL(){}};
+  scriptContext.setTimeout=()=>{};
+  scriptContext.document.createElement=()=>({click(){}});
+  scriptContext.exportBaziRecords();
+  const wire=JSON.parse(backup);
+  assertStrict.equal(wire.version,1);
+  assertStrict.equal(wire.records.find(item=>item.id===fourthId).bazi.time.timeUnknown,true);
+  scriptContext.FileReader=class {readAsText(file){this.result=file;this.onload()}};
+  storage.delete(scriptContext.BAZI_RECORDS);
+  scriptContext.importBaziRecords({files:[backup],value:'backup.json'});
+  assertStrict.equal(saved(fourthId).bazi.time.timeUnknown,true);
+  scriptContext.aiHistory=[{q:'临时问题',a:'临时回答'}];
   scriptContext.deleteBaziAiTurn(0);
   assert(saved(fourthId).aiHistory.length===0 && node('aiFollowup').hidden && node('aiHistoryTools').hidden, 'deleting the final answer must also hide continuation and empty history controls');
 
-  scriptContext.newBaziChart();nextChart=profile('记录戊');scriptContext.buildBazi();
+  scriptContext.newBaziChart();node('useBeijingTime').checked=true;nextChart=profile('记录戊');scriptContext.buildBazi();
   scriptContext.DeepSeekClient={requestFinal:async()=>{requests++;throw new Error('模拟请求失败')}};
   await scriptContext.analyzeBazi();
   assert(scriptContext.aiHistory.length===0 && !node('aiResult').hidden && node('aiFollowup').hidden && node('aiResult').innerHTML.includes('模拟请求失败'), 'first-request failure must show the error without a fake answer or continuation entry');
