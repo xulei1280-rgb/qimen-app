@@ -1,0 +1,15 @@
+.record-sort-controls{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.record-sort-controls button{min-height:36px;padding:4px 10px;border:1px solid #dacfba;border-radius:7px;background:#fffdf8;color:#55442e;font:inherit;cursor:pointer}
+.record-sort-controls button[aria-pressed=true]{background:#f3ead7;border-color:#b7975d;color:#483016;font-weight:700}
+.record-alpha-shell{position:relative;min-width:0}
+.record-alpha-shell.has-record-index{display:grid;grid-template-columns:minmax(0,1fr) 28px;align-items:start;gap:6px}
+.record-alpha-shell>*{min-width:0}
+.record-alpha-rail{position:sticky;top:8px;display:flex;flex-direction:column;align-items:stretch;touch-action:none;user-select:none}
+.record-alpha-rail[hidden],.record-alpha-toast[hidden]{display:none}
+.record-alpha-rail button{box-sizing:border-box;min-height:16px;padding:0;border:0;border-radius:4px;background:transparent;color:#805b22;font:700 11px/16px Arial,sans-serif;cursor:pointer}
+.record-alpha-rail button:disabled{color:#a79d8e;cursor:default}
+.record-alpha-rail button:focus-visible,.record-sort-controls button:focus-visible,.record-alpha-heading:focus-visible{outline:2px solid #8c591d;outline-offset:2px}
+.record-alpha-heading{margin:10px 0 3px;padding:3px 4px;color:#6d4b24;font-size:14px;scroll-margin-top:8px}
+.record-alpha-toast{position:fixed;z-index:30;right:52px;top:44%;display:grid;place-items:center;width:52px;height:52px;border-radius:12px;background:#664c2a;color:#fffdf8;font-size:24px;pointer-events:none}
+.record-alpha-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.record-source-badge{display:inline-block;margin-inline-start:6px;padding:1px 6px;border:1px solid #dfcfb8;border-radius:5px;color:#795d37;background:#f8f1e4;font-size:12px;font-weight:500}

@@ -1,0 +1,152 @@
+(function (root) {
+  'use strict';
+
+  const keys = { bazi: 'bazi_records', ziwei: 'ziwei_records_v1' };
+  const recentKey = 'bazi_recent_birth_location_v1';
+  const draftKey = 'ziwei_to_bazi_birth_draft_v1';
+  const ttl = 5 * 60 * 1000;
+
+  function string(value) { return typeof value === 'string' ? value.trim() : ''; }
+  function number(value) {
+    return (typeof value === 'number' || string(value)) && Number.isFinite(Number(value)) ? Number(value) : null;
+  }
+  function location(value) {
+    const lng = number(value?.lng);
+    if (lng === null || Math.abs(lng) > 180) return null;
+    const lat = number(value.lat);
+    return { name: string(value.name) || '自定义地点', lng, lat: lat !== null && Math.abs(lat) <= 90 ? lat : null };
+  }
+  function date(value, lunar = false) {
+    if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      const [year, month, day] = value.split('-').map(Number);
+      value = { year, month, day };
+    }
+    const [year, month, day] = [number(value?.year), number(value?.month), number(value?.day)];
+    if (!Number.isInteger(year) || year < 1900 || year > (lunar ? 2099 : 2100) ||
+        !Number.isInteger(month) || month < 1 || month > 12 ||
+        !Number.isInteger(day) || day < 1 || day > (lunar ? 30 : new Date(Date.UTC(year, month, 0)).getUTCDate())) return null;
+    return lunar ? { year, month, day, isLeap: value.isLeap === true } : { year, month, day };
+  }
+  function clock(value) {
+    if (typeof value === 'string' && /^\d{2}:\d{2}$/.test(value)) {
+      const [hour, minute] = value.split(':').map(Number);
+      value = { hour, minute };
+    }
+    const hour = number(value?.hour), minute = number(value?.minute);
+    return Number.isInteger(hour) && hour >= 0 && hour < 24 && Number.isInteger(minute) && minute >= 0 && minute < 60
+      ? { hour, minute } : null;
+  }
+  function sex(value) {
+    if (value === '男' || value === 'male') return 'male';
+    if (value === '女' || value === 'female') return 'female';
+    return '';
+  }
+  function personName(record, module) {
+    const name = string(module === 'bazi' ? record?.bazi?.person : record?.localBirthData?.personLabel);
+    return module === 'bazi' && /^(?:未命名|测试)$/.test(name) ? '' : name;
+  }
+
+  function project(record, sourceModule) {
+    const rawId = record?.id;
+    if (!((typeof rawId === 'string' && rawId.trim()) || Number.isSafeInteger(rawId))) return null;
+    const bazi = sourceModule === 'bazi';
+    const raw = bazi ? record.bazi?.time : record.localBirthData;
+    if (!raw) return null;
+    const basis = bazi ? (raw.enabled === false ? 'beijing' : raw.enabled === true ? 'trueSolar' : '') : raw.timeBasis;
+    const timeBasis = basis === 'trueSolar' ? 'trueSolar' : 'beijing';
+    const enteredClock = clock(bazi ? raw.input : raw.birthTime);
+    const timeUnknown = raw.timeUnknown === true || !enteredClock;
+    const calendarType = raw.calendarType === 'lunar' ? 'lunar' : 'solar';
+    const lunar = calendarType === 'lunar';
+    const solarDate = date(bazi ? raw.input : raw.solarDate);
+    const sourceDate = lunar ? date(bazi ? raw.sourceDate : {
+      year: raw.lunarYear, month: raw.lunarMonth, day: raw.lunarDay, isLeap: raw.isLeapMonth,
+    }, true) : solarDate;
+    const civilClock = timeUnknown ? null : enteredClock;
+    const gender = sex(bazi ? record.bazi.gender : raw.gender);
+    if (!solarDate || !sourceDate || !gender || (!timeUnknown && !civilClock)) return null;
+    const place = location(raw.location) || (!bazi && location({ lng: raw.longitude }));
+    const daylight = bazi ? raw.daylightSaving : raw.useDaylightSaving;
+    const timestamp = [record.createdTs, record.createdAt, record.updatedTs, record.updatedAt]
+      .map(value => typeof value === 'number' ? value : Date.parse(value)).find(Number.isFinite) ?? 0;
+    const savedYear = bazi ? string(record.bazi.pillars?.year) : '';
+    return {
+      sourceModule, sourceId: String(rawId), person: personName(record, sourceModule), gender, calendarType, sourceDate,
+      solarDate, clock: civilClock, timeUnknown, timeBasis, useDaylightSaving: daylight === true, location: place || null,
+      timestamp, savedYear, complete: Boolean((basis === 'beijing' || basis === 'trueSolar') && typeof daylight === 'boolean'),
+    };
+  }
+
+  function read(storage, module) {
+    try {
+      const raw = storage.getItem(keys[module]);
+      const records = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(records)) return [];
+      return records.map(record => project(record, module)).filter(Boolean);
+    } catch (_) { return []; }
+  }
+  function fingerprint(profile) {
+    if (!profile.person || !profile.complete || profile.timeUnknown || !profile.clock ||
+        (profile.timeBasis === 'trueSolar' && !profile.location)) return '';
+    return JSON.stringify([
+      profile.person.normalize('NFC'), profile.gender, profile.solarDate, profile.clock, profile.timeUnknown,
+      profile.timeBasis, profile.useDaylightSaving, profile.timeBasis === 'trueSolar' ? profile.location.lng : null,
+    ]);
+  }
+  function incoming(storage, target) {
+    const native = new Set(read(storage, target).map(fingerprint).filter(Boolean));
+    return read(storage, target === 'bazi' ? 'ziwei' : 'bazi').filter(profile => !native.has(fingerprint(profile)));
+  }
+  function people(storage) {
+    const seen = new Set();
+    return [...read(storage, 'bazi'), ...read(storage, 'ziwei')].filter(profile => {
+      const key = fingerprint(profile);
+      if (!key) return true;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).sort((a, b) => Number(Boolean(b.person)) - Number(Boolean(a.person)) || b.timestamp - a.timestamp);
+  }
+  function civilText(profile) {
+    const pad = value => String(value).padStart(2, '0');
+    const { year, month, day } = profile.solarDate;
+    return `${year}-${pad(month)}-${pad(day)}` +
+      (profile.clock ? ` ${pad(profile.clock.hour)}:${pad(profile.clock.minute)}` : ' · 缺少时辰');
+  }
+  function recentLocation(storage, places) {
+    try {
+      const value = JSON.parse(storage.getItem(recentKey));
+      return value && places.find(place => place.name === value.name && place.lng === value.lng) || null;
+    } catch (_) { return null; }
+  }
+  function rememberLocation(storage, place) {
+    try { storage.setItem(recentKey, JSON.stringify(location(place))); } catch (_) { /* form remains usable */ }
+  }
+
+  function storeDraft(storage, birth, now = Date.now()) {
+    const calendarType = birth.calendarType === 'lunar' ? 'lunar' : 'solar';
+    const sourceDate = date(birth.sourceDate, calendarType === 'lunar');
+    const payload = { version: 1, source: 'ziwei', expiresAt: now + ttl, person: string(birth.person).slice(0, 40),
+      gender: sex(birth.gender), calendarType, sourceDate, timeUnknown: true };
+    if (!payload.gender || !sourceDate) return false;
+    try { storage.setItem(draftKey, JSON.stringify(payload)); return true; } catch (_) { return false; }
+  }
+  function consumeDraft(storage, now = Date.now()) {
+    try {
+      const raw = storage.getItem(draftKey);
+      if (!raw) return null;
+      storage.removeItem(draftKey);
+      const payload = JSON.parse(raw);
+      if (!payload || payload.version !== 1 || payload.source !== 'ziwei' || payload.timeUnknown !== true ||
+          !Number.isFinite(payload.expiresAt) || payload.expiresAt <= now || payload.expiresAt > now + ttl ||
+          !['solar', 'lunar'].includes(payload.calendarType) || !sex(payload.gender)) return null;
+      const sourceDate = date(payload.sourceDate, payload.calendarType === 'lunar');
+      return sourceDate && { ...payload, person: string(payload.person).slice(0, 40), sourceDate };
+    } catch (_) { return null; }
+  }
+
+  const api = { read, incoming, people, project, fingerprint, personName, civilText, location,
+    recentLocation, rememberLocation, storeDraft, consumeDraft };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.SharedBirthProfiles = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

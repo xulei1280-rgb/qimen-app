@@ -3,6 +3,11 @@ const fs=require('fs');
 {const readFileSync=fs.readFileSync;fs.readFileSync=function(){const out=readFileSync.apply(fs,arguments);return typeof out==='string'?out.replace(/\r\n/g,'\n'):out}} // 兼容 CRLF 检出
 
 const engine=require('./liuyao-engine.js');
+const vm=require('node:vm');
+const baselineCode=require('node:child_process').execFileSync('git',['show','58027cc:liuyao-engine.js'],{encoding:'utf8'});
+const frozenSandbox={module:{exports:{}}};
+vm.runInNewContext(baselineCode,frozenSandbox,{filename:'58027cc:liuyao-engine.js'});
+const frozenEngine=frozenSandbox.module.exports;
 const deepseekClient=require('./deepseek-client.js');
 
 const monthGZ='丙寅';
@@ -78,6 +83,7 @@ for(let value=0;value<4096;value++){
   const lines=[];
   for(let i=0;i<6;i++){lines.push([6,7,8,9][n%4]);n=Math.floor(n/4)}
   const plate=engine.buildPlate({lines,monthGZ,dayGZ});
+  assert.strictEqual(JSON.stringify(plate),JSON.stringify(frozenEngine.buildPlate({lines,monthGZ,dayGZ})),'58027cc 装卦快照有差异：'+lines.join(''));
   assert.strictEqual(plate.lines.length,6);
   assert.ok(plate.primary&&plate.changed&&plate.palace);
   assert.deepStrictEqual(plate.input.lines,lines);
@@ -258,6 +264,9 @@ const inferUseGodTarget=new Function('LiuyaoUseGod',inferSource+';return inferUs
 assert.deepStrictEqual(inferUseGodTarget({question:'我的病能不能康复',questionType:'career',asker:{mode:'self',gender:'男'}}).value,'shi','本人问自身健康必须先取世爻，不受误选问事类型干扰');
 assert.deepStrictEqual(inferUseGodTarget({question:'这个药的疗效如何',questionType:'other',asker:{mode:'self',gender:'男'}}).value,'子孙','问药物疗效时取子孙爻');
 assert.strictEqual(inferUseGodTarget({question:'他的病能不能康复',questionType:'other',asker:{mode:'other',gender:'男'}}),null,'代录他人健康缺少关系时不得自动猜用神');
+assert.strictEqual(inferUseGodTarget({question:'我的病能不能康复',questionType:'other',asker:{gender:'男'}}).value,'shi');
+assert.strictEqual(inferUseGodTarget({question:'父亲和母亲谁先回家',questionType:'other',asker:{gender:'男'}}),null);
+assert.strictEqual(inferUseGodTarget({question:'请问她喜欢我吗',questionType:'other',asker:{gender:'女'}}).value,'ying');
 for(const [question,value] of [['我父亲的病能不能康复','父母'],['我女儿的病情会好吗','子孙'],['朋友欠我的钱能要回来吗','妻财'],['合同货款何时能收回','妻财']])assert.strictEqual(inferUseGodTarget({question,questionType:'other',asker:{mode:'self',gender:'男'}}).value,value,question);
 for(const question of ['他的病能不能康复','朋友的父亲能康复吗','孩子考试能考上吗','我父亲手术后能康复吗，医生说要观察','我身体不好，妈妈很担心'])assert.strictEqual(inferUseGodTarget({question,questionType:'other',asker:{mode:'self',gender:'男'}}),null,'主体或目标有歧义时应人工确认：'+question);
 const suggestionSource=html.match(/function ruleSuggestedUseGod\(\)\{[\s\S]*?\n\}(?=\nfunction suggestedUseGod)/)[0];
@@ -348,7 +357,7 @@ assert.doesNotMatch(html,/用神与初判留痕/);
 assert.match(html,/function showTerm\(term,position,kind\)/);
 assert.match(html,/id="termDialog"/);
 assert.match(html,/function copySharePlate\(\)/);
-for(const needle of ['liuyao-share-image.js?v=20261117.1','liuyao-premium.css?v=20261117.3','class="ly-save-image"','ly-copy-full','function copyFallback','function copyText'])assert.ok(html.includes(needle),needle);
+for(const needle of ['liuyao-share-image.js?v=20261117.1','liuyao-premium.css?v=20261207.1','class="ly-save-image"','ly-copy-full','function copyFallback','function copyText'])assert.ok(html.includes(needle),needle);
 const shareImage=fs.readFileSync('./liuyao-share-image.js','utf8');
 for(const needle of ['window.drawLiuyaoShareImage','navigator.canShare','MicroMessenger','长按图片保存','qimenbazi.cn','toDataURL','规则初断仅供参考 · 已隐藏姓名与性别'])assert.ok(shareImage.includes(needle),needle);
 assert.match(fs.readFileSync('./liuyao-premium.css','utf8'),/@media\(max-width:620px\)\{[^}]*\.plate-actions>button:not\(\.ly-save-image\)/);
@@ -402,7 +411,7 @@ assert.match(fs.readFileSync('./liuyao-usegod.js','utf8'),/本人问自身疾病
 assert.match(fs.readFileSync('./liuyao-usegod.js','utf8'),/medicineWords/);
 assert.doesNotMatch(html,/暂按初爻到上爻列出第一个候选/);
 assert.match(html,/confidence!==['"]高['"]/);
-assert.match(html,/src="bazi-shensha\.js\?v=20261122\.1"><\/script>\s*<script src="bazi-engine\.js\?v=shensha-20261120\.1"/);
+assert.match(html,/src="bazi-shensha\.js\?v=20261122\.1"><\/script>\s*<script src="bazi-engine\.js\?v=luck-20261128\.19"/);
 assert.match(html,/@media\(max-width:620px\)/);
 assert.match(html,/min-height:44px/);
 assert.match(html,/<script src="liuyao-engine\.js\?v=20261101\.1/);
@@ -413,7 +422,7 @@ const bazi=fs.readFileSync('./bazi.html','utf8');
 assert.match(html,/<nav class="top-row module-nav" aria-label="术数模块">\s*<a class="back page-switch" href="index\.html">奇门<\/a>\s*<a class="back page-switch" href="bazi\.html">八字<\/a>\s*<a class="back page-switch" href="liuyao\.html" aria-current="page">六爻<\/a>\s*<a class="back page-switch" href="ziwei\.html">紫微<\/a>\s*<a class="back page-switch" href="daily\.html">日运<\/a>/);
 // 2026-11-01 墨金视觉与三步起卦流程：共用题头、铜钱摇卦、其他方式、换日开关、手机底部操作条
 assert.match(html,/<link rel="stylesheet" href="premium-base\.css\?v=20261101\.2">/);
-assert.match(html,/<link rel="stylesheet" href="liuyao-premium\.css\?v=20261117\.3">/);
+assert.match(html,/<link rel="stylesheet" href="liuyao-premium\.css\?v=20261207\.1">/);
 assert.match(html,/<script src="premium-base\.js\?v=20261101\.2" defer><\/script>/);
 assert.match(html,/<script src="liuyao-premium\.js\?v=20261101\.1" defer><\/script>/);
 assert.match(html,/<header class="top">[\s\S]*class="appbar"[\s\S]*class="page-intro"/);
@@ -436,7 +445,13 @@ assert.match(html,/<option value="7">少阳（静）<\/option><option value="8">
 }
 assert.match(html,/data-other="hexagram"/);assert.match(html,/LiuyaoEngine\.linesFromHexagrams/);
 assert.match(html,/梅花法 · 仅一动爻 · 非纳甲正法/);assert.match(html,/LiuyaoEngine\.meihuaCast/);
-assert.match(html,/id="dayBoundary"[\s\S]*23:00 换日（子初，默认/);assert.match(html,/function computePillars\(time,boundary\)/);
+assert.doesNotMatch(html,/id="(?:dayBoundary|askerMode)"/);
+assert.match(html,/CAST_DAY_BOUNDARY='23'/);assert.match(html,/asker:\{mode:'self'/);
+assert.match(html,/function computePillars\(time,boundary\)/);
+for(const id of ['castTime','gender','personName'])assert.ok(html.includes('id="'+id+'"'));
+assert.match(html,/ly-verdict-reassure/);
+const presented=html.slice(html.indexOf('function renderVerdict()'),html.indexOf('function openWhyDetails()'));
+assert.doesNotMatch(presented,/esc\(v\.rule\)|R=|M=|T=|decisionTable/);
 assert.match(html,/if\(!castTimeEdited\)useCurrentTime\(\)/);assert.match(html,/id="castTimeInfo"/);
 assert.match(html,/<details class="more-fields field full" id="moreFields">/);
 assert.match(html,/id="lyDock"/);assert.match(html,/function updateFlow\(\)/);
@@ -599,9 +614,13 @@ for(const tag of ['卦变反吟','六合变六冲','六冲变六合','独发','�
   const computeSource=html.match(/function computePillars\(time,boundary\)\{[\s\S]*?\n\}/)[0];
   const hourSource=html.match(/function hourBranchOf\(hour\)\{[^\n]*\}/)[0];
   const fakeBazi={buildPillars:t=>({year:'丙午',month:'戊戌',day:t.hour>=23?'庚辰':'己卯',hour:'x'})};
-  const computePillars=new Function('BaziEngine','LiuyaoEngine','HOUR_BRANCHES',hourSource+';'+computeSource+';return computePillars')(fakeBazi,engine,'子丑寅卯辰巳午未申酉戌亥');
+  const boundarySource=html.match(/var CAST_DAY_BOUNDARY='\d+';/)[0];
+  const computePillars=new Function('BaziEngine','LiuyaoEngine','HOUR_BRANCHES',boundarySource+hourSource+';'+computeSource+';return computePillars')(fakeBazi,engine,'子丑寅卯辰巳午未申酉戌亥');
   assert.strictEqual(computePillars({year:2026,month:11,day:1,hour:23,minute:30},'23').day,'庚辰');
   assert.strictEqual(computePillars({year:2026,month:11,day:1,hour:23,minute:30},'0').day,'己卯');
+  assert.strictEqual(computePillars({year:2026,month:11,day:1,hour:23,minute:59},0).day,'己卯');
+  assert.strictEqual(computePillars({year:2026,month:11,day:1,hour:22,minute:59},'23').day,'己卯');
+  assert.strictEqual(computePillars({year:2026,month:11,day:2,hour:0,minute:0},'23').hourBranch,'子');
   assert.strictEqual(computePillars({year:2026,month:11,day:1,hour:23,minute:30},'0').hourBranch,'子');
   assert.strictEqual(computePillars({year:2026,month:11,day:1,hour:20,minute:30},'23').hourBranch,'戌');
 }

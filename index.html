@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, maximum-scale=3.0">
 <title>奇门遁甲 - 时家转盘排盘</title>
 <link rel="stylesheet" href="premium-base.css?v=20261101.2">
-<link rel="stylesheet" href="qimen-premium.css?v=20261117.2">
+<link rel="stylesheet" href="qimen-premium.css?v=20261207.2">
 </head>
 <body>
 <main class="page qm-page">
@@ -61,28 +61,31 @@
             </div>
           </div>
           <div class="qm-actions">
-            <button type="button" class="primary qm-primary" onclick="doPaiPan()">起盘</button>
-            <button type="button" class="qm-now" onclick="useCurrentTime();doPaiPan()" title="取此刻时间立即起盘">此刻起盘</button>
+            <button id="qimenCast" type="button" class="primary qm-primary" onclick="requestQimenCast(false)">起盘</button>
+            <button id="qimenCastNow" type="button" class="qm-now" onclick="requestQimenCast(true)" title="取此刻时间立即起盘">此刻起盘</button>
           </div>
         </div>
         <div class="qm-advanced">
           <span class="qm-group-label">校正与关联（可选）</span>
           <div class="solar-bar">
-            <label><input type="checkbox" id="useTrueSolar" onchange="saveSolarSettings();refreshSolarPreview();markPlateDirty()">按真太阳时起盘</label>
-            <button type="button" id="eventLocationDisplay" aria-expanded="false" aria-controls="eventLocationPanel" onclick="toggleQimenLocationPanel()">选择事情发生地 / 此刻所在地</button>
-            <button type="button" onclick="useBrowserLocation()" title="使用浏览器定位读取经度，只保存在本机">定位</button>
-            <input type="hidden" id="longitude" value="103.99505">
-            <div id="eventLocationPanel" class="qm-location-panel" hidden>
-              <label>事情发生地 / 此刻所在地 <input id="eventLocationSearch" type="search" autocomplete="off" placeholder="搜索省 / 市 / 县区" oninput="renderQimenLocations()"></label>
-              <div id="eventLocationList" class="qm-location-list"></div>
-              <small>输入地名筛选；查询仅在本机进行。</small>
+            <label><input type="checkbox" id="useTrueSolar" onchange="changeQimenSolarMode()">按真太阳时起盘</label>
+            <small class="qm-solar-note">真太阳时按事情发生地的太阳位置校正钟表时间。</small>
+            <div id="qimenSolarFields" class="qm-solar-fields" hidden>
+              <button type="button" id="eventLocationDisplay" aria-expanded="false" aria-controls="eventLocationPanel" onclick="toggleQimenLocationPanel()">请选择起局地点（省 / 市 / 县区）</button>
+              <button id="qimenGeolocate" type="button" onclick="useBrowserLocation()" title="使用浏览器定位读取经度，只保存在本机">定位</button>
+              <div id="eventLocationPanel" class="qm-location-panel" hidden>
+                <label>事情发生地 / 此刻所在地 <input id="eventLocationSearch" type="search" autocomplete="off" placeholder="搜索省 / 市 / 县区" oninput="renderQimenLocations()"></label>
+                <div id="eventLocationList" class="qm-location-list"></div>
+                <small>输入地名筛选；查询仅在本机进行。</small>
+              </div>
+              <span class="solar-preview" id="solarPreview" role="status"></span>
             </div>
-            <span class="solar-preview" id="solarPreview">未启用真太阳时</span>
+            <input type="hidden" id="longitude" value="">
           </div>
           <details class="bazi-link" id="qimenBaziLink">
             <summary>问事人八字（可选）<span id="qimenBaziLinkLabel">未关联，纯奇门分析</span></summary>
             <div class="bazi-link-tools">
-              <select id="qimenBaziRecord" aria-label="选择已保存八字档案" onchange="selectQimenBaziRecord(this.value)"></select>
+              <select id="qimenBaziRecord" aria-label="选择已保存人物档案" onchange="selectQimenBaziRecord(this.value)"></select>
               <button type="button" onclick="toggleQimenBaziForm()">新建八字</button>
               <button type="button" onclick="clearQimenLinkedBazi()">清除关联</button>
             </div>
@@ -117,14 +120,19 @@
       <div class="status-strip" id="statusStrip" aria-live="polite"></div>
       <div class="board-wrap" id="board"></div>
       <div class="qm-legend-mini" aria-label="盘面标记说明">
-        <span><i style="background:var(--qm-menpo)"></i>门迫</span>
-        <span><i style="background:var(--qm-jixing)"></i>击刑</span>
-        <span><i style="background:var(--qm-rumu)"></i>入墓</span>
+        <span><i style="background:var(--qm-menpo)"></i><button class="qm-help-term" type="button" data-qm-term="门迫">门迫</button></span>
+        <span><i style="background:var(--qm-jixing)"></i><button class="qm-help-term" type="button" data-qm-term="击刑">击刑</button></span>
+        <span><i style="background:var(--qm-rumu)"></i><button class="qm-help-term" type="button" data-qm-term="入墓">入墓</button></span>
         <span><i style="background:var(--qm-jixing-rumu)"></i>刑+墓</span>
-        <span><b class="qm-badge qm-badge-kong">空</b>旬空</span>
-        <span><b class="qm-badge qm-badge-ma">马</b>马星</span>
+        <span><b class="qm-badge qm-badge-kong">空</b><button class="qm-help-term" type="button" data-qm-term="旬空">旬空</button></span>
+        <span><b class="qm-badge qm-badge-ma">马</b><button class="qm-help-term" type="button" data-qm-term="马星">马星</button></span>
         <span><b class="qm-rizhu-sample">干</b>日主</span>
+        <span><b class="qm-ming-sample">命</b>天盘年命</span>
       </div>
+      <dialog id="qmTermDialog" class="qm-term-dialog" aria-labelledby="qmTermTitle">
+        <h3 id="qmTermTitle"></h3><p id="qmTermText"></p>
+        <form method="dialog"><button type="submit">关闭</button></form>
+      </dialog>
     </section>
 
     <section class="qm-card qm-ask" id="qmAsk" aria-labelledby="qmAskTitle">
@@ -208,11 +216,14 @@
 
 <script src="qimen.js?v=20261115-jieqi2"></script>
 <script src="bazi-shensha.js?v=20261122.1"></script>
-<script src="bazi-engine.js?v=shensha-20261120.1"></script>
+<script src="birth-time.js?v=20261107.1"></script>
+<script src="bazi-engine.js?v=luck-20261128.19"></script>
+<script src="shared-birth-profiles.js?v=20261207.1"></script>
+<script src="qimen-birth-link.js?v=20261207.1"></script>
 <script src="china-locations.js?v=20261122.1"></script>
 <script src="deepseek-client.js?v=20260817.1"></script>
 <script src="premium-base.js?v=20261101.2" defer></script>
-<script src="qimen-premium.js?v=20261101.2" defer></script>
+<script src="qimen-premium.js?v=20261207.1" defer></script>
 <script>
 var currentCal='solar',selectedPalace=null,plateData=null;
 var aiHistory=[];
@@ -228,6 +239,7 @@ var TRUE_SOLAR_STORAGE='qimen_true_solar_enabled';
 var LONGITUDE_STORAGE='qimen_longitude';
 var LOCATION_STORAGE='qimen_location';
 var qimenLocation=null,qimenBirthLocation=null;
+var qimenRememberedLocation=null,qimenHistoricalLocation=false,qimenLocationRequest=0;
 var BAZI_RECORDS_STORAGE='bazi_records';
 var plateInputFingerprint='';
 var qimenAiRequestSeq=0;
@@ -285,33 +297,66 @@ function getQimenBaziRecords(){
   var records=getRecords(BAZI_RECORDS_STORAGE);
   return Array.isArray(records)?records.filter(function(item){return item&&item.id!=null&&item.bazi&&item.bazi.pillars}):[];
 }
-function qimenBaziRecordTitle(record){
-  var b=record.bazi||{},p=b.pillars||{};
-  return record.name||((b.person||'未命名')+' '+[p.year,p.month,p.day,p.hour].filter(Boolean).join(' '));
-}
 function qimenBaziSnapshot(record){
-  return {sourceId:record.id,sourceName:qimenBaziRecordTitle(record),linkedAt:new Date().toISOString(),bazi:cloneQimenBazi(record.bazi)};
+  return {sourceModule:'bazi',sourceId:record.id,sourceName:record.bazi.person||'未命名',
+    linkedAt:new Date().toISOString(),bazi:cloneQimenBazi(record.bazi)};
+}
+function qimenBirthCalendar(){
+  return {ganzhi:GZ60,yi:XUN_SHOU_YI_MAP,xun:getXunShou,
+    yearAt:function(time){return BaziEngine.getFlowYearGZ(BaziEngine.getFlowYearNumber(time))},
+    used:function(birth){return BaziEngine.buildBirthTime({...birth.solarDate,...birth.clock},birth.location,
+      birth.timeBasis==='trueSolar',birth.useDaylightSaving).used}};
+}
+function qimenLinkedBirth(link){
+  if(!link)return null;
+  if(link.birth)return link.birth;
+  var b=link.bazi;
+  if(!b)return null;
+  return {person:b.person||'',savedYear:b.pillars?.year,solarDate:b.time?.input,
+    timeUnknown:b.time?.timeUnknown===true};
+}
+function qimenYearLife(data,type){
+  return QimenBirthLink.analyze(data,qimenLinkedBirth(data.linkedBazi),type,qimenBirthCalendar());
 }
 function qimenBaziLinkText(link){
-  if(!link||!link.bazi)return '未关联，纯奇门分析';
-  var b=link.bazi,p=b.pillars||{},who=b.person||link.sourceName||'问事人';
-  return '已关联：'+who+' · '+[p.year,p.month,p.day,p.hour].filter(Boolean).join('／')+'（本盘快照）';
+  var birth=qimenLinkedBirth(link);
+  if(!birth)return '未关联，纯奇门分析';
+  var value=QimenBirthLink.birthYear(birth,qimenBirthCalendar());
+  var year=value?.year?'年命 '+value.year:(value?.candidates?'立春交节，年命待核对':'年命待核对');
+  return '已关联：'+(birth.person||'未命名')+' · '+year+(birth.timeUnknown?' · 时辰未知':'')+'（本盘快照）';
+}
+function qimenProfileKey(module,id){
+  return module+':'+String(id);
 }
 function renderQimenBaziLink(){
   var select=document.getElementById('qimenBaziRecord'),label=document.getElementById('qimenBaziLinkLabel'),summary=document.getElementById('qimenBaziSummary');
   if(!select||!label||!summary)return;
-  var records=getQimenBaziRecords(),selected=qimenLinkedBazi&&qimenLinkedBazi.sourceId;
-  select.innerHTML='<option value="">不关联八字（纯奇门）</option>'+records.map(function(record){return '<option value="'+esc(record.id)+'">'+esc(qimenBaziRecordTitle(record))+'</option>'}).join('');
-  select.value=selected==null?'':String(selected);
-  if(select.value!==String(selected||''))select.value='';
+  var records=SharedBirthProfiles.people(localStorage),selected=qimenLinkedBazi?
+    qimenProfileKey(qimenLinkedBazi.sourceModule||'bazi',qimenLinkedBazi.sourceId):'';
+  select.innerHTML='<option value="">不关联八字（纯奇门）</option>'+records.map(function(profile){
+    return '<option value="'+esc(qimenProfileKey(profile.sourceModule,profile.sourceId))+'">'+
+      esc((profile.person||'未命名')+' · '+SharedBirthProfiles.civilText(profile)+(profile.sourceModule==='ziwei'?' · 来自紫微':''))+'</option>';
+  }).join('');
+  select.value=selected;
+  if(select.value!==selected)select.value='';
   label.textContent=qimenBaziLinkText(qimenLinkedBazi);
-  summary.textContent=qimenLinkedBazi&&qimenLinkedBazi.bazi?'此盘已冻结关联八字快照；以后编辑八字档案不会改写本盘和历史回答。':'不关联时，AI 仅按当前奇门盘分析。';
+  summary.textContent=qimenLinkedBirth(qimenLinkedBazi)?'关联资料保存为本盘快照，之后修改人物档案时本盘仍按这份快照显示。':'不关联时，AI 仅按当前奇门盘分析。';
 }
 function selectQimenBaziRecord(id){
   if(!id){clearQimenLinkedBazi();return}
-  var record=getQimenBaziRecords().find(function(item){return String(item.id)===String(id)});
-  if(!record){alert('找不到该八字档案，请重新选择。');renderQimenBaziLink();return}
-  qimenLinkedBazi=qimenBaziSnapshot(record);
+  var birth=SharedBirthProfiles.people(localStorage).find(function(item){return qimenProfileKey(item.sourceModule,item.sourceId)===id});
+  if(!birth){alert('找不到该人物档案，请重新选择。');renderQimenBaziLink();return}
+  var bazi=null;
+  if(!birth.timeUnknown){
+    var record=birth.sourceModule==='bazi'&&getQimenBaziRecords().find(function(item){return String(item.id)===birth.sourceId});
+    if(record)bazi=cloneQimenBazi(record.bazi);
+    else if(birth.timeBasis!=='trueSolar'||birth.location){
+      try{bazi=BaziEngine.createBaziProfile({gender:birth.gender==='female'?'女':'男',
+        input:{...birth.solarDate,...birth.clock},location:birth.location,useTrueSolar:birth.timeBasis==='trueSolar',
+        useDaylightSaving:birth.useDaylightSaving})}catch(error){/* 年命摘要保留待核对状态 */}
+    }
+  }
+  qimenLinkedBazi={sourceModule:birth.sourceModule,sourceId:birth.sourceId,linkedAt:new Date().toISOString(),birth:birth,bazi:bazi};
   renderQimenBaziLink();markPlateDirty();
 }
 function clearQimenLinkedBazi(){
@@ -329,7 +374,7 @@ function createQimenBaziProfile(event){
   var date=document.getElementById('qimenBaziDate').value,time=document.getElementById('qimenBaziTime').value,match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(date),clock=/^(\d{2}):(\d{2})$/.exec(time);
   if(!match||!clock||(document.getElementById('qimenBaziTrueSolar').checked&&!qimenBirthLocation)){alert('请填写有效的出生日期、时间；真太阳时须选择出生地。');return}
   var bazi=BaziEngine.createBaziProfile({person:document.getElementById('qimenBaziName').value.trim(),gender:document.getElementById('qimenBaziGender').value,input:{year:Number(match[1]),month:Number(match[2]),day:Number(match[3]),hour:Number(clock[1]),minute:Number(clock[2])},location:qimenBirthLocation,useTrueSolar:document.getElementById('qimenBaziTrueSolar').checked});
-  var records=getQimenBaziRecords(),now=Date.now(),record={id:now.toString(36),name:(bazi.person||'未命名')+' '+bazi.pillars.day+'日',createdAt:new Date(now).toLocaleString(),createdTs:now,updatedTs:now,bazi:bazi,aiHistory:[],luckSelection:null};
+  var records=getRecords(BAZI_RECORDS_STORAGE),now=Date.now(),record={id:now.toString(36),name:(bazi.person||'未命名')+' '+bazi.pillars.day+'日',createdAt:new Date(now).toLocaleString(),createdTs:now,updatedTs:now,bazi:bazi,aiHistory:[],luckSelection:null};
   records.unshift(record);if(!setRecords(BAZI_RECORDS_STORAGE,records))return;
   qimenLinkedBazi=qimenBaziSnapshot(record);
   document.getElementById('qimenBaziForm').hidden=true;
@@ -340,10 +385,13 @@ function qimenBaziLuckContext(bazi){
   var used=bazi.time&&bazi.time.used,start=BaziEngine.luckStartInfo(bazi),now={year:new Date().getFullYear(),month:new Date().getMonth()+1,day:new Date().getDate(),hour:new Date().getHours(),minute:new Date().getMinutes()},flowYear=BaziEngine.getFlowYearNumber(now),age=flowYear-(used?used.year:flowYear)+1,dir=BaziEngine.luckDirection(bazi),index=Math.max(0,Math.floor((age-start.startAge)/10)),monthIndex=GZ60.indexOf(bazi.pillars.month),luck=monthIndex>=0?GZ60[(monthIndex+dir*(index+1)+600)%60]:'';
   return '当前大运：'+(luck||'待定')+'（'+start.direction+'，'+start.startYear+'起运，约'+start.startAge+'岁）\n当前流年：'+flowYear+' '+BaziEngine.getFlowYearGZ(flowYear)+'。';
 }
-function buildQimenBaziContext(link){
-  if(!link||!link.bazi)return '';
+function buildQimenBaziContext(link,data,type){
+  var birth=qimenLinkedBirth(link);
+  if(!birth)return '';
+  var ageNote=data?qimenYearLife(data,type).text:'';
+  if(birth.timeUnknown||!link.bazi)return ageNote+'\n短期事项以当前奇门盘的日干、时干与参考用神为主。\n';
   var b=link.bazi,p=b.pillars||{},pattern=b.patternAnalysis&&b.patternAnalysis.primary||b.pattern||'格局参考',useful=b.useful||{},use=(useful.use||[]).join('、')||'待定',avoid=(useful.avoid||[]).join('、')||'待定';
-  return '关联问事人八字背景（仅作长期阶段与个人倾向的辅助）：\n四柱：'+[p.year,p.month,p.day,p.hour].filter(Boolean).join('／')+'；日主：'+(b.dayStem||'')+'（'+(b.dayElement||'')+'）；旺衰：'+(b.strength||'待定')+'；格局喜用：'+pattern+'，喜 '+use+'，慎 '+avoid+'。\n'+qimenBaziLuckContext(b)+'\n规则：当前事项、决策与短期应期必须以奇门盘为主；八字只补充较长期趋势与阶段背景，不得把两者混成确定结论。\n';
+  return ageNote+'\n关联问事人八字背景（仅作长期阶段与个人倾向的辅助）：\n四柱：'+[p.year,p.month,p.day,p.hour].filter(Boolean).join('／')+'；日主：'+(b.dayStem||'')+'（'+(b.dayElement||'')+'）；旺衰：'+(b.strength||'待定')+'；格局喜用：'+pattern+'，喜 '+use+'，慎 '+avoid+'。\n'+qimenBaziLuckContext(b)+'\n规则：当前事项、决策与短期应期必须以奇门盘为主；八字只补充较长期趋势与阶段背景，不得把两者混成确定结论。\n';
 }
 
 (function init(){
@@ -395,14 +443,16 @@ function switchCal(t){
 }
 function currentPlateInputFingerprint(){
   var t=getTimeInput();
+  var solar=document.getElementById('useTrueSolar').checked;
+  var longitude=solar?getLongitude():null;
   return JSON.stringify({
     calendar:currentCal,
     time:[t.year,t.month,t.day,t.hour,t.minute],
     gender:document.getElementById('gender').value,
     person:getPersonName(),
-    trueSolar:document.getElementById('useTrueSolar').checked,
-    longitude:Number(getLongitude()).toFixed(5),
-    location:qimenLocation,
+    trueSolar:solar,
+    longitude:longitude===null?null:longitude.toFixed(5),
+    location:solar?qimenLocation:null,
     linkedBazi:qimenLinkedBazi?cloneQimenBazi(qimenLinkedBazi):null
   });
 }
@@ -467,9 +517,19 @@ function equationOfTimeMinutes(y,m,d){
   var b=2*Math.PI*(n-81)/364;
   return 9.87*Math.sin(2*b)-7.53*Math.cos(b)-1.5*Math.sin(b);
 }
+function validQimenLongitude(value){
+  if(typeof value!=='number'&&(typeof value!=='string'||!value.trim()))return null;
+  var longitude=Number(value);
+  return Number.isFinite(longitude)&&Math.abs(longitude)<=180?longitude:null;
+}
 function getLongitude(){
-  var lon=parseFloat(document.getElementById('longitude').value);
-  return isNaN(lon)?103.99505:lon;
+  return validQimenLongitude(document.getElementById('longitude').value);
+}
+function explicitQimenLocation(value){
+  var lng=validQimenLongitude(value?.lng),name=typeof value?.name==='string'?value.name.trim():'';
+  if(lng===null||!name||name==='已保存地点'||name==='历史起局地点'||/[（(]默认[）)]/.test(name))return null;
+  var lat=typeof value.lat==='number'&&Number.isFinite(value.lat)&&Math.abs(value.lat)<=90?value.lat:null;
+  return {name:name,lng:lng,lat:lat};
 }
 function formatOffset(mins){
   var n=Math.round(mins),abs=Math.abs(n),h=Math.floor(abs/60),m=abs%60;
@@ -481,12 +541,16 @@ function addMinutesToInput(t,mins){
 }
 function getTrueSolarCorrection(t){
   if(!document.getElementById('useTrueSolar').checked)return 0;
-  return (getLongitude()-120)*4+equationOfTimeMinutes(t.year,t.month,t.day);
+  var longitude=getLongitude();
+  if(longitude===null||qimenHistoricalLocation)return null;
+  return (longitude-120)*4+equationOfTimeMinutes(t.year,t.month,t.day);
 }
 function getPaiPanTime(t){
   var correction=getTrueSolarCorrection(t);
+  if(correction===null)return null;
   var used=addMinutesToInput(t,correction);
-  return {input:t,used:used,correction:correction,enabled:document.getElementById('useTrueSolar').checked,longitude:getLongitude()};
+  var enabled=document.getElementById('useTrueSolar').checked;
+  return {input:t,used:used,correction:correction,enabled:enabled,longitude:enabled?getLongitude():null};
 }
 function formatTimeObj(t){
   return t.year+'-'+pad(t.month)+'-'+pad(t.day)+' '+pad(t.hour)+':'+pad(t.minute||0);
@@ -494,31 +558,72 @@ function formatTimeObj(t){
 function refreshSolarPreview(){
   var el=document.getElementById('solarPreview');
   if(!el)return;
-  var t=getTimeInput();
   if(!document.getElementById('useTrueSolar').checked){
-    el.textContent='未启用真太阳时';
+    el.textContent='';
     return;
   }
-  var pp=getPaiPanTime(t);
+  var pp=getPaiPanTime(getTimeInput());
+  if(!pp){
+    var oldLongitude=getLongitude();
+    el.textContent=(qimenHistoricalLocation&&oldLongitude!==null?'旧盘经度 '+oldLongitude.toFixed(5)+'。':'')+
+      '请先搜索选择地点或点击定位，以计算真太阳时。';
+    return;
+  }
   el.textContent='校正 '+formatOffset(pp.correction)+'，起盘用 '+pad(pp.used.hour)+':'+pad(pp.used.minute);
 }
 function loadSolarSettings(){
-  var savedLon=localStorage.getItem(LONGITUDE_STORAGE),lon=savedLon||'103.99505';
-  document.getElementById('useTrueSolar').checked=localStorage.getItem(TRUE_SOLAR_STORAGE)==='1';
-  document.getElementById('longitude').value=lon;
-  try{qimenLocation=JSON.parse(localStorage.getItem(LOCATION_STORAGE)||'null')}catch(e){qimenLocation=null}
-  if(!qimenLocation||Number(qimenLocation.lng)!==Number(lon))qimenLocation={name:savedLon?'已保存地点':'云南省 曲靖市 师宗县（默认）',lng:Number(lon),lat:null};
-  document.getElementById('eventLocationDisplay').textContent=qimenLocation.name;
+  try{
+    document.getElementById('useTrueSolar').checked=localStorage.getItem(TRUE_SOLAR_STORAGE)==='1';
+    try{qimenRememberedLocation=explicitQimenLocation(JSON.parse(localStorage.getItem(LOCATION_STORAGE)||'null'))}catch(e){qimenRememberedLocation=null}
+    if(!qimenRememberedLocation){
+      localStorage.removeItem(LOCATION_STORAGE);
+      localStorage.removeItem(LONGITUDE_STORAGE);
+    }
+  }catch(e){qimenRememberedLocation=null}
+  presentQimenLocation(qimenRememberedLocation);
+  syncQimenSolarFields();
 }
 function saveSolarSettings(){
-  localStorage.setItem(TRUE_SOLAR_STORAGE,document.getElementById('useTrueSolar').checked?'1':'0');
-  localStorage.setItem(LONGITUDE_STORAGE,String(getLongitude()));
-  if(qimenLocation)localStorage.setItem(LOCATION_STORAGE,JSON.stringify(qimenLocation));
+  try{
+    localStorage.setItem(TRUE_SOLAR_STORAGE,document.getElementById('useTrueSolar').checked?'1':'0');
+    if(qimenRememberedLocation){
+      localStorage.setItem(LOCATION_STORAGE,JSON.stringify(qimenRememberedLocation));
+      localStorage.setItem(LONGITUDE_STORAGE,String(qimenRememberedLocation.lng));
+    }
+  }catch(e){/* 起局仍可使用本次明确选择的地点 */}
+}
+function presentQimenLocation(location){
+  qimenLocation=location;
+  document.getElementById('longitude').value=location?String(location.lng):'';
+  document.getElementById('eventLocationDisplay').textContent=location?.name||'请选择起局地点（省 / 市 / 县区）';
+}
+function setQimenLocationPanel(open){
+  document.getElementById('eventLocationPanel').hidden=!open;
+  document.getElementById('eventLocationDisplay').setAttribute('aria-expanded',String(open));
+  if(open){
+    renderQimenLocations();
+    var search=document.getElementById('eventLocationSearch');
+    search.focus({preventScroll:true});
+    var bounds=search.getBoundingClientRect();
+    if(bounds.top<0||bounds.bottom>window.innerHeight)search.scrollIntoView({block:'center',behavior:'instant'});
+  }
+}
+function syncQimenSolarFields(){
+  var enabled=document.getElementById('useTrueSolar').checked;
+  document.getElementById('qimenSolarFields').hidden=!enabled;
+  if(!enabled)setQimenLocationPanel(false);
+}
+function changeQimenSolarMode(){
+  qimenLocationRequest++;
+  qimenHistoricalLocation=false;
+  presentQimenLocation(qimenRememberedLocation);
+  syncQimenSolarFields();
+  saveSolarSettings();
+  refreshSolarPreview();
+  markPlateDirty();
 }
 function toggleQimenLocationPanel(){
-  var panel=document.getElementById('eventLocationPanel');panel.hidden=!panel.hidden;
-  document.getElementById('eventLocationDisplay').setAttribute('aria-expanded',String(!panel.hidden));
-  if(!panel.hidden){renderQimenLocations();document.getElementById('eventLocationSearch').focus()}
+  if(document.getElementById('useTrueSolar').checked)setQimenLocationPanel(document.getElementById('eventLocationPanel').hidden);
 }
 function renderQimenLocations(kind){
   var birth=kind==='birth',prefix=birth?'qimenBaziLocation':'eventLocation';
@@ -533,18 +638,35 @@ function selectQimenLocation(index,kind){
   setQimenLocation(loc);
 }
 function setQimenLocation(loc){
-  qimenLocation=loc;document.getElementById('longitude').value=loc.lng;
-  document.getElementById('eventLocationDisplay').textContent=loc.name;
-  document.getElementById('eventLocationPanel').hidden=true;
-  document.getElementById('eventLocationDisplay').setAttribute('aria-expanded','false');
+  var location=explicitQimenLocation(loc);
+  if(!location||!document.getElementById('useTrueSolar').checked)return false;
+  qimenLocationRequest++;
+  qimenHistoricalLocation=false;
+  qimenRememberedLocation=location;
+  presentQimenLocation(location);
+  setQimenLocationPanel(false);
+  document.getElementById('eventLocationDisplay').focus({preventScroll:true});
   saveSolarSettings();refreshSolarPreview();markPlateDirty();
+  return true;
 }
 function useBrowserLocation(){
-  if(!navigator.geolocation){alert('当前浏览器不支持定位。');return}
+  if(!document.getElementById('useTrueSolar').checked)return;
+  var request=++qimenLocationRequest;
+  var preview=document.getElementById('solarPreview');
+  function current(){return request===qimenLocationRequest&&document.getElementById('useTrueSolar').checked}
+  function fail(){
+    if(!current())return;
+    preview.textContent='暂时无法定位，请搜索并选择起局地点。';
+    setQimenLocationPanel(true);
+  }
+  if(!navigator.geolocation){fail();return}
+  preview.textContent='正在定位…';
   navigator.geolocation.getCurrentPosition(function(pos){
+    if(!current())return;
+    if(validQimenLongitude(pos.coords.longitude)===null){fail();return}
     var nearby=ChinaLocations.nearest(pos.coords.longitude,pos.coords.latitude);
     setQimenLocation({name:nearby?nearby.name+'（当前位置）':'当前位置',lng:pos.coords.longitude,lat:pos.coords.latitude});
-  },function(err){alert('定位失败：'+err.message+'。请搜索并选择事情发生地或此刻所在地。')},{enableHighAccuracy:true,timeout:8000,maximumAge:600000});
+  },fail,{enableHighAccuracy:true,timeout:8000,maximumAge:600000});
 }
 
 function esc(v){
@@ -696,10 +818,11 @@ function getRiskWarnings(data,note){
 function renderAssistInfo(data,note){
   if(!data)return '';
   var type=getQuestionType(),dm=findDayMasterPalace(data),risks=getRiskWarnings(data,note);
-  var hints=getUseGodHints(type);
+  var hints=getUseGodHints(type),yearLife=qimenYearLife(data,type).text;
   return '<div class="mini-section"><strong>盘面摘要</strong><div class="detail">日主 '+data.riZhu+' 落 '+getPalaceLabel(dm)+'；值符 '+data.juInfo.zhiFu+'；值使 '+data.juInfo.zhiShi+'门；旬空 '+data.kongWang.join(' ')+'；马星 '+data.maXing+'。</div></div>'+
     '<div class="mini-section"><strong>'+getQuestionTypeLabel(type)+'用神提示</strong><div class="hint-tags">'+hints.map(function(x){return '<span class="hint-tag">'+x+'</span>'}).join('')+'</div></div>'+
-    (risks.length?'<div class="mini-section"><strong>风险提醒</strong><div class="detail">'+risks.join('；')+'。</div></div>':'');
+    (yearLife?'<div class="mini-section qm-year-life"><strong>关联年命落宫</strong><div class="detail">'+esc(yearLife)+'</div></div>':'')+
+    (risks.length?'<div class="mini-section"><strong>值得留意</strong><div class="detail">'+risks.join('；')+'。</div></div>':'');
 }
 function refreshAssistInfo(){
   if(!plateData)return;
@@ -744,6 +867,7 @@ function buildBoard(){
       '<span class="p-ma"></span>'+
       '<span class="p-spirit"></span>'+
       '<span class="p-kong"></span>'+
+      '<span class="p-ming" aria-hidden="true"></span>'+
       '<span class="p-jigan"></span>'+
       '<span class="p-star"></span>'+
       '<span class="p-yingan"></span>'+
@@ -759,7 +883,22 @@ function buildBoard(){
   board.appendChild(tip);
 }
 
+function requireQimenLocation(){
+  if(!document.getElementById('useTrueSolar').checked||(!qimenHistoricalLocation&&getLongitude()!==null))return true;
+  syncQimenSolarFields();
+  document.getElementById('solarPreview').textContent='请先搜索选择地点或点击定位，也可以取消勾选真太阳时后起盘。';
+  setQimenLocationPanel(true);
+  return false;
+}
+
+function requestQimenCast(now){
+  if(!requireQimenLocation())return false;
+  if(now)useCurrentTime();
+  doPaiPan();
+}
+
 function doPaiPan(opts){
+  if(!requireQimenLocation())return false;
   opts=opts||{};
   qimenAiRequestSeq++;
   clearQimenAiPending();
@@ -767,7 +906,7 @@ function doPaiPan(opts){
   var pt=getPaiPanTime(t);
   plateData=paiPan(pt.used.year,pt.used.month,pt.used.day,pt.used.hour,pt.used.minute);
   plateData.inputTime=pt.input;
-  plateData.trueSolar={enabled:pt.enabled,longitude:pt.longitude,correction:pt.correction,location:qimenLocation};
+  plateData.trueSolar={enabled:pt.enabled,longitude:pt.longitude,correction:pt.correction,location:pt.enabled?qimenLocation:null};
   plateData.personName=getPersonName();
   plateData.gender=document.getElementById('gender').value;
   plateData.currentCal=currentCal;
@@ -795,12 +934,15 @@ function doPaiPan(opts){
 function renderPlate(data){
   var tip=document.querySelector('.board-empty-tip');
   if(tip)tip.hidden=true;
+  var yearLife=qimenYearLife(data,getQuestionType());
   for(var g=1;g<=9;g++){
     var o=data.gongs[g],p=document.getElementById('p'+g);
     if(!p)continue;
-    p.title=palaceTitle(g,o);
+    var hasYearLife=yearLife.sky.includes(g);
+    p.title=palaceTitle(g,o)+(hasYearLife?'，天盘年命落宫':'');
     p.setAttribute('role','button');
-    p.setAttribute('aria-label',palaceTitle(g,o));
+    p.setAttribute('aria-label',p.title);
+    p.querySelector('.p-ming').textContent=hasYearLife?'命':'';
     p.querySelector('.p-ma').textContent=o.maXing?'🐴':'';
     p.querySelector('.p-spirit').textContent=o.spirit||'';
     p.querySelector('.p-kong').textContent=o.kongWang?'○':'';
@@ -866,17 +1008,77 @@ function renderPlate(data){
   }
 }
 
+var QM_TERM_HELP={
+  休门:'适合休整、沟通或等条件齐备。',生门:'常用来观察资源、增长与恢复。',伤门:'事情较耗力，适合先查清卡点。',
+  杜门:'消息或手续暂时受限，先补信息。',景门:'关乎表达、消息与外在呈现。',死门:'提示停顿或收尾，宜放慢并核对条件。',
+  惊门:'变化或沟通容易让人分心，先把重要事实问清。',开门:'可观察开放的机会和可推进的步骤。',
+  天蓬:'多看流动与变通，行事宜看清条件。',天芮:'提示关注负担或需要照料的环节。',天冲:'表示行动快，适合先分清轻重。',天辅:'多看协助、学习和准备。',
+  天禽:'偏向居中协调，常随天芮同宫。',天心:'偏向分析、统筹和判断。',天柱:'多看表达、压力或意见分歧。',天任:'偏向稳扎稳打和承担。',天英:'多看表达、关注度和节奏。',
+  值符:'代表局中较显眼的主导力量。',螣蛇:'提示细节容易绕，逐项厘清。',太阴:'偏向细致、低调积累。',六合:'提示合作、联络或事情黏连。',
+  白虎:'提示压力或做事力度较强，先照顾节奏。',玄武:'提示信息可能不完整，核对后再决定。',九地:'偏向稳固、慢进。',九天:'偏向扩展与较快的行动。',
+  门迫:'门与所在宫的作用不顺，先找条件卡在哪里。',击刑:'对应的干受牵制，表示推进较费力。',入墓:'对应的干暂时难发挥，可等条件变化。',
+  旬空:'也叫空亡，提示相关条件暂未落实。',马星:'表示走动、迁移或变化的线索。',
+  天盘干:'看主动变化、当下行动的一面。',地盘干:'看原有基础和相对稳定的一面。',隐干:'补看尚未显露或暗中牵动的因素。'
+};
+function qimenTerm(term,label){
+  return '<button class="qm-help-term" type="button" data-qm-term="'+esc(term)+'">'+esc(label||term)+'</button>';
+}
+function qimenMarkTerm(mark){
+  var term=mark.match(/旬空|马星|门迫|击刑|入墓/);
+  return term?qimenTerm(term[0],mark):'<span class="mark-tag">'+esc(mark)+'</span>';
+}
+var qimenGlossaryTrigger;
+document.addEventListener('click',function(event){
+  var button=event.target.closest?.('[data-qm-term]');
+  if(!button)return;
+  event.stopPropagation();
+  var term=button.dataset.qmTerm;
+  qimenGlossaryTrigger=button;
+  document.getElementById('qmTermTitle').textContent=term;
+  document.getElementById('qmTermText').textContent=QM_TERM_HELP[term]||'这是用来描述本宫状态的传统术语，可结合宫位和实际情况一起理解。';
+  document.getElementById('qmTermDialog').showModal();
+},true);
+document.getElementById('qmTermDialog').addEventListener('close',function(){
+  if(qimenGlossaryTrigger?.isConnected)qimenGlossaryTrigger.focus();
+});
+function qimenPalacePlain(o){
+  var cautious=o.menPo||o.jiXingTian||o.jiXingDi||o.ruMuTian||o.ruMuDi||
+    /^(伤|死|惊)$/.test(o.door)||/白虎|玄武/.test(o.spirit)||/天芮/.test(o.star);
+  var plain=cautious?'这里有些条件需要确认，适合先找卡点，再决定推进速度。':
+    (o.kongWang?'眼下有些条件还没落实，可以先观察，等信息齐一点。':
+      (/^(开|生|休)$/.test(o.door)?'这个位置有可利用的条件，可以从眼前能落实的一步开始。':'先看清目前的条件，再决定何时推进。'));
+  return plain+(o.maXing?' 事情也有变化或走动的迹象。':'');
+}
 function renderPalaceFocus(data,num){
   if(!data||!num)return '';
   var o=data.gongs[num];
   var dirs=['','坎','坤','震','巽','中','乾','兑','艮','离'];
   var marks=getPalaceMarks(o);
+  var title=[o.door&&qimenTerm(o.door+'门'),...(o.star||'').split(',').filter(Boolean).map(function(star){return qimenTerm(star)}),
+    o.spirit&&qimenTerm(o.spirit)].filter(Boolean).join(' · ');
   return '<div class="side-focus">'+
-    '<div class="focus-title">第'+num+'宫（'+dirs[num]+'·'+o.wuxing+'） '+(o.door?o.door+'门':'')+' · '+(o.star==='天芮,天禽'?'芮禽':(o.star||''))+' · '+(o.spirit||'')+'</div>'+
-    '<div class="focus-line">天盘：<strong style="color:#a8352a">'+(o.tianPan||'空')+'</strong>　地盘：<strong style="color:#2f6b52">'+palaceStemText(num,o)+'</strong>'+(o.yinGan?'　隐干：'+o.yinGan:'')+'</div>'+
+    '<div class="focus-title">第'+num+'宫（'+dirs[num]+'·'+o.wuxing+'） '+title+'</div>'+
+    '<p class="qm-focus-plain">'+qimenPalacePlain(o)+'</p>'+
+    '<div class="focus-line">'+qimenTerm('天盘干')+'：<strong style="color:#a8352a">'+(o.tianPan||'空')+'</strong>　'+qimenTerm('地盘干')+'：<strong style="color:#2f6b52">'+palaceStemText(num,o)+'</strong>'+(o.yinGan?'　'+qimenTerm('隐干')+'：'+o.yinGan:'')+'</div>'+
     '<div class="focus-line">长生：天盘 '+(o.changShengTian||'-')+' / 地盘 '+(o.changShengDi||'-')+'</div>'+
-    (marks.length?'<div class="mark-tags">'+marks.map(function(m){return '<span class="mark-tag">'+m+'</span>'}).join('')+'</div>':'')+
+    (marks.length?'<div class="mark-tags">'+marks.map(qimenMarkTerm).join('')+'</div>':'')+
   '</div>';
+}
+
+function renderQimenPalaceDemo(){
+  return '<figure class="qm-demo-figure" aria-labelledby="qmPalaceDemoTitle">'+
+    '<h4 id="qmPalaceDemoTitle">单宫位置示例</h4>'+
+    '<div class="qm-palace-demo" role="img" aria-label="乾六宫示例。上方八神，左侧隐干，中心九星，右侧天盘干，下方八门，右下地盘干。">'+
+      '<span class="palace-dir">乾</span><span class="p-ma">马</span><span class="p-spirit">八神</span><span class="p-kong">空</span>'+
+      '<span class="p-star">九星</span><span class="p-yingan">隐干</span><span class="p-heaven"><span class="cs">长生</span><span class="stem">天盘干</span></span>'+
+      '<span class="p-ming">命</span><span class="p-num">⑥</span><span class="p-door">八门</span>'+
+      '<span class="p-earth"><span class="cs">长生</span><span class="stem">地盘干</span></span>'+
+    '</div><figcaption>天盘干（上红）看主动变化，地盘干（下白）看原有基础，隐干（左灰）看暗藏因素。角落标有马星、旬空和天盘年命「命」。</figcaption></figure>';
+}
+
+function formatQimenLongitude(value,digits){
+  var longitude=validQimenLongitude(value);
+  return longitude===null?'经度未记录':(longitude<0?'西经 ':'东经 ')+Math.abs(longitude).toFixed(digits)+'°';
 }
 
 function renderSidePanel(data,focusNum){
@@ -887,7 +1089,7 @@ function renderSidePanel(data,focusNum){
     '<div class="info-row"><span class="info-label">性别</span><span class="info-value">'+(data.gender||document.getElementById('gender').value)+'</span></div>'+
     (data.trueSolar&&data.trueSolar.enabled?'<div class="info-row"><span class="info-label">输入时间</span><span class="info-value">'+formatTimeObj(data.inputTime)+'</span></div>':'')+
     '<div class="info-row"><span class="info-label">'+(data.trueSolar&&data.trueSolar.enabled?'起盘用时':'阳历时间')+'</span><span class="info-value">'+data.solarTime.year+'-'+pad(data.solarTime.month)+'-'+pad(data.solarTime.day)+' '+pad(data.solarTime.hour)+':'+pad(data.solarTime.minute||0)+'</span></div>'+
-    (data.trueSolar&&data.trueSolar.enabled?'<div class="info-row"><span class="info-label">真太阳时</span><span class="info-value">东经 '+Number(data.trueSolar.longitude).toFixed(3)+'° · '+formatOffset(data.trueSolar.correction)+'</span></div>':'')+
+    (data.trueSolar&&data.trueSolar.enabled?'<div class="info-row"><span class="info-label">真太阳时</span><span class="info-value">'+formatQimenLongitude(data.trueSolar.longitude,3)+' · '+formatOffset(data.trueSolar.correction)+'</span></div>':'')+
     '<div class="info-row"><span class="info-label">问事人八字</span><span class="info-value">'+esc(data.linkedBazi?qimenBaziLinkText(data.linkedBazi):'未关联')+'</span></div>'+
     '<div class="info-row"><span class="info-label">阴历时间</span><span class="info-value">'+gz.year+'年 '+gz.month+'月 '+gz.day+'日 '+gz.hour+'时</span></div>'+
     '<table class="gz-table"><tr><th>年柱</th><th>月柱</th><th>日柱</th><th>时柱</th></tr>'+
@@ -910,7 +1112,8 @@ function renderSidePanel(data,focusNum){
       '<div class="legend-item"><span class="legend-dot" style="background:#9a6fd0"></span> 击刑+入墓</div>'+
       '<div class="legend-item"><span class="qm-badge qm-badge-kong">空</span> 空亡</div>'+
       '<div class="legend-item"><span class="qm-badge qm-badge-ma">马</span> 马星</div>'+
-      '<div class="legend-item"><span class="qm-rizhu-sample">干</span> 日主方框</div></div>';
+      '<div class="legend-item"><span class="qm-rizhu-sample">干</span> 日主方框</div>'+
+      '<div class="legend-item"><span class="qm-ming-sample">命</span> 天盘年命</div></div>'+renderQimenPalaceDemo();
 }
 
 function pad(n){var m=n||0;return(m<10?'0':'')+m}
@@ -924,13 +1127,14 @@ function buildPlateText(data){
   if(person)lines.push('姓名/标记：'+person);
   if(data.trueSolar&&data.trueSolar.enabled){
     lines.push('输入时间：'+formatTimeObj(data.inputTime));
-    lines.push('真太阳时：东经 '+Number(data.trueSolar.longitude).toFixed(5)+'°，校正 '+formatOffset(data.trueSolar.correction));
+    lines.push('真太阳时：'+formatQimenLongitude(data.trueSolar.longitude,5)+'，校正 '+formatOffset(data.trueSolar.correction));
     lines.push('起盘用时：'+formatTimeObj(data.solarTime));
   }else{
     lines.push('时间：'+data.solarTime.year+'-'+pad(data.solarTime.month)+'-'+pad(data.solarTime.day)+' '+pad(data.solarTime.hour)+':'+pad(data.solarTime.minute||0));
   }
   lines.push('四柱：'+data.ganzhi.year+'年 '+data.ganzhi.month+'月 '+data.ganzhi.day+'日 '+data.ganzhi.hour+'时');
-  if(data.linkedBazi&&data.linkedBazi.bazi)lines.push('关联问事人八字（快照）：'+qimenBaziLinkText(data.linkedBazi));
+  var yearLife=qimenYearLife(data,getQuestionType()).text;
+  if(yearLife)lines.push('关联年命（快照）：'+yearLife);
   lines.push('局式：'+data.juInfo.juShi+'，'+data.juInfo.jieQi+' '+data.juInfo.yuan+'，'+data.juInfo.dun+'遁'+data.juInfo.ju+'局');
   lines.push('旬首：'+data.juInfo.xunShou+data.juInfo.xunShouYi+'；值符：'+data.juInfo.zhiFu+'；值使：'+data.juInfo.zhiShi+'门');
   lines.push('旬空：'+data.kongWang.join(' ')+'；马星：'+data.maXing+'；日主：'+data.riZhu);
@@ -1035,7 +1239,7 @@ async function analyzeWithAI(){
     palaces:'请逐宫细断，重点分析相关用神宫、日主宫、值符值使宫。',
     timing:'请重点看应期、时间窗口、动象和触发条件。'
   };
-  var prompt='你是奇门遁甲专家，请结合全盘信息综合分析用户的问题。\n重要规则：日主/用神落宫=天盘干为日主的宫位（不是地盘干）。\n本盘原始问事：'+originalQuestion+'\n本次问题：'+question+'\n问事类型：'+getQuestionTypeLabel(qType)+'；重点用神提示：'+getUseGodHints(qType).join('、')+'；分析模式：'+getAiModeLabel(aiMode)+'。\n求测人性别：'+gender+'\n局式：'+plateData.juInfo.juShi+'，'+plateData.juInfo.jieQi+' '+plateData.juInfo.yuan+'，旬首'+plateData.juInfo.xunShou+plateData.juInfo.xunShouYi+'，值符'+plateData.juInfo.zhiFu+'，值使'+plateData.juInfo.zhiShi+'门\n八字：'+plateData.ganzhi.year+'年 '+plateData.ganzhi.month+'月 '+plateData.ganzhi.day+'日 '+plateData.ganzhi.hour+'时，日主'+plateData.riZhu+'\n旬空：'+plateData.kongWang.join(' ')+' 马星：'+plateData.maXing+'\n风险提醒：'+getRiskWarnings(plateData,getJieQiNote(plateData.solarTime)).join('；')+'\n\n'+buildQimenBaziContext(plateData.linkedBazi)+'\n全盘信息：\n'+plateInfo+'\n'+(modeGuide[aiMode]||modeGuide.brief);
+  var prompt='你是奇门遁甲专家，请结合全盘信息综合分析用户的问题。\n重要规则：日主/用神落宫=天盘干为日主的宫位（不是地盘干）。\n本盘原始问事：'+originalQuestion+'\n本次问题：'+question+'\n问事类型：'+getQuestionTypeLabel(qType)+'；重点用神提示：'+getUseGodHints(qType).join('、')+'；分析模式：'+getAiModeLabel(aiMode)+'。\n求测人性别：'+gender+'\n局式：'+plateData.juInfo.juShi+'，'+plateData.juInfo.jieQi+' '+plateData.juInfo.yuan+'，旬首'+plateData.juInfo.xunShou+plateData.juInfo.xunShouYi+'，值符'+plateData.juInfo.zhiFu+'，值使'+plateData.juInfo.zhiShi+'门\n八字：'+plateData.ganzhi.year+'年 '+plateData.ganzhi.month+'月 '+plateData.ganzhi.day+'日 '+plateData.ganzhi.hour+'时，日主'+plateData.riZhu+'\n旬空：'+plateData.kongWang.join(' ')+' 马星：'+plateData.maXing+'\n风险提醒：'+getRiskWarnings(plateData,getJieQiNote(plateData.solarTime)).join('；')+'\n\n'+buildQimenBaziContext(plateData.linkedBazi,plateData,qType)+'\n全盘信息：\n'+plateInfo+'\n'+(modeGuide[aiMode]||modeGuide.brief);
   var systemPrompt='你是专业的奇门遁甲分析师。一个奇门盘只回答同一件事的连续追问。若“本次问题”不是围绕“本盘原始问事”的同一人、同一事、同一决策、同一关系或同一问题延伸，只回复：一个盘只能问同一件事。请重新起盘或回到原问题继续问。\n奇门是当前问题、决策与短期应期的主依据；如有提供问事人八字，八字只能补充长期趋势、所处阶段与个人倾向，不能替代奇门或混成确定结论。\n若属于同一件事，请根据问事类型、用户问题和所选分析模式自然组织回答，不要套用固定四段模板，也不要强制使用“用神落宫、全盘格局、关键宫位、综合建议”这些标题。需要详断时可以分段，需要简断或只看结论时直接给结论和关键依据。每段之间空一行，不用markdown符号。完成内部思考后，必须输出面向用户的最终解读正文。';
   var messages=[{role:'system',content:systemPrompt}];
   for(var i=0;i<aiHistory.length;i++){
@@ -1264,6 +1468,7 @@ function loadHistory(id,kind){
   var hist=getRecords(kind==='auto'?AUTO_HISTORY_STORAGE:SAVED_HISTORY_STORAGE);
   var item=hist.find(function(h){return h.id===id});
   if(!item)return;
+  qimenLocationRequest++;
   qimenAiRequestSeq++;
   clearQimenAiPending();
   plateData=item.data;
@@ -1283,14 +1488,15 @@ function loadHistory(id,kind){
   document.getElementById('tabSolar').classList.toggle('active',currentCal==='solar');
   document.getElementById('tabLunar').classList.toggle('active',currentCal==='lunar');
   selectedPalace=null;
-  setControlsFromTime(plateData.inputTime||plateData.solarTime);
-  var ts=plateData.trueSolar||{enabled:false,longitude:getLongitude()};
+  var ts=plateData.trueSolar||{};
   document.getElementById('useTrueSolar').checked=!!ts.enabled;
-  document.getElementById('longitude').value=ts.longitude==null?getLongitude():ts.longitude;
-  qimenLocation=ts.location||{name:'已保存地点',lng:getLongitude(),lat:null};
-  document.getElementById('eventLocationDisplay').textContent=qimenLocation.name;
-  saveSolarSettings();
-  refreshSolarPreview();
+  var historicLongitude=validQimenLongitude(ts.longitude),historicLocation=explicitQimenLocation(ts.location);
+  qimenHistoricalLocation=!!ts.enabled&&(!historicLocation||historicLocation.lng!==historicLongitude);
+  presentQimenLocation(ts.enabled?(qimenHistoricalLocation?
+    (historicLongitude===null?null:{name:'历史起局地点',lng:historicLongitude,lat:null}):historicLocation):qimenRememberedLocation);
+  setQimenLocationPanel(false);
+  syncQimenSolarFields();
+  setControlsFromTime(plateData.inputTime||plateData.solarTime);
   renderQimenBaziLink();
   renderPlate(plateData);
   renderSidePanel(plateData);

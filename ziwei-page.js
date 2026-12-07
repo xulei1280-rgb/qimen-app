@@ -311,13 +311,42 @@
       lat: location.lat == null ? null : Number(location.lat),
     } : null;
     elements.longitude.value = state.selectedLocation ? String(state.selectedLocation.lng) : "";
-    elements.birthLocationDisplay.textContent = state.selectedLocation?.name || "尚未选择";
-    elements.birthLocationCoord.textContent = locationCoordText(state.selectedLocation);
+    renderBirthLocationLabel();
     elements.locationPanel.hidden = true;
     elements.locationTrigger.setAttribute("aria-expanded", "false");
+    if (markDirty && state.selectedLocation && window.SharedBirthProfiles) {
+      window.SharedBirthProfiles.rememberLocation(localStorage, state.selectedLocation);
+    }
+    renderRecentLocation();
     renderLocations();
     refreshSolarPreview();
     if (markDirty) markBirthDirty();
+  }
+
+  function renderBirthLocationLabel() {
+    const place = state.selectedLocation;
+    elements.birthLocationDisplay.textContent = place?.name || (state.snapshot ? "尚未选择" : "请选择出生地（省 / 市 / 县区）");
+    elements.birthLocationDisplay.classList.toggle("zw-location-placeholder", !place);
+    elements.birthLocationCoord.textContent = locationCoordText(place);
+    elements.birthLocationCoord.hidden = !place && !state.snapshot;
+  }
+
+  function renderRecentLocation() {
+    const button = $("zwRecentLocation");
+    if (!button || !window.SharedBirthProfiles) return;
+    const recent = state.selectedLocation ? null : window.SharedBirthProfiles.recentLocation(localStorage, LOCATIONS);
+    button.hidden = !recent;
+    button.textContent = recent ? `使用上次地点：${recent.name}` : "";
+  }
+
+  function syncUnknownTime() {
+    const unknown = Boolean($("zwBirthTimeUnknown")?.checked);
+    for (const id of ["birthHour", "birthMinute", "zwBuildBirth"]) $(id).disabled = unknown;
+    $("zwUnknownNotice").hidden = !unknown;
+    if (unknown && state.pendingBirthInput) {
+      state.pendingBirthInput = null;
+      if (elements.timeConfirmDialog.open) elements.timeConfirmDialog.close();
+    }
   }
 
   function renderLocations() {
@@ -354,6 +383,13 @@
 
   function refreshSolarPreview() {
     const option = $("useDaylightSaving"), panel = $("daylightSavingPreview");
+    if ($("zwBirthTimeUnknown")?.checked) {
+      option.disabled = true;
+      panel.hidden = true;
+      elements.solarPreview.className = "solar-preview";
+      elements.solarPreview.textContent = "补充出生时辰后即可核对校时。";
+      return;
+    }
     try {
       const input = collectBirthInput(true);
       const original = engine.getInputClock(input);
@@ -420,8 +456,8 @@
 
   function markBirthDirty() {
     syncConditionalFields();
-    if (!state.snapshot) return;
     state.dirtyBirth = true;
+    if (!state.snapshot) return;
     elements.inputState.textContent = "输入已修改；当前仍显示上一次命盘，请重新点击排盘。";
     elements.inputState.className = "input-state dirty";
   }
@@ -448,9 +484,21 @@
 
   function buildFromForm(confirmedTimeShift) {
     if (aiBusy()) return;
-    const input = collectBirthInput(confirmedTimeShift);
+    if ($("zwBirthTimeUnknown")?.checked) {
+      syncUnknownTime();
+      $("zwBirthTimeUnknown").focus();
+      return;
+    }
+    let input;
     try {
-      if (input.timeBasis === "trueSolar" && !state.selectedLocation) throw new Error("请选择出生地点后再使用真太阳时排盘。");
+      input = collectBirthInput(confirmedTimeShift);
+      if (input.timeBasis === "trueSolar" && !state.selectedLocation) {
+        elements.locationPanel.hidden = false;
+        elements.locationTrigger.setAttribute("aria-expanded", "true");
+        renderLocations();
+        elements.locationSearch.focus();
+        throw new Error("请选择出生地点后再使用真太阳时排盘。");
+      }
       const snapshot = engine.buildNatal(input);
       const existing = currentRecord();
       const changed = existing && birthInputFingerprint(existing.natalSnapshot.input) !== birthInputFingerprint(snapshot.input);
@@ -595,6 +643,7 @@
   function renderSnapshot() {
     const snapshot = state.snapshot;
     elements.emptyState.hidden = true;
+    showHomePanel("birth", true);
     elements.chartPanel.hidden = false;
     elements.detailSection.hidden = false;
     elements.lowerSection.hidden = false;
@@ -680,8 +729,24 @@
     const palace = state.snapshot.natal.palaces[state.selectedPalaceIndex];
     const allAuxiliary = [...palace.minorStars, ...palace.adjectiveStars];
     const relations = palaceRelations(state.snapshot.natal.palaces, state.selectedPalaceIndex);
+    const topics = { 命宫:"自身的性情与行事方式", 兄弟:"手足与同辈互动", 夫妻:"亲密关系中的相处", 子女:"子女、创作与付出",
+      财帛:"资源的获得与安排", 疾厄:"身体感受与生活节奏", 迁移:"外出时的处境与适应", 仆役:"朋友与合作", 交友:"朋友与合作",
+      官禄:"工作角色和做事方式", 田宅:"居住环境与安顿", 福德:"休息和内在感受", 父母:"长辈及其支持" };
+    const traits = { 紫微:"统筹", 天机:"思考与变通", 太阳:"主动表达", 武曲:"务实执行", 天同:"寻求缓和", 廉贞:"重视界线",
+      天府:"维持稳定", 太阴:"细致观察", 贪狼:"尝试与探索", 巨门:"沟通与辨析", 天相:"协调分工", 天梁:"照应和解决问题", 七杀:"果断行动", 破军:"调整和更新" };
+    const mainTraits = palace.majorStars.map(star => traits[star.name]).filter(Boolean);
+    const opposite = palaceDisplayName(relations.opposite.name);
+    const stars = [...palace.majorStars, ...allAuxiliary];
+    const changes = stars.filter(star => star.mutagen).map(star => star.name+"化"+star.mutagen);
+    const tensions = stars.filter(star => star.type === "tough").map(star => star.name);
+    const plain = `这宫主要看${topics[palace.name] || topics[palaceDisplayName(palace.name)] || "生活中的这一面"}。` +
+      (palace.majorStars.length ? `主星常从${mainTraits.join("、") || "行事特点"}这一面来理解。` :
+        `本宫没有主星，可结合对宫${opposite}的主星一起读。`) +
+      (changes.length ? `可留意${changes.join("、")}提示的变化。` : "") +
+      (tensions.length ? `${tensions.join("、")}提示有些环节较费力，可多留一点准备时间。` : "");
     elements.palaceDetail.innerHTML = `
       <p><strong>${escapeHtml(palaceDisplayName(palace.name))} · ${escapeHtml(palace.heavenlyStem + palace.earthlyBranch)}</strong>${palace.isBodyPalace ? " · 身宫所在" : ""}</p>
+      <p class="zw-palace-plain">${escapeHtml(plain)}</p>
       <div class="detail-block"><strong>三方四正</strong><div class="relation-detail">
         <div class="relation-target"><small>本宫</small><strong>${escapeHtml(palaceDisplayName(relations.target.name))} · ${escapeHtml(relations.target.earthlyBranch)}</strong></div>
         <div class="relation-opposite"><small>对宫</small><strong>${escapeHtml(palaceDisplayName(relations.opposite.name))} · ${escapeHtml(relations.opposite.earthlyBranch)}</strong></div>
@@ -689,8 +754,11 @@
         <div class="relation-career"><small>官禄位</small><strong>${escapeHtml(palaceDisplayName(relations.career.name))} · ${escapeHtml(relations.career.earthlyBranch)}</strong></div>
       </div></div>
       <div class="detail-block"><strong>十四主星</strong><div class="detail-stars">${palace.majorStars.length ? palace.majorStars.map(starDetailMarkup).join("") : "空宫"}</div></div>
-      <div class="detail-block"><strong>辅星与杂曜</strong><div class="detail-stars">${allAuxiliary.length ? allAuxiliary.map(starDetailMarkup).join("") : "无"}</div></div>
-      <div class="detail-block"><strong>运限与神煞</strong><p>大限 ${palace.decadal.range[0]}–${palace.decadal.range[1]} 虚岁 · ${escapeHtml(palace.decadal.heavenlyStem + palace.decadal.earthlyBranch)}；小限 ${escapeHtml((palace.ages || []).join("、") || "—")}；长生 ${escapeHtml(palace.changsheng12 || "—")}；博士十二神 ${escapeHtml(palace.boshi12 || "—")}；将前 ${escapeHtml(palace.jiangqian12 || "—")}；岁前 ${escapeHtml(palace.suiqian12 || "—")}。</p></div>`;
+      <div class="detail-block"><strong>大限</strong> ${palace.decadal.range[0]}–${palace.decadal.range[1]} 虚岁 · ${escapeHtml(palace.decadal.heavenlyStem + palace.decadal.earthlyBranch)}</div>
+      <details class="detail-block zw-secondary-stars"><summary>辅星、杂曜与十二神</summary>
+        <div class="detail-stars">${allAuxiliary.length ? allAuxiliary.map(starDetailMarkup).join("") : "无"}</div>
+        <p>小限 ${escapeHtml((palace.ages || []).join("、") || "—")}；长生 ${escapeHtml(palace.changsheng12 || "—")}；博士十二神 ${escapeHtml(palace.boshi12 || "—")}；将前 ${escapeHtml(palace.jiangqian12 || "—")}；岁前 ${escapeHtml(palace.suiqian12 || "—")}。</p>
+      </details>`;
   }
 
   function renderHoroscope() {
@@ -1380,14 +1448,64 @@
       .toLowerCase();
   }
 
+  let recordIndex;
+  let birthFormIsChart;
+  function placeBirthControls(chart) {
+    if (birthFormIsChart === chart) return;
+    birthFormIsChart = chart;
+    const basis = $("zwBirthBasis");
+    const option = $("zwSolarOption"), beijing = $("zwBeijingOption");
+    const help = $("zwSolarHelp"), save = $("zwSaveChoice");
+    if (chart) {
+      basis.prepend(beijing);
+      $("zwTimeLegend").appendChild(help);
+      $("zwBirthActions").prepend(save);
+      elements.locationTrigger.insertBefore(elements.birthLocationCoord, elements.locationTrigger.lastElementChild);
+    } else {
+      basis.prepend(option);
+      option.appendChild(help);
+      $("zwTimeOptions").appendChild(save);
+      elements.locationTrigger.after(elements.birthLocationCoord);
+    }
+    elements.personLabel.placeholder = chart ? "例如：自己、家人" : "姓名或备注（选填）";
+    renderBirthLocationLabel();
+  }
+
+  function showHomePanel(name, chart = Boolean(state.snapshot)) {
+    const recorded = !chart && name === "records";
+    const tabs = $("zwHomeTabs"), saved = $("zwHomeRecords"), panel = $("zwRecordsPanel");
+    if (!tabs || !saved || !panel) return;
+    placeBirthControls(chart);
+    tabs.hidden = chart;
+    saved.hidden = !recorded;
+    $("entryCard").hidden = recorded;
+    elements.lowerSection.hidden = !chart;
+    elements.emptyState.hidden = true;
+    for (const [tab, active] of [[$("zwHomeBirth"), !recorded], [$("zwHomeSaved"), recorded]]) {
+      tab.setAttribute("aria-selected", String(active));
+      tab.classList.toggle("active", active);
+      tab.tabIndex = active ? 0 : -1;
+    }
+    const parent = chart ? elements.lowerSection : saved;
+    if (panel.parentNode !== parent) parent.appendChild(panel);
+    if (recorded) renderRecords();
+  }
+
   function renderRecords() {
     const query = elements.recordSearch.value.trim().toLowerCase();
-    const records = filterRecords(state.records, query);
-    if (!records.length) {
-      elements.recordList.innerHTML = `<p class="privacy-note">${query ? "没有匹配记录。" : "勾选“排盘后保存”或点击“保存命盘”后，命盘会显示在这里。"}</p>`;
-      return;
+    const shared = window.SharedBirthProfiles;
+    const records = filterRecords(state.records, query).map(record => ({ record, id: "ziwei:"+record.id,
+      name: record.localBirthData?.personLabel, time: Date.parse(record.createdAt || record.updatedAt) || 0 }));
+    for (const profile of shared?.incoming(localStorage, "ziwei") || []) {
+      const hay = [profile.person, shared.civilText(profile), profile.location?.name, "来自八字"].join(" ").toLowerCase();
+      if (!query || hay.includes(query)) records.push({ profile, id: "bazi:"+profile.sourceId, name: profile.person, time: profile.timestamp });
     }
-    elements.recordList.innerHTML = records.map((record) => `
+    const markup = ({ record, profile }) => profile ? `
+      <article class="record-item">
+        <h3 class="record-title">${escapeHtml(profile.person || "未命名")}<span class="record-source-badge">来自八字${profile.timeUnknown ? " · 缺少时辰" : ""}</span></h3>
+        <p class="record-meta">${escapeHtml(shared.civilText(profile))}</p>
+        <button class="button" type="button" data-bring-birth="${escapeHtml(profile.sourceId)}">带入</button>
+      </article>` : `
       <article class="record-item${record.id === state.currentRecordId ? " current" : ""}">
         <h3 class="record-title">${escapeHtml(record.title)}</h3>
         <p class="record-meta">${escapeHtml(record.natalSnapshot.calendar.solarDate)} · ${record.aiHistory.length} 条问答 · ${escapeHtml(formatDateTime(record.updatedAt))}</p>
@@ -1395,12 +1513,20 @@
           <button class="button" type="button" data-open-record="${escapeHtml(record.id)}">重新打开</button>
           <button class="button danger" type="button" data-delete-record="${escapeHtml(record.id)}">删除命盘</button>
         </div>
-      </article>`).join("");
+      </article>`;
+    const empty = `<p class="privacy-note">${query ? "没有匹配记录。" : "勾选“排盘后保存”或点击“保存命盘”后，命盘会显示在这里。"}</p>`;
+    if (window.RecordAlphaIndex) {
+      recordIndex ||= window.RecordAlphaIndex.mount($("ziweiRecordSort"), elements.recordList, renderRecords);
+      recordIndex.render(records, markup, empty);
+    } else elements.recordList.innerHTML = records.length ? records.map(markup).join("") : empty;
     elements.recordList.querySelectorAll("[data-open-record]").forEach((button) => button.addEventListener("click", () => openRecord(button.dataset.openRecord)));
     elements.recordList.querySelectorAll("[data-delete-record]").forEach((button) => button.addEventListener("click", () => deleteRecord(button.dataset.deleteRecord)));
+    elements.recordList.querySelectorAll("[data-bring-birth]").forEach((button) => button.addEventListener("click", () => bringBirthProfile(button.dataset.bringBirth)));
   }
 
   function populateBirthForm(data) {
+    $("zwBirthTimeUnknown").checked = false;
+    syncUnknownTime();
     elements.personLabel.value = data.personLabel || "";
     elements.birthForm.elements.gender.value = data.gender || "male";
     const type = data.calendarType === "lunar" ? "lunar" : "solar";
@@ -1412,6 +1538,31 @@
     $("useDaylightSaving").checked = Boolean(data.useDaylightSaving);
     selectLocation(normalizeStoredLocation(data), false);
     syncConditionalFields();
+  }
+
+  function bringBirthProfile(sourceId) {
+    if (aiBusy()) return;
+    const profile = window.SharedBirthProfiles?.incoming(localStorage, "ziwei").find(item => item.sourceId === sourceId);
+    if (!profile) return;
+    if (needsBirthDiscard() && !window.confirm("当前有未保存的命盘或出生资料修改。放弃这些内容并带入另一份资料？")) return;
+    const keepAutoSave = $("autoSaveBuild").checked;
+    resetBirthView();
+    $("autoSaveBuild").checked = keepAutoSave;
+    elements.personLabel.value = profile.person;
+    elements.birthForm.elements.gender.value = profile.gender;
+    birthDateInput.setDate(profile.calendarType, profile.sourceDate, profile.clock || birthDateInput.clock());
+    if (profile.timeUnknown) {
+      $("zwBirthTimeUnknown").checked = true;
+      syncUnknownTime();
+      $("zwBirthTimeUnknown").focus();
+      setStatus("出生日期已带入。请补充准确时辰后再排紫微命盘。", "");
+      return;
+    }
+    elements.birthForm.elements.timeBasis.value = profile.timeBasis;
+    $("useDaylightSaving").checked = profile.useDaylightSaving;
+    selectLocation(profile.location, false);
+    syncConditionalFields();
+    buildFromForm(false);
   }
 
   function openRecord(recordId) {
@@ -1448,9 +1599,15 @@
     syncRecordControls();
   }
 
+  function needsBirthDiscard() { return state.dirtyBirth || Boolean(state.snapshot && !currentRecord()); }
+
   function resetPage() {
     if (aiBusy()) return;
-    if (state.snapshot && (!currentRecord() || state.dirtyBirth) && !window.confirm("当前有未保存的命盘或出生资料修改。确定放弃这些未保存内容并新建命盘？已保存记录不会删除。")) return;
+    if (needsBirthDiscard() && !window.confirm("当前有未保存的命盘或出生资料修改。确定放弃这些未保存内容并新建命盘？已保存记录不会删除。")) return;
+    resetBirthView();
+  }
+
+  function resetBirthView() {
     elements.birthForm.reset();
     birthDateInput.setDate("solar", { year: 1990, month: 1, day: 1 }, { hour: 12, minute: 0 });
     elements.targetDate.value = todayText();
@@ -1461,15 +1618,17 @@
     state.dirtyHoroscope = false;
     state.selectedLocation = null;
     state.pendingBirthInput = null;
+    if (elements.timeConfirmDialog.open) elements.timeConfirmDialog.close();
     elements.aiQuestion.value = "";
     elements.aiState.textContent = "";
     elements.locationSearch.value = "";
     selectLocation(null, false);
     syncConditionalFields();
-    elements.emptyState.hidden = false;
+    syncUnknownTime();
+    elements.emptyState.hidden = true;
     elements.chartPanel.hidden = true;
     elements.detailSection.hidden = true;
-    elements.lowerSection.hidden = false;
+    showHomePanel("birth", false);
     elements.lowerSection.classList.add("records-only");
     elements.aiPanel.hidden = true;
     elements.inputState.textContent = "尚未排盘";
@@ -1485,6 +1644,31 @@
   elements.birthForm.addEventListener("submit", (event) => {
     event.preventDefault();
     buildFromForm(false);
+  });
+  $("zwHomeTabs").addEventListener("click", event => {
+    const tab = event.target.closest("[data-zw-home]");
+    if (tab) showHomePanel(tab.dataset.zwHome);
+  });
+  $("zwHomeTabs").addEventListener("keydown", event => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const next = event.key === "Home" ? $("zwHomeBirth") : event.key === "End" ? $("zwHomeSaved") :
+      (event.target === $("zwHomeBirth") ? $("zwHomeSaved") : $("zwHomeBirth"));
+    showHomePanel(next.dataset.zwHome);
+    next.focus();
+  });
+  $("zwBirthTimeUnknown").addEventListener("change", () => { syncUnknownTime(); markBirthDirty(); });
+  $("zwRecentLocation").addEventListener("click", () => {
+    const recent = window.SharedBirthProfiles?.recentLocation(localStorage, LOCATIONS);
+    if (recent) { selectLocation(recent); elements.locationTrigger.focus(); }
+  });
+  $("zwToBazi").addEventListener("click", event => {
+    event.preventDefault();
+    try { window.SharedBirthProfiles?.storeDraft(window.sessionStorage, {
+      person: elements.personLabel.value, gender: formValue("gender"),
+      calendarType: birthDateInput.calendarType, sourceDate: birthDateInput.sourceDate(),
+    }); } catch (_) { /* the destination remains usable with manual input */ }
+    window.location.assign("bazi.html");
   });
   elements.densityClear.addEventListener("click", () => applyDensity("clear", true));
   elements.densityPro.addEventListener("click", () => applyDensity("pro", true));
@@ -1526,6 +1710,7 @@
     state.pendingBirthInput = null;
   });
   elements.confirmTimeShift.addEventListener("click", () => {
+    if (!state.pendingBirthInput || $("zwBirthTimeUnknown")?.checked) { syncUnknownTime(); return; }
     elements.timeConfirmDialog.close();
     buildFromForm(true);
   });
@@ -1574,6 +1759,9 @@
   try { elements.apiKey.value = localStorage.getItem(API_KEY_STORAGE) || ""; } catch (_) { /* shown on save */ }
   renderLocations();
   syncConditionalFields();
+  syncUnknownTime();
+  renderRecentLocation();
+  showHomePanel("birth", false);
   renderRecords();
 
   window.ZiweiPageTest = Object.freeze({

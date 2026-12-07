@@ -119,7 +119,8 @@ textarea{resize:vertical;line-height:1.65}.hint{font-size:12px;color:var(--muted
   body{background:#fff}.shell{width:100%;padding:0}.masthead,.home-tabs,#historyHome,.plate-tools,.summary-actions,.research-actions,.ai-actions,.review-actions{display:none!important}.grid,.grid.has-plate{display:block}.card{box-shadow:none;border:0;background:#fff;padding:0}#questionCard{margin-bottom:18px}.question-details{display:none}.plate{overflow:visible}.plate-head,.line-row,.standard .plate-head,.standard .line-row{min-width:0;grid-template-columns:50px minmax(150px,1.5fr) 82px 46px minmax(135px,1.2fr)}.pro-only{display:none!important}.result-card{animation:none}.ai-turn{break-inside:avoid}.research-box,.ai-box,.review-box{break-inside:avoid}
 }
 </style>
-<link rel="stylesheet" href="liuyao-premium.css?v=20261117.3">
+<link rel="stylesheet" href="liuyao-premium.css?v=20261207.1">
+<link rel="stylesheet" href="record-alpha-index.css?v=20261207.1">
 </head>
 <body class="professional">
 <a class="skip" href="#main">跳到主要内容</a>
@@ -167,12 +168,10 @@ textarea{resize:vertical;line-height:1.65}.hint{font-size:12px;color:var(--muted
               <div class="field"><label for="castTime">起卦时间（北京时间）</label><div class="time-row"><input id="castTime" type="datetime-local" step="60" oninput="markCastTimeEdited()"><button class="secondary" type="button" onclick="useCurrentTime()" aria-label="使用当前北京时间">现在</button></div></div>
               <div class="field full cast-time-info"><div id="castTimeInfo" class="time-info" aria-live="polite"></div><p id="castTimeHint" class="hint">未手动改时间时，开始摇卦那一刻会自动取当时的北京时间。</p></div>
               <details class="more-fields field full" id="moreFields">
-                <summary>更多：求测人、性别、姓名、子时换日</summary>
+                <summary>更多：求测人性别、姓名</summary>
                 <div class="form-grid more-grid">
-                  <div class="field"><label for="askerMode">求测方式</label><select id="askerMode"><option value="self">本人求测</option><option value="other">代录他人卦象</option></select></div>
                   <div class="field"><label for="gender">求测人性别</label><select id="gender"><option value="男">男</option><option value="女">女</option><option value="不透露">不透露</option></select></div>
                   <div class="field"><label for="personName">姓名 / 标记（可选）</label><input id="personName" maxlength="40" placeholder="例如：自己、朋友甲"></div>
-                  <div class="field"><label for="dayBoundary">子时换日</label><select id="dayBoundary" onchange="renderCastTimeInfo()"><option value="23">23:00 换日（子初，默认，与八字一致）</option><option value="0">0:00 换日（子正）</option></select></div>
                 </div>
                 <p id="moreFieldsHint" class="hint">感情问题会按“男问妻财，女问官鬼”取用神，请确认性别。</p>
               </details>
@@ -257,6 +256,7 @@ textarea{resize:vertical;line-height:1.65}.hint{font-size:12px;color:var(--muted
           <button class="secondary" type="button" onclick="document.getElementById('recordImport').click()">导入</button>
           <input id="recordImport" type="file" accept="application/json,.json" hidden onchange="importRecords(this)">
         </div>
+        <div id="liuyaoRecordSort" class="record-sort-controls" role="group" aria-label="记录排序"></div>
         <details class="history-advanced">
           <summary>高级筛选</summary>
           <div class="history-filter-grid">
@@ -299,11 +299,12 @@ textarea{resize:vertical;line-height:1.65}.hint{font-size:12px;color:var(--muted
 
 <script src="qimen.js"></script>
 <script src="bazi-shensha.js?v=20261122.1"></script>
-<script src="bazi-engine.js?v=shensha-20261120.1"></script>
+<script src="bazi-engine.js?v=luck-20261128.19"></script>
 <script src="liuyao-engine.js?v=20261101.1"></script>
-<script src="liuyao-usegod.js?v=20261102.1"></script>
+<script src="liuyao-usegod.js?v=20261207.1"></script>
 <script src="liuyao-verdict.js?v=20261102.1"></script>
 <script src="deepseek-client.js?v=20260817.1"></script>
+<script src="record-alpha-index.js?v=20261207.1"></script>
 <script>
 var API_KEY_STORAGE='qimen_deepseek_api_key';
 var RECORDS_STORAGE='liuyao_records_v1';
@@ -335,21 +336,21 @@ function nowShanghai(){
 function useCurrentTime(){document.getElementById('castTime').value=nowShanghai();castTimeEdited=false;renderCastTimeInfo()}
 function markCastTimeEdited(){castTimeEdited=true;renderCastTimeInfo()}
 function hourBranchOf(hour){return HOUR_BRANCHES.charAt(Math.floor((Number(hour)+1)/2)%12)}
-// 子时换日：默认 23:00（子初，与八字页一致）；选 0:00（子正）时，23 点后仍按当日日辰。月建始终按节气交接的精确时刻。
+// 新卦固定子初换日。子正口径用于旧卦的时间对照。
+var CAST_DAY_BOUNDARY='23';
 function computePillars(time,boundary){
-  var pillars=BaziEngine.buildPillars(time),result={year:pillars.year,month:pillars.month,day:pillars.day,hour:pillars.hour,hourBranch:hourBranchOf(time.hour),dayBoundary:boundary==='0'?'0':'23'};
+  var pillars=BaziEngine.buildPillars(time),result={year:pillars.year,month:pillars.month,day:pillars.day,hour:pillars.hour,hourBranch:hourBranchOf(time.hour),dayBoundary:String(boundary)==='0'?'0':CAST_DAY_BOUNDARY};
   if(result.dayBoundary==='0'&&time.hour>=23){var gz=LiuyaoEngine.constants.gz60,index=gz.indexOf(pillars.day);result.day=gz[(index+59)%60];result.hour='';result.lateRat=true}
   return result
 }
-function currentDayBoundary(){var el=document.getElementById('dayBoundary');return el&&el.value==='0'?'0':'23'}
 function renderCastTimeInfo(){
   var box=document.getElementById('castTimeInfo');if(!box)return;
   try{
-    var time=parseCastTime(document.getElementById('castTime').value),pillars=computePillars(time,currentDayBoundary()),gz=LiuyaoEngine.constants.gz60,dayIndex=gz.indexOf(pillars.day),voids=['戌亥','申酉','午未','辰巳','寅卯','子丑'][Math.floor(dayIndex/10)];
+    var time=parseCastTime(document.getElementById('castTime').value),pillars=computePillars(time,CAST_DAY_BOUNDARY),gz=LiuyaoEngine.constants.gz60,dayIndex=gz.indexOf(pillars.day),voids=['戌亥','申酉','午未','辰巳','寅卯','子丑'][Math.floor(dayIndex/10)];
     var html='<span class="tag">'+esc(pillars.hourBranch)+'时</span><span class="tag">月建 '+esc(pillars.month)+'</span><span class="tag">日辰 '+esc(pillars.day)+'</span><span class="tag">旬空 '+esc(voids)+'</span>';
-    if(time.hour>=23)html+='<span class="tag accent">'+(pillars.dayBoundary==='0'?'子正换日：23 点后仍按当日':'子初换日：23 点后已按次日')+'</span>';
+    if(time.hour>=23)html+='<span class="tag accent">子初换日：已按次日日辰</span>';
     box.innerHTML=html;
-    var hint=document.getElementById('castTimeHint');if(hint)hint.textContent=castTimeEdited?'已手动指定起卦时间，起卦时按此时间排月建、日辰。':'未手动改时间时，开始摇卦那一刻会自动取当时的北京时间。';
+    var hint=document.getElementById('castTimeHint');if(hint)hint.textContent=(castTimeEdited?'按指定的起卦时间排盘。':'未手动改时间时，开始摇卦会自动取当时的北京时间。')+' 晚上 23:00 起按次日日辰。';
   }catch(error){box.innerHTML='<span class="tag">'+esc(error.message)+'</span>'}
 }
 function syncMoreFields(){
@@ -401,7 +402,7 @@ function renderQuestionSummary(){
 }
 function resetCastView(focusQuestion){
   aiRequestSeq++;currentRecord=null;currentPlate=null;currentUseGodRelations=null;currentUseGodAssessment=null;openedFromHistory=false;currentPlateFocus='all';stepLines=[];stepMeta=null;lockForm(false);
-  document.getElementById('askerMode').value='self';document.getElementById('gender').value='男';document.getElementById('personName').value='';document.getElementById('questionType').value='career';document.getElementById('question').value='';document.getElementById('questionGuidance').hidden=true;document.getElementById('questionScopeConfirm').checked=false;renderQuestionTemplates();useCurrentTime();
+  document.getElementById('gender').value='男';document.getElementById('personName').value='';document.getElementById('questionType').value='career';document.getElementById('question').value='';document.getElementById('questionGuidance').hidden=true;document.getElementById('questionScopeConfirm').checked=false;renderQuestionTemplates();useCurrentTime();
   document.getElementById('stepBox').hidden=true;document.getElementById('manualBox').hidden=true;document.getElementById('btnStep').textContent='逐爻摇卦';document.querySelectorAll('#manualGrid select').forEach(function(select){select.value=''});setStatus('castStatus','');stepTosses=[];tossBusy=false;resetCoinStage();syncMoreFields();
   document.getElementById('resultArea').innerHTML='';document.getElementById('resultArea').hidden=true;document.getElementById('blankPlate').hidden=false;document.getElementById('questionSummary').hidden=true;document.getElementById('questionSummary').innerHTML='';document.getElementById('questionEditor').hidden=false;document.getElementById('castHome').classList.remove('has-plate');
   updateFlow();
@@ -421,9 +422,9 @@ function collectMeta(){
   if(!question)throw new Error('请先写清本卦要问的一件事');
   var scopeIssue=questionScopeIssue(question);if(scopeIssue&&!document.getElementById('questionScopeConfirm').checked){inspectQuestion();throw new Error('请先拆分问题，或确认仍然只问其中一件具体事情')}
   return {
-    asker:{mode:document.getElementById('askerMode').value,name:document.getElementById('personName').value.trim(),gender:document.getElementById('gender').value},
+    asker:{mode:'self',name:document.getElementById('personName').value.trim(),gender:document.getElementById('gender').value},
     questionType:document.getElementById('questionType').value,question:question,
-    castTimeInput:document.getElementById('castTime').value,time:parseCastTime(document.getElementById('castTime').value),dayBoundary:currentDayBoundary(),castTimeEdited:castTimeEdited
+    castTimeInput:document.getElementById('castTime').value,time:parseCastTime(document.getElementById('castTime').value),dayBoundary:CAST_DAY_BOUNDARY,castTimeEdited:castTimeEdited
   };
 }
 function lockForm(locked){
@@ -642,7 +643,7 @@ function renderUseGodWhy(){
   var confirmed=currentRecord.useGod,suggestion=suggestedUseGod(),chosen=confirmed||suggestion,origin=confirmed?useGodOrigin(confirmed):(suggestion?suggestion.origin||'library':'');
   if(!chosen)useGodPanelOpen=true;
   var open=useGodPanelOpen;
-  var html='<section class="usegod-strip'+(open?' is-open':'')+'" id="useGodWhy" aria-labelledby="useGodWhyTitle"><div class="us-row"><span class="uw-k" id="useGodWhyTitle">用神</span>';
+  var html='<section class="usegod-strip'+(open?' is-open':'')+'" id="useGodWhy" aria-labelledby="useGodWhyTitle"><div class="us-row"><span class="uw-k" id="useGodWhyTitle">'+inlineTerm('用神')+'</span>';
   if(chosen){
     html+='<b class="uw-v">'+esc(chosen.label+' · '+(chosen.hidden?'伏神 ':'')+chosen.relative+' '+chosen.stemBranch)+'</b><span class="us-why">'+esc(useGodShortWhy(confirmed||suggestion))+'</span><span class="uw-src uw-'+esc(origin)+'">来源：'+esc(USE_GOD_ORIGIN_LABELS[origin]||'手动')+'</span><span class="uw-state'+(confirmed?'':' pending')+'">'+(confirmed?'已确认':'待确认')+'</span>';
     html+='<span class="us-actions">'+(confirmed?'':'<button type="button" class="us-btn us-confirm" onclick="confirmSuggestedUseGod()">就用它</button>')+'<button type="button" class="us-btn us-lib" id="btnUseGodLibraryStrip" onclick="openUseGodLibrary()" aria-haspopup="dialog">对照库</button>'+'<button type="button" class="us-btn us-change" id="btnUseGodChange" aria-expanded="'+(open?'true':'false')+'" aria-controls="useGodPanel" onclick="toggleUseGodPanel()">'+(open?'收起':'改')+'</button></span></div>';
@@ -734,9 +735,9 @@ function factButtons(facts,position,kind){
 }
 function renderLine(line){
   var original=line.original,changed=line.changed,useGod=activeUseGod(),useGodClass=useGod&&useGod.position===line.position?' use-god':'';
-  var hidden=line.hidden?'<span class="relative">'+esc(line.hidden.relative)+'</span>'+esc(line.hidden.stem+line.hidden.branch)+'<span class="pro-only"> · '+esc(line.hidden.element)+'</span>':'—';
-  var changedHtml=line.moving?'<span class="relative">'+esc(changed.relative)+'</span><b>'+esc(changed.stem+changed.branch)+'</b> <span class="element">'+esc(changed.element)+'</span>'+factButtons(line.changeFacts,line.position,'change'):'<span class="muted">静爻不变</span>';
-  return '<div class="line-row '+(line.moving?'moving':'')+useGodClass+'" data-position="'+line.position+'" data-moving="'+(line.moving?'1':'0')+'" data-shiying="'+(line.shi||line.ying?'1':'0')+'" data-hidden="'+(line.hidden?'1':'0')+'" data-usegod="'+(useGod&&useGod.position===line.position?'1':'0')+'"><div class="spirit"><b>'+esc(line.label)+'</b><br>'+esc(line.spirit)+'</div><div class="hidden-spirit pro-only">'+hidden+'</div><div><span class="relative">'+esc(original.relative)+'</span><span class="stem-branch">'+esc(original.stem+original.branch)+'</span> <span class="element">'+esc(original.element)+'</span>'+factButtons(line.facts,line.position,'original')+(line.moving?'<details class="m-change"><summary>变 → '+esc(changed.relative+changed.stem+changed.branch)+'</summary>'+changedHtml+'</details>':'')+'</div><div class="yao-cell">'+lineGraphic(line)+'</div><div class="shi-ying">'+(line.shi?'世':(line.ying?'应':''))+'</div><div class="changed-cell">'+changedHtml+'</div></div>';
+  var hidden=line.hidden?inlineTerm('伏神','伏',line.position)+'<span class="relative">'+esc(line.hidden.relative)+'</span>'+esc(line.hidden.stem+line.hidden.branch)+'<span class="pro-only"> · '+esc(line.hidden.element)+'</span>':'—';
+  var changedHtml=line.moving?'<span class="relative">'+esc(changed.relative)+'</span><b>'+esc(changed.stem+changed.branch)+'</b> <span class="element">'+esc(changed.element)+'</span>'+factButtons(line.changeFacts,line.position,'change'):'<span class="muted">'+inlineTerm('静爻',null,line.position)+'不变</span>';
+  return '<div class="line-row '+(line.moving?'moving':'')+useGodClass+'" data-position="'+line.position+'" data-moving="'+(line.moving?'1':'0')+'" data-shiying="'+(line.shi||line.ying?'1':'0')+'" data-hidden="'+(line.hidden?'1':'0')+'" data-usegod="'+(useGod&&useGod.position===line.position?'1':'0')+'"><div class="spirit"><b>'+esc(line.label)+'</b><br>'+esc(line.spirit)+'</div><div class="hidden-spirit pro-only">'+hidden+'</div><div><span class="relative">'+esc(original.relative)+'</span><span class="stem-branch">'+esc(original.stem+original.branch)+'</span> <span class="element">'+esc(original.element)+'</span>'+factButtons(line.facts,line.position,'original')+(line.moving?'<details class="m-change"><summary>变 → '+esc(changed.relative+changed.stem+changed.branch)+'</summary>'+changedHtml+'</details>':'')+'</div><div class="yao-cell">'+lineGraphic(line)+(line.moving?inlineTerm('动爻','动',line.position):'')+(line.hidden?inlineTerm('飞神','飞',line.position):'')+'</div><div class="shi-ying">'+(line.shi?inlineTerm('世爻','世',line.position):(line.ying?inlineTerm('应爻','应',line.position):''))+'</div><div class="changed-cell">'+changedHtml+'</div></div>';
 }
 function renderTermTag(term){return '<button class="tag accent term-button" type="button" data-term="'+esc(term)+'" onclick="showTerm(this.dataset.term,0,\'tag\')">'+esc(term)+'</button>'}
 function setPlateFocus(mode){
@@ -840,7 +841,7 @@ function renderUseGodRelations(){
   var positions=orbitPositions(relation.nodes),edgeMarkup=relation.edges.map(function(edge,index){return renderOrbitEdge(edge,positions[edge.nodeId],index,focus)}),paths=edgeMarkup.map(function(item){return item.path}).join(''),labels=edgeMarkup.map(function(item){return item.labels}).join('');
   var nodes=relation.nodes.map(function(node,index){return renderOrbitNode(node,positions[node.id],edgeMarkup[index].primaryIndex)}).join(''),focusDetails=[].concat(focus.roles||[]).concat((focus.statuses||[]).map(function(item){return item.term})).join(' · ')||'中心用神',stars=[[54,98],[151,326],[224,503],[354,129],[486,519],[641,367],[789,129],[686,552],[63,552],[778,504]].map(function(point){return '<circle class="orbit-star" cx="'+point[0]+'" cy="'+point[1]+'" r="2"></circle>'}).join('');
   var svg='<svg class="relation-orbit-canvas" viewBox="0 0 840 650" role="group" aria-label="以用神为中心的生克冲合关系星图">'+orbitDefinitions()+'<rect class="orbit-field" x="4" y="4" width="832" height="642" rx="20"></rect><ellipse class="orbit-ring" cx="420" cy="325" rx="338" ry="264"></ellipse><ellipse class="orbit-ring inner" cx="420" cy="325" rx="246" ry="190"></ellipse>'+stars+'<circle class="orbit-halo" cx="420" cy="325" r="142"></circle>'+paths+'<g class="orbit-focus" aria-label="中心用神：'+esc(focus.lineLabel+' '+focus.relative+focus.stem+focus.branch+focus.element)+'"><circle class="orbit-focus-disc" cx="420" cy="325" r="99"></circle><circle class="orbit-focus-ring" cx="420" cy="325" r="87"></circle><circle class="orbit-focus-core" cx="420" cy="325" r="68"></circle><text class="orbit-focus-kicker" x="420" y="279">'+esc(state)+'</text><text class="orbit-focus-title" x="420" y="311">用 神</text><text class="orbit-focus-main" x="420" y="339">'+esc(focus.lineLabel+' · '+(focus.hidden?'伏神 ':'')+focus.relative)+'</text><text class="orbit-focus-meta" x="420" y="361">'+esc(focus.stem+focus.branch+' · '+focus.element)+'</text><text class="orbit-focus-status" x="420" y="382">'+esc(focusDetails)+'</text></g>'+nodes+labels+'</svg>';
-  return '<section class="research-section" id="relationMap" aria-labelledby="relationMapTitle"><div class="card-title"><div><div class="eyebrow">用神关系图</div><h3 id="relationMapTitle">以用神为中心，看清谁生谁克</h3></div><span class="pro-only relation-state">规则 '+esc(relation.version)+'</span></div><div class="relation-map"><div class="relation-legend" aria-label="关系图图例"><strong>箭头指向被生／被克者</strong><span class="legend-item legend-generate"><i class="legend-line"></i>生</span><span class="legend-item legend-control"><i class="legend-line"></i>克</span><span class="legend-item legend-clash"><i class="legend-line"></i>冲破</span><span class="legend-item legend-combine"><i class="legend-line"></i>合／同支</span></div><div class="relation-orbit-scroll" tabindex="0" aria-label="用神关系星图，手机可左右滑动查看"><div class="relation-orbit">'+svg+'</div></div><p class="orbit-mobile-hint">左右滑动查看完整关系盘</p></div><p class="relation-rule-note">沿箭头阅读生克方向；冲、合、同支使用双向线。点击节点、连线或文字可查看干支五行依据。</p></section>'
+  return '<section class="research-section" id="relationMap" aria-labelledby="relationMapTitle"><div class="card-title"><div><div class="eyebrow">用神关系图</div><h3 id="relationMapTitle">以用神为中心，看清谁生谁克</h3></div></div><div class="relation-map"><div class="relation-legend" aria-label="关系图图例"><strong>箭头指向被生／被克者</strong><span class="legend-item legend-generate"><i class="legend-line"></i>生</span><span class="legend-item legend-control"><i class="legend-line"></i>克</span><span class="legend-item legend-clash"><i class="legend-line"></i>冲破</span><span class="legend-item legend-combine"><i class="legend-line"></i>合／同支</span></div><div class="relation-orbit-scroll" tabindex="0" aria-label="用神关系星图，手机可左右滑动查看"><div class="relation-orbit">'+svg+'</div></div><p class="orbit-mobile-hint">左右滑动查看完整关系盘</p></div><p class="relation-rule-note">沿箭头阅读生克方向；冲、合、同支使用双向线。点击节点、连线或文字可查看干支五行依据。</p></section>'
 }
 function renderAssessmentEvidence(kind,emptyText){
   var items=(currentUseGodAssessment&&currentUseGodAssessment.evidence||[]).filter(function(item){return item.kind===kind});
@@ -849,7 +850,7 @@ function renderAssessmentEvidence(kind,emptyText){
 function renderUseGodAssessment(){
   var data=currentUseGodAssessment;if(!data)return '';
   var capacityLabels={effective:'当前可作用',conditional:'需条件',delayed:'待空破解除',powerless:'当前无力',inactive:'结构背景'},roles='原神 '+data.roles.sourceElement+' · 忌神 '+data.roles.adverseElement+' · 仇神 '+data.roles.enemyElement,actors=data.actors.filter(function(actor){return actor.active||actor.hidden}).map(function(actor){return actor.lineLabel+(actor.hidden?'伏神':'')+' '+actor.relative+actor.stem+actor.branch+'：'+actor.role+' · '+actor.actionState+' · '+(capacityLabels[actor.capacity]||actor.capacity)}).join('；')||'没有明动、暗动或伏藏的重点爻';
-  return '<section class="research-section kernel-assessment" id="useGodAssessment" aria-labelledby="useGodAssessmentTitle"><div class="card-title"><div><div class="eyebrow">规则内核</div><h3 id="useGodAssessmentTitle">引擎证据：生扶与制约</h3></div><span class="pro-only relation-state">规则 '+esc(data.version)+'</span></div><div class="kernel-summary"><span class="kernel-tendency">'+esc(data.arbitration.label)+'</span><span class="kernel-season">月令旺衰：'+esc(data.seasonal.state)+'</span>'+(data.seasonal.dayLifeStage?'<span class="kernel-season">日辰生旺墓绝：'+esc(data.seasonal.dayLifeStage)+'</span>':'')+'<span class="kernel-season">'+esc(roles)+'</span></div><div class="kernel-grid"><div class="kernel-column support"><h4>生扶证据</h4>'+renderAssessmentEvidence('support','暂未见直接生扶')+'</div><div class="kernel-column constraint"><h4>制约证据</h4>'+renderAssessmentEvidence('constraint','暂未见直接制约')+'</div></div><details class="kernel-details"><summary>查看条件、应期线索与作用顺序</summary><div class="kernel-details-body"><b>条件：</b>'+esc(data.arbitration.conditions.join('；')||'无额外条件')+'<br><b>应期：</b>'+esc(data.timingConditions.join('；'))+'<span class="pro-only"><br><b>重点爻：</b>'+esc(actors)+'<br><b>作用顺序：</b>'+esc(data.priorityRules.join('；'))+'</span></div></details><p class="relation-rule-note">长生、帝旺、墓、绝已纳入条件链，但必须同日月生克和旺衰一起看；三刑不单独定吉凶。</p></section>'
+  return '<section class="research-section kernel-assessment" id="useGodAssessment" aria-labelledby="useGodAssessmentTitle"><div class="card-title"><div><div class="eyebrow">规则内核</div><h3 id="useGodAssessmentTitle">引擎证据：生扶与制约</h3></div></div><div class="kernel-summary"><span class="kernel-tendency">'+esc(data.arbitration.label)+'</span><span class="kernel-season">月令旺衰：'+esc(data.seasonal.state)+'</span>'+(data.seasonal.dayLifeStage?'<span class="kernel-season">日辰生旺墓绝：'+esc(data.seasonal.dayLifeStage)+'</span>':'')+'<span class="kernel-season">'+esc(roles)+'</span></div><div class="kernel-grid"><div class="kernel-column support"><h4>生扶证据</h4>'+renderAssessmentEvidence('support','暂未见直接生扶')+'</div><div class="kernel-column constraint"><h4>制约证据</h4>'+renderAssessmentEvidence('constraint','暂未见直接制约')+'</div></div><details class="kernel-details"><summary>查看条件、应期线索与作用顺序</summary><div class="kernel-details-body"><b>条件：</b>'+esc(data.arbitration.conditions.join('；')||'无额外条件')+'<br><b>应期：</b>'+esc(data.timingConditions.join('；'))+'<span class="pro-only"><br><b>重点爻：</b>'+esc(actors)+'<br><b>作用顺序：</b>'+esc(data.priorityRules.join('；'))+'</span></div></details><p class="relation-rule-note">长生、帝旺、墓、绝已纳入条件链，但必须同日月生克和旺衰一起看；三刑不单独定吉凶。</p></section>'
 }
 function setUseGodRelationHighlight(nodeId){var root=document.querySelector('.relation-orbit');if(!root)return;root.classList.toggle('has-highlight',!!nodeId);root.querySelectorAll('.orbit-edge-group,.orbit-node,.orbit-label').forEach(function(item){item.classList.toggle('is-highlight',!!nodeId&&item.dataset.relationNode===nodeId)})}
 function previewUseGodRelation(nodeId,active){var root=document.querySelector('.relation-orbit');if(!root)return;setUseGodRelationHighlight(active?nodeId:(root.dataset.selectedNode||''))}
@@ -867,6 +868,12 @@ function renderLegacyJudgment(){
   return '<details class="research-section legacy-judgment" id="legacyJudgment"><summary>历史初判（只读）</summary><div class="legacy-judgment-body"><p class="hint">这是旧版本保存的内容，仅为避免历史数据丢失，不再允许修改或追加。</p><div class="frozen-note"><dl><dt>冻结时间</dt><dd>'+esc(formatIso(initial.frozenAt))+'</dd><dt>结论倾向</dt><dd>'+esc(initial.tendency)+'</dd><dt>支持证据</dt><dd>'+esc(initial.evidence)+'</dd><dt>反向证据</dt><dd>'+esc(initial.counterEvidence)+'</dd><dt>预计应期</dt><dd>'+esc(initial.expectedTiming)+'</dd></dl></div>'+(additions?'<div class="append-list">'+additions+'</div>':'')+'</div></details>'
 }
 var TERM_MEANINGS={
+  '世爻':'先看求测人自己在这件事里的位置和状态。','应爻':'先看与求测人相对的一方，或事情的外部条件。',
+  '用神':'代表这次实际要问的对象、事情或结果，是读卦的主要观察点。','原神':'能帮助用神的力量，还要看当下有没有条件发挥。',
+  '忌神':'会牵制用神的力量，表示需要留意的阻力。','仇神':'可能帮助阻力、削弱支持的一方，仍要结合它的实际作用。',
+  '动爻':'这一爻出现变化，常用来观察事情怎样发展。','静爻':'这一爻没有主动变化，可用作当前处境的一部分。',
+  '伏神':'本卦明面上没显出的六亲，需看它何时有条件发挥。','飞神':'伏神上面可直接看到的爻，可能帮助它，也可能挡住它。',
+  '进神':'这一爻的变化偏向推进，还要看时机和条件。','退神':'这一爻的变化偏向减弱或退回，适合重新核对条件。',
   '内卦伏吟':'内卦有爻发动，变后三爻地支不变（乾、震互变），主内部忧郁呻吟、欲动不能。只在内卦真正发动时标记。','外卦伏吟':'外卦有爻发动，变后三爻地支不变，主外部忧郁不安。只在外卦真正发动时标记。','伏吟':'内外卦都发动且六爻地支不变，主呻吟忧郁、欲动不能；用神旺相者冲开之期可伸。',
   '内卦反吟':'内卦发动后三爻地支逐一相冲（爻反吟），主内部反复不安。','外卦反吟':'外卦发动后三爻地支逐一相冲（爻反吟），主外部反复不宁。','反吟':'内外卦都发动且六爻地支逐一相冲，主事情反复、成而又败、得而又失；用神旺相不化回头冲克者，虽反复终可成。',
   '卦反吟':'内外卦都变到方位相冲之卦（乾巽、坎离、艮坤、震兑），出自《卜筮正宗·反吟卦定例》。','内卦卦反吟':'内卦变到方位相冲之卦（乾巽、坎离、艮坤、震兑），按《卜筮正宗》属卦之反吟。','外卦卦反吟':'外卦变到方位相冲之卦（乾巽、坎离、艮坤、震兑），按《卜筮正宗》属卦之反吟。','卦变反吟':'《增删卜易·反伏章》：“卦变者，内外动而反吟，同一卦也，如乾变坤。”本页按八纯卦六爻全动、变成阴阳全反的纯卦来认定。',
@@ -879,6 +886,13 @@ function showTerm(term,position,kind){
   var line=position&&currentPlate&&currentPlate.lines.find(function(item){return item.position===position}),meaning=TERM_MEANINGS[term]||'这是排盘引擎根据当前卦象生成的传统关系标签。',reason='';
   if(line){reason=line.label+'本爻为 '+line.original.stem+line.original.branch+'（'+line.original.element+'）';if(kind==='change')reason+='，变为 '+line.changed.stem+line.changed.branch+'（'+line.changed.element+'）';if(term.indexOf('月')>=0)reason+='；月建为 '+currentPlate.calendar.monthGZ;if(term.indexOf('日')>=0)reason+='；日辰为 '+currentPlate.calendar.dayGZ;reason+='。引擎依据这些干支、五行与冲合关系标记为“'+term+'”。'}else reason='该标签来自本卦、变卦和八宫归属的确定性计算，不是 AI 补写。';
   document.getElementById('termTitle').textContent=term;document.getElementById('termMeaning').textContent=meaning;document.getElementById('termReason').textContent=reason;var dialog=document.getElementById('termDialog');if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','')
+}
+function inlineTerm(term,label,position){
+  return '<button type="button" class="term-button ly-inline-term" data-term="'+esc(term)+'" aria-label="'+esc(term+'说明')+'" data-position="'+(position||0)+'" onclick="showTerm(this.dataset.term,Number(this.dataset.position),\'original\')">'+esc(label||term)+'</button>';
+}
+function withVerdictTerms(value){
+  return String(value||'').split(/(回头[生克]|世爻|应爻|用神|原神|忌神|仇神|动爻|静爻|伏神|飞神|月破|旬空|日冲|进神|退神)/)
+    .map(function(part,index){return index%2?inlineTerm(part):esc(part)}).join('');
 }
 function plateText(plate){
   var rows=plate.lines.slice().reverse().map(function(line){return line.label+' '+line.spirit+' '+(line.hidden?'伏'+line.hidden.relative+line.hidden.stem+line.hidden.branch+' ':'')+line.original.relative+line.original.stem+line.original.branch+(line.shi?' 世':'')+(line.ying?' 应':'')+(line.moving?' 动→'+line.changed.relative+line.changed.stem+line.changed.branch+' '+line.changeFacts.join('/'):'')+(line.facts.length?' ['+line.facts.join('/')+']':'')});
@@ -915,17 +929,17 @@ function renderVerdict(){
   if(!currentVerdict)return '<section class="verdict-card tone-pending" id="verdictCard" aria-labelledby="verdictTitle"><div class="vd-head"><span class="vd-kicker">本卦结论</span><span class="vd-badge">规则初断</span></div><h3 class="vd-tendency" id="verdictTitle">先定用神，才能断</h3><p class="vd-answer">用神还没确定。在下面的「用神」条回答两三个问题（不用懂术语），结论会马上出来。</p></section>';
   var v=currentVerdict,confirmed=currentRecord.useGod;
   return '<section class="verdict-card tone-'+esc(v.tendency)+'" id="verdictCard" aria-labelledby="verdictTitle"><div class="vd-head"><span class="vd-kicker">本卦结论</span><span class="vd-badge" title="按传统规则自动推出，不是 AI">规则初断</span>'+(confirmed?'':'<span class="vd-pending">用神待确认</span>')+'</div>'+
-    '<h3 class="vd-tendency" id="verdictTitle">'+esc(v.label)+'</h3><p class="vd-answer">'+esc(v.answer)+'</p>'+
-    '<ul class="vd-reasons">'+v.reasons.map(function(r){return '<li class="'+esc(r.tone)+'">'+esc(r.text)+'</li>'}).join('')+'</ul>'+
-    '<div class="vd-timing"><b>应期线索</b><ul>'+v.timing.map(function(t){return '<li>'+esc(t)+'</li>'}).join('')+'</ul></div>'+
-    '<div class="vd-foot"><span>依据用神 '+esc(v.focusName)+' · 规则 '+esc(v.rule)+'</span><button type="button" class="vd-link" onclick="openWhyDetails()">为什么这么断</button><button type="button" class="vd-link" onclick="scrollToAiBox()">让 AI 深入解读</button></div></section>'
+    '<h3 class="vd-tendency" id="verdictTitle">'+esc(v.label)+'</h3><p class="vd-answer">'+withVerdictTerms(v.answer)+'</p>'+
+    '<ul class="vd-reasons">'+v.reasons.map(function(r){return '<li class="'+esc(r.tone)+'">'+withVerdictTerms(r.text)+'</li>'}).join('')+'</ul>'+
+    '<div class="vd-timing"><b>应期线索</b><ul>'+v.timing.map(function(t){return '<li>'+withVerdictTerms(t)+'</li>'}).join('')+'</ul></div>'+
+    '<div class="vd-foot"><span>依据'+inlineTerm('用神')+' '+esc(v.focusName)+'</span><button type="button" class="vd-link" onclick="openWhyDetails()">为什么这么断</button><button type="button" class="vd-link" onclick="scrollToAiBox()">让 AI 深入解读</button></div>'+
+    (/^(unfavorable|strained)$/.test(v.tendency)?'<p class="ly-verdict-reassure">这卦提示有些条件还未齐备。可以先核实眼下能确认的事，给自己留一点调整的余地。</p>':'')+'</section>'
 }
 function renderVerdictDetails(){
   var v=currentVerdict;if(!v)return '<p class="hint">先确定用神，才有规则初断的依据。</p>';
   var groups={root:'日月根基',move:'动变',state:'空破伏藏'};
-  return '<div class="vd-score"><h4>规则初断怎么来的</h4><p class="hint">'+esc(v.disclaimer)+'</p><div class="reference-table-wrap"><table class="reference-table vd-table"><thead><tr><th>层次</th><th>依据</th><th>分</th><th>出处</th></tr></thead><tbody>'+v.items.map(function(i){return '<tr class="'+(i.weight>0?'support':(i.weight<0?'constraint':''))+'"><td>'+esc(groups[i.group]||i.group)+'</td><td>'+esc(i.text)+'</td><td class="vd-w">'+(i.weight>0?'+':'')+esc(i.weight)+'</td><td><small>'+esc(i.source)+'</small></td></tr>'}).join('')+'</tbody></table></div>'+
-    '<p class="vd-decision"><b>命中 '+esc(v.rule)+'：</b>'+esc(v.ruleWhen)+' → <b>'+esc(v.label)+'</b>（'+esc(v.ruleWhy)+'）。根基 R='+esc(v.scores.root)+'，动变 M='+esc(v.scores.move)+'，合计 T='+esc(v.scores.total)+'。分值只表示古书讲的先后轻重，不是概率。</p>'+
-    '<details class="vd-table-all"><summary>查看完整决策表</summary><ol>'+LiuyaoVerdict.decisionTable.map(function(r){return '<li'+(r.id===v.rule?' class="hit"':'')+'><b>'+esc(r.id)+'</b> '+esc(r.when)+' → '+esc(LiuyaoVerdict.labels[r.tendency])+'</li>'}).join('')+'</ol></details></div>'
+  return '<div class="vd-score"><h4>初断依据</h4><div class="reference-table-wrap"><table class="reference-table vd-table"><thead><tr><th>层次</th><th>依据</th><th>出处</th></tr></thead><tbody>'+v.items.map(function(i){return '<tr class="'+(i.weight>0?'support':(i.weight<0?'constraint':''))+'"><td>'+esc(groups[i.group]||i.group)+'</td><td>'+withVerdictTerms(i.text)+'</td><td><small>'+esc(i.source)+'</small></td></tr>'}).join('')+'</tbody></table></div>'+
+    '<p class="vd-decision"><b>'+esc(v.label)+'</b> '+withVerdictTerms(v.ruleWhy)+'</p></div>'
 }
 function openWhyDetails(){var box=document.getElementById('whyDetails');if(!box)return;box.open=true;box.scrollIntoView({behavior:'smooth',block:'start'})}
 function scrollToAiBox(){var box=document.getElementById('aiBox');if(box)box.scrollIntoView({behavior:'smooth',block:'start'});var input=document.getElementById('aiQuestion');if(input)try{input.focus({preventScroll:true})}catch(error){}}
@@ -1067,11 +1081,25 @@ function dockAction(which){
 function resetHistoryFilters(){
   ['historySearch','historyDateFrom','historyDateTo','historyPrimary','historyChanged'].forEach(function(id){document.getElementById(id).value=''});['historyFilter','historyTopic','historySource','historyMoving'].forEach(function(id){document.getElementById(id).value='all'});renderHistory()
 }
+var liuyaoRecordIndex;
 function renderHistory(){
   var query=(document.getElementById('historySearch').value||'').trim().toLowerCase(),filter=document.getElementById('historyFilter').value,topic=document.getElementById('historyTopic').value,source=document.getElementById('historySource').value,dateFrom=document.getElementById('historyDateFrom').value,dateTo=document.getElementById('historyDateTo').value,primaryQuery=document.getElementById('historyPrimary').value.trim().toLowerCase(),changedQuery=document.getElementById('historyChanged').value.trim().toLowerCase(),movingFilter=document.getElementById('historyMoving').value;
-  var records=readRecords('historyStatus').filter(function(record){var plate=record.plateSnapshot||{},primary=plate.primary||{},changed=plate.changed||{},date=record.castTime&&record.castTime.input?record.castTime.input.slice(0,10):'',movingCount=Array.isArray(plate.lines)?plate.lines.filter(function(line){return line.moving}).length:0,hay=[record.question,record.asker&&record.asker.name,primary.fullName,changed.fullName,record.useGod&&record.useGod.relative].join(' ').toLowerCase();return (!query||hay.indexOf(query)>=0)&&(filter==='all'||(record.review&&record.review.status||'pending')===filter)&&(topic==='all'||record.questionType===topic)&&(source==='all'||record.source===source)&&(!dateFrom||date>=dateFrom)&&(!dateTo||date<=dateTo)&&(!primaryQuery||String(primary.fullName||'').toLowerCase().indexOf(primaryQuery)>=0)&&(!changedQuery||(movingCount>0&&String(changed.fullName||'').toLowerCase().indexOf(changedQuery)>=0))&&(movingFilter==='all'||movingCount===Number(movingFilter))}).sort(function(a,b){return String(b.updatedAt).localeCompare(String(a.updatedAt))});
-  var box=document.getElementById('historyList');if(!records.length){box.innerHTML='<div class="empty-list">还没有符合条件的卦例。</div>';return}
-  box.innerHTML=records.map(function(record){var plate=record.plateSnapshot||{},primary=plate.primary||{},changed=plate.changed||{},movingCount=plate.lines?plate.lines.filter(function(line){return line.moving}).length:0,markers=[];if(record.useGod)markers.push('用神已定');if(record.judgment&&record.judgment.initial)markers.push('有历史初判');return '<article class="history-item"><div><h3>'+esc(record.question||'未命名卦例')+'</h3><div class="history-meta">'+esc(record.castTime&&record.castTime.input||'')+' · '+esc(TOPIC_LABELS[record.questionType]||record.questionType||'未分类')+' · '+esc(SOURCE_LABELS[record.source]||record.source)+' · '+esc(primary.fullName||'')+(movingCount?' 之 '+esc(changed.fullName||''):' · 静卦')+' · '+((record.review&&record.review.status)==='verified'?'已验证':'待验证')+(markers.length?' · '+esc(markers.join(' · ')):'')+'</div></div><div class="history-actions"><button class="secondary" type="button" onclick="openRecord(\''+esc(record.id)+'\')">打开</button><button class="danger" type="button" onclick="deleteRecord(\''+esc(record.id)+'\')">删除</button></div></article>'}).join('');
+  var records=readRecords('historyStatus').filter(function(record){var plate=record.plateSnapshot||{},primary=plate.primary||{},changed=plate.changed||{},date=record.castTime&&record.castTime.input?record.castTime.input.slice(0,10):'',movingCount=Array.isArray(plate.lines)?plate.lines.filter(function(line){return line.moving}).length:0,hay=[record.question,record.asker&&record.asker.name,primary.fullName,changed.fullName,record.useGod&&record.useGod.relative].join(' ').toLowerCase();return (!query||hay.indexOf(query)>=0)&&(filter==='all'||(record.review&&record.review.status||'pending')===filter)&&(topic==='all'||record.questionType===topic)&&(source==='all'||record.source===source)&&(!dateFrom||date>=dateFrom)&&(!dateTo||date<=dateTo)&&(!primaryQuery||String(primary.fullName||'').toLowerCase().indexOf(primaryQuery)>=0)&&(!changedQuery||(movingCount>0&&String(changed.fullName||'').toLowerCase().indexOf(changedQuery)>=0))&&(movingFilter==='all'||movingCount===Number(movingFilter))});
+  var box=document.getElementById('historyList');
+  var items=records.map(function(record){return {record:record,id:String(record.id),name:record.asker?.name,time:Date.parse(record.createdAt||record.updatedAt)||0}});
+  function historyRow(row){var record=row.record;var plate=record.plateSnapshot||{},primary=plate.primary||{},changed=plate.changed||{},movingCount=plate.lines?plate.lines.filter(function(line){return line.moving}).length:0,markers=[];if(record.useGod)markers.push('用神已定');if(record.judgment&&record.judgment.initial)markers.push('有历史初判');return '<article class="history-item"><div><h3>'+esc(record.question||'未命名卦例')+'</h3><div class="history-meta">'+esc(record.castTime&&record.castTime.input||'')+' · '+esc(TOPIC_LABELS[record.questionType]||record.questionType||'未分类')+' · '+esc(SOURCE_LABELS[record.source]||record.source)+' · '+esc(primary.fullName||'')+(movingCount?' 之 '+esc(changed.fullName||''):' · 静卦')+' · '+((record.review&&record.review.status)==='verified'?'已验证':'待验证')+(markers.length?' · '+esc(markers.join(' · ')):'')+'</div></div><div class="history-actions"><button class="secondary" type="button" data-history-action="open" data-record-id="'+esc(record.id)+'">打开</button><button class="danger" type="button" data-history-action="delete" data-record-id="'+esc(record.id)+'">删除</button></div></article>'}
+  var empty='<div class="empty-list">还没有符合条件的卦例。</div>';
+  if(typeof RecordAlphaIndex!=='undefined'){
+    liuyaoRecordIndex=liuyaoRecordIndex||RecordAlphaIndex.mount(document.getElementById('liuyaoRecordSort'),box,renderHistory);
+    liuyaoRecordIndex.render(items,historyRow,empty);
+  }else box.innerHTML=items.length?items.sort(function(a,b){return b.time-a.time}).map(historyRow).join(''):empty;
+  box.onclick=function(event){
+    var button=event.target.closest('[data-history-action]');
+    if(!button)return;
+    if(button.dataset.historyAction==='open')openRecord(button.dataset.recordId);
+    else deleteRecord(button.dataset.recordId);
+  };
+
 }
 function openRecord(id){
   var record=readRecords('historyStatus').find(function(item){return item.id===id});if(!record)return;if(!validImportedRecord(record)){setStatus('historyStatus','这条历史记录的盘面快照与原始六爻不一致，已拒绝打开',true);return}aiRequestSeq++;currentRecord=normalizeRecord(record);currentPlate=record.plateSnapshot;openedFromHistory=true;currentPlateFocus='all';renderPlate();showHome('cast');document.getElementById('plateCard').scrollIntoView({behavior:'smooth',block:'start'})

@@ -974,6 +974,7 @@ body.keyboard-input .result-area,body.keyboard-input .editor-panel{animation:non
 <link rel="stylesheet" href="bazi-premium.css?v=20261122.1">
 <link rel="stylesheet" href="birth-date-input.css?v=20261122.2">
 <link rel="stylesheet" href="bazi-visuals.css?v=20261206.1">
+<link rel="stylesheet" href="record-alpha-index.css?v=20261207.1">
 </head>
 <body>
 <a class="skip-link" href="#homeTabs">跳到排盘与记录</a>
@@ -999,7 +1000,7 @@ body.keyboard-input .result-area,body.keyboard-input .editor-panel{animation:non
 
   <div id="homeTabs" class="home-tabs" role="group" aria-label="排盘与记录" tabindex="-1">
     <button type="button" class="active" id="homeNewBazi" data-home-view="form" aria-pressed="true" onclick="newBaziChart()">八字排盘</button>
-    <button type="button" data-home-view="history" aria-pressed="false" onclick="showBaziHome('history')">保存记录</button>
+    <button type="button" data-home-view="history" aria-pressed="false" onclick="showBaziHome('history')">已存记录</button>
   </div>
 
   <details id="entryPanel" class="entry-card home-panel active" data-home-panel="form" open>
@@ -1078,14 +1079,10 @@ body.keyboard-input .result-area,body.keyboard-input .editor-panel{animation:non
   </details>
 
   <section id="historyPanel" class="result-card history-home home-panel" data-home-panel="history">
-    <div class="section-title">保存记录</div>
+    <div class="section-title">已存记录</div>
     <div class="history-toolbar">
       <input id="baziHistorySearch" type="search" placeholder="搜索姓名、标题、四柱、地点" oninput="renderHistory()">
-      <select id="baziHistorySort" onchange="renderHistory()" aria-label="记录排序">
-        <option value="recent">最近使用</option>
-        <option value="name">姓名首字母</option>
-        <option value="created">最早保存</option>
-      </select>
+      <div id="baziHistorySort" class="record-sort-controls" role="group" aria-label="记录排序"></div>
       <button type="button" onclick="exportBaziRecords()">导出</button>
       <button type="button" onclick="document.getElementById('baziRecordImport').click()">导入</button>
       <input id="baziRecordImport" type="file" accept="application/json,.json" hidden onchange="importBaziRecords(this)">
@@ -1101,6 +1098,8 @@ body.keyboard-input .result-area,body.keyboard-input .editor-panel{animation:non
 
 <script src="vendor/iztro/2.5.8/iztro.min.js"></script>
 <script src="birth-date-input.js?v=20261122.1"></script>
+<script src="shared-birth-profiles.js?v=20261207.1"></script>
+<script src="record-alpha-index.js?v=20261207.1"></script>
 <script src="qimen.js"></script>
 <script src="birth-time.js?v=20261107.1"></script>
 <script src="china-locations.js?v=20261122.1"></script>
@@ -1218,10 +1217,19 @@ document.addEventListener('DOMContentLoaded',function(){
   renderLocations();
   resetBaziFormToNow();
   showBaziHome('form');
+  consumeZiweiBirthDraft();
   renderHistory();
 });
 document.addEventListener('keydown',function(){document.body.classList.add('keyboard-input')});
 document.addEventListener('pointerdown',function(){document.body.classList.remove('keyboard-input')});
+document.addEventListener('input',function(event){
+  if(!event.target.closest?.('#entryPanel')||event.target.id==='autoSaveBuild')return;
+  baziFormDirty=true;
+  baziBirthDraftFromZiwei=false;
+});
+document.defaultView?.addEventListener('pageshow',function(event){
+  if(event.persisted&&baziBirthDraftFromZiwei&&!currentBazi)resetBaziFormToNow();
+});
 
 function initDisplayMode(){
   var saved;
@@ -1246,6 +1254,7 @@ function renderDisplayModeControl(){
 function pad(n){n=parseInt(n,10)||0;return(n<10?'0':'')+n}
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 var birthDateInput;
+var baziFormDirty=false,baziBirthDraftFromZiwei=false;
 function initBirthTimeOptions(){
   birthDateInput=BirthDateInput.create(refreshSolarPreview);
 }
@@ -1298,7 +1307,6 @@ function recentBirthLocation(){
     var location=saved&&LOCATIONS.find(function(loc){return loc.name===saved.name&&loc.lng===saved.lng});
     if(location)return location;
   }catch(error){}
-  try{localStorage.removeItem(BAZI_RECENT_LOCATION)}catch(error){}
   return null;
 }
 function syncBirthLocation(message){
@@ -1315,6 +1323,8 @@ function selectLocation(index){
   var location=confirmedBirthLocation(LOCATIONS[index]);
   if(!location)return;
   selectedLocation=location;
+  baziFormDirty=true;
+  baziBirthDraftFromZiwei=false;
   try{localStorage.setItem(BAZI_RECENT_LOCATION,JSON.stringify(location))}catch(error){}
   syncBirthLocation();
   document.getElementById('locationPanel').hidden=true;
@@ -1441,6 +1451,8 @@ function refreshSolarPreview(){
   }catch(error){preview.textContent=error.message}
 }
 function resetBaziFormToNow(){
+  baziFormDirty=false;
+  baziBirthDraftFromZiwei=false;
   var now=dateToTime(new Date());
   document.getElementById('personName').value='';
   document.getElementById('genderMale').checked=true;
@@ -1459,6 +1471,8 @@ function resetBaziFormToNow(){
 }
 function fillBaziFormFromData(data){
   if(!data)return;
+  baziFormDirty=false;
+  baziBirthDraftFromZiwei=false;
   document.getElementById('personName').value=data.person||'';
   document.getElementById(data.gender==='女'?'genderFemale':'genderMale').checked=true;
   var time=data.time||{},t=time.input||dateToTime(new Date()),unknown=birthTimeUnknown(time);
@@ -1645,6 +1659,8 @@ function buildBazi(){
   clearBaziAiPending();
   var editedRecordId=editingActiveRecord?activeBaziRecordId:null;
   currentBazi=nextBazi;
+  baziFormDirty=false;
+  baziBirthDraftFromZiwei=false;
   if(!sameBirth){aiHistory=[];aiCollapsed={};resetLuckSelection()}
   activeBaziRecordId=editedRecordId;
   editingActiveRecord=false;
@@ -1664,8 +1680,7 @@ function confirmLeaveBazi(){
   if(blockBaziAiMutation())return false;
   return !currentBazi||(activeBaziRecordId&&!baziRecordSaveFailed)||confirm('当前命盘或问答尚未保存，新建或切换将放弃这些未保存内容。继续吗？');
 }
-function newBaziChart(){
-  if(!confirmLeaveBazi())return;
+function clearBaziChart(){
   baziAiRequestSeq++;
   currentBazi=null;activeBaziRecordId=null;editingActiveRecord=false;baziRecordSaveFailed=false;
   baziFollowEditingBirth=false;baziFollowEditedChart=null;
@@ -1673,8 +1688,35 @@ function newBaziChart(){
   document.getElementById('resultArea').innerHTML='';
   resetBaziFormToNow();
   showBaziHome('form');
-  document.getElementById('homeTabs').scrollIntoView({block:'start'});
   dispatchBaziView('reset');
+}
+function newBaziChart(){
+  if(!confirmLeaveBazi())return;
+  clearBaziChart();
+  document.getElementById('homeTabs').scrollIntoView({block:'start'});
+}
+function consumeZiweiBirthDraft(){
+  if(typeof SharedBirthProfiles==='undefined')return;
+  try{
+    var draft=SharedBirthProfiles.consumeDraft(sessionStorage);
+    if(!draft||currentBazi||activeBaziRecordId)return;
+    var solar=draft.calendarType==='lunar'?BirthDateInput.solarFromLunar(draft.sourceDate):draft.sourceDate;
+    fillBaziFormFromData({person:draft.person,gender:draft.gender==='female'?'女':'男',time:{
+      input:solar,calendarType:draft.calendarType,sourceDate:draft.sourceDate,timeUnknown:true,enabled:false
+    }});
+    baziBirthDraftFromZiwei=true;
+  }catch(error){resetBaziFormToNow()}
+}
+function loadZiweiBirthProfile(sourceId){
+  var profile=SharedBirthProfiles.incoming(localStorage,'bazi').find(function(item){return item.sourceId===sourceId});
+  if(!profile||!confirmLeaveBazi())return;
+  if((editingActiveRecord||(!currentBazi&&baziFormDirty))&&!confirm('放弃正在修改的出生资料，带入另一份人物资料？'))return;
+  clearBaziChart();
+  fillBaziFormFromData({person:profile.person,gender:profile.gender==='female'?'女':'男',time:{
+    input:{...profile.solarDate,...profile.clock},calendarType:profile.calendarType,sourceDate:profile.sourceDate,
+    enabled:profile.timeBasis==='trueSolar',daylightSaving:profile.useDaylightSaving,location:profile.location,timeUnknown:profile.timeUnknown,
+  }});
+  buildBazi();
 }
 function updateBaziSaveButton(){
   var button=document.getElementById('btnSaveChart');
@@ -4836,34 +4878,55 @@ function saveBaziRecord(updateOnly){
   alert((baziRecordStorageError||'保存失败，请检查浏览器存储空间或权限。')+'当前命盘和问答仍保留在页面，可重试保存或导出备份。');
   return false;
 }
+var baziRecordIndex;
 function renderHistory(){
   var box=document.getElementById('historyList');
   if(!box)return;
   var all=getBaziRecords();
-  if(baziRecordStorageError){box.innerHTML='<div class="empty">记录暂不可用</div>';return}
+  var ownError=baziRecordStorageError;
   var search=document.getElementById('baziHistorySearch');
   var q=(search&&search.value||'').trim().toLowerCase();
-  var sort=document.getElementById('baziHistorySort');
-  var sortMode=sort&&sort.value||'recent';
-  var items=all.filter(function(x){
-    if(!q)return true;
-    var b=x.bazi||{},p=b.pillars||{},loc=b.time&&b.time.location||{};
-    return [x.name,b.person,p.year,p.month,p.day,p.hour,loc.name].join(' ').toLowerCase().indexOf(q)>=0;
+  var profiles=typeof SharedBirthProfiles==='undefined'?[]:SharedBirthProfiles.incoming(localStorage,'bazi');
+  var items=all.filter(function(item){return item&&item.id!=null}).map(function(item){
+    var b=item.bazi||{},p=b.pillars||{};
+    return {id:'bazi:'+item.id,item:item,name:typeof SharedBirthProfiles==='undefined'?b.person:SharedBirthProfiles.personName(item,'bazi'),
+      time:Number(item.createdTs)||Date.parse(item.createdAt||'')||recordTimeValue(item),
+      hay:[item.name,b.person,p.year,p.month,p.day,p.hour,b.time?.location?.name].join(' ')};
   });
-  items.sort(function(a,b){
-    if(sortMode==='name')return String(a.name||'').localeCompare(String(b.name||''),'zh-CN-u-co-pinyin');
-    if(sortMode==='created')return Number(a.createdTs||recordTimeValue(a))-Number(b.createdTs||recordTimeValue(b));
-    return recordTimeValue(b)-recordTimeValue(a);
+  profiles.forEach(function(profile){
+    items.push({id:'ziwei:'+profile.sourceId,name:profile.person,time:profile.timestamp,profile:profile,
+      hay:[profile.person,SharedBirthProfiles.civilText(profile),profile.location?.name,'来自紫微'].join(' ')});
   });
-  showBaziRecordStatus(q?'找到 '+items.length+' 条，共 '+all.length+' 条':'共 '+all.length+' 条',false);
-  box.innerHTML=items.length?items.map(function(x){
+  var total=items.length;
+  items=items.filter(function(row){return !q||row.hay.toLowerCase().includes(q)});
+  showBaziRecordStatus(ownError|| (q?'找到 '+items.length+' 条，共 '+total+' 条':'共 '+total+' 条'),Boolean(ownError));
+  function rowMarkup(row){
+    if(row.profile)return '<div class="history-item"><span>'+esc(row.name||'未命名')+
+      '<span class="record-source-badge">来自紫微</span><small> '+esc(SharedBirthProfiles.civilText(row.profile))+'</small></span>'+
+      '<button type="button" data-bazi-record-action="bring" data-record-id="'+esc(row.profile.sourceId)+'">带入</button></div>';
+    var x=row.item,id=esc(String(x.id));
     return '<div class="history-item">'+
-      '<button type="button" class="history-main" onclick="loadBaziRecord(\''+x.id+'\')"><span>'+esc(x.name)+'</span> <em>'+esc(x.updatedAt||x.createdAt)+'</em></button>'+
+      '<button type="button" class="history-main" data-bazi-record-action="open" data-record-id="'+id+'"><span>'+esc(x.name)+'</span> <em>'+esc(x.updatedAt||x.createdAt)+'</em></button>'+
       '<div class="history-actions">'+
-      '<button type="button" onclick="editBaziRecord(\''+x.id+'\')">改名</button>'+
-      '<button type="button" onclick="deleteBaziRecord(\''+x.id+'\')">删除</button>'+
+      '<button type="button" data-bazi-record-action="rename" data-record-id="'+id+'">改名</button>'+
+      '<button type="button" data-bazi-record-action="delete" data-record-id="'+id+'">删除</button>'+
       '</div></div>';
-  }).join(''):'<div class="empty">暂无保存记录</div>';
+  }
+  var empty='<div class="empty">'+(ownError?'本模块记录暂不可用':'暂无符合条件的保存记录')+'</div>';
+  if(typeof RecordAlphaIndex!=='undefined'){
+    baziRecordIndex=baziRecordIndex||RecordAlphaIndex.mount(document.getElementById('baziHistorySort'),box,renderHistory);
+    baziRecordIndex.render(items,rowMarkup,empty);
+  }else box.innerHTML=items.length?items.sort(function(a,b){return b.time-a.time}).map(rowMarkup).join(''):empty;
+  box.onclick=function(event){
+    var button=event.target.closest('[data-bazi-record-action]');
+    if(!button)return;
+    var id=button.dataset.recordId,row=all.find(function(item){return String(item?.id)===id});
+    var action=button.dataset.baziRecordAction;
+    if(action==='bring')loadZiweiBirthProfile(id);
+    else if(row&&action==='open')loadBaziRecord(row.id);
+    else if(row&&action==='rename')editBaziRecord(row.id);
+    else if(row&&action==='delete')deleteBaziRecord(row.id);
+  };
 }
 function editBaziRecord(id){
   var items=getBaziRecords(),item=items.find(function(x){return x.id===id});

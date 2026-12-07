@@ -238,6 +238,9 @@ function createPageSandbox(pageSource, initialStorage = []) {
     querySelectorAll() { return []; },
     querySelector() { return null; },
     appendChild() {},
+    prepend() {},
+    insertBefore() {},
+    after() {},
     remove() {},
     setAttribute() {},
     classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
@@ -304,13 +307,16 @@ function runPageContracts() {
   const premiumCss = fs.readFileSync(path.join(ROOT, "ziwei-premium.css"), "utf8");
   const centerRule = html.match(/\.center-content\s*\{([^}]*)\}/)?.[1];
   assert(centerRule && !/min-height:\s*100%/.test(centerRule), "中心格仍存在循环百分比最小高度");
-  assert(html.includes('ziwei-premium.css?v=20261117.3'), "紫微样式缺少发布缓存版本");
+  assert(html.includes('ziwei-premium.css?v=20261207.2'), "紫微样式缺少本地预览缓存版本");
   const mobileClear = premiumCss.slice(premiumCss.indexOf('@media (max-width:760px)'));
   assert(/html\[data-density="clear"\] \.zw \.chart-grid\{--palace-row:112px/.test(mobileClear), "手机简洁宫格高度错误");
   assert(mobileClear.includes('.palace-layer-support .minor-stars-key{display:flex;flex-wrap:wrap;gap:0 .25rem;max-height:2.7em;overflow:hidden}'), "手机简洁关键辅煞显示规则缺失");
   assert(mobileClear.includes('.palace-layer-major .star-badge[class*="brightness-"]{display:inline;') && mobileClear.includes('font-size:9px;line-height:1;vertical-align:super;'), "手机简洁主星亮度小字缺失");
   assert(html.includes('src="vendor/iztro/2.5.8/iztro.min.js"'), "页面未使用本地 iztro");
-  assert(html.includes('src="birth-time.js?v=20261107.1"') && html.includes('src="ziwei-engine.js?v=20261107.1"') && html.includes('src="ziwei-page.js?v=20261122.1"'), "紫微改动脚本缺少发布缓存版本");
+  assert(html.includes('src="birth-time.js?v=20261107.1"') && html.includes('src="ziwei-engine.js?v=20261107.1"') && html.includes('src="ziwei-page.js?v=20261207.2"'), "紫微改动脚本缺少本地预览缓存版本");
+  assert((html.match(/id="recordList"/g) || []).length === 1 && html.includes('id="zwHomeTabs"'), "首页与排盘后须共用一份记录 DOM");
+  assert(/value="trueSolar" checked/.test(html) && /id="emptyState" hidden/.test(html) && html.includes('id="zwBirthTimeUnknown"'), "首页真太阳时或未知时辰入口缺失");
+  assert(html.includes('>紫微排盘</button>') && html.includes('class="zw-entry-guide"') && premiumCss.includes('.zw:not(.zw-cast) :is(#zwHomeTabs,#entryCard,#zwHomeRecords){max-width:1048px'), "首页布局必须独立于排盘结果页");
   assert(pageSource.includes("成立依据—制约条件—运限触发") && pageSource.includes("四化是星曜的属性"), "AI 缺少条件式结构解读约束");
   assert(html.includes("大限宫干沿用本命原宫干") && html.includes("01:00 起丑") && html.includes("03:00 起寅") && html.includes("23:00 起晚子"), "页面没有公开大限宫干与时辰整点规则");
   assert(!/https?:\/\/[^"']+\.(?:js|css)/i.test(html), "页面含远程脚本或样式");
@@ -345,7 +351,12 @@ function runPageContracts() {
   assert(pageSource.includes('palace-layer palace-layer-major') && pageSource.includes('palace-layer palace-layer-support') && pageSource.includes('cycle-primary') && pageSource.includes('cycle-small-limit'), "单宫主曜、辅曜和运限层级结构缺失");
   assert(html.includes(".palace-layer-major") && html.includes(".palace-layer-support") && html.includes(".cycle-primary") && html.includes(".cycle-label"), "单宫层级视觉样式缺失");
   assert(html.includes('.palace .star-badge[class*="mutagen-"]') && html.includes(".star-badge.mutagen-lu") && html.includes(".star-badge.mutagen-quan") && html.includes(".star-badge.mutagen-ke") && html.includes(".star-badge.mutagen-ji") && html.includes("border-radius: 6px 6px 6px 2px"), "宫内四化独立方印样式缺失");
-  assert(html.includes('html[data-density="pro"] .chart-grid { width: 760px; min-width: 760px;') && !html.includes("min-width: 1000px") && html.includes(".chart-viewport") && html.includes("overflow: auto") && !html.includes("grid-row: auto !important"), "手机命盘未保持完整四列或不能独立横向滑动");
+  const mobileViewport = html.slice(html.indexOf('.chart-viewport { touch-action: pan-x pan-y; }'), html.indexOf('@media (max-width: 390px)', html.indexOf('.chart-viewport { touch-action: pan-x pan-y; }')));
+  assert(mobileViewport.includes('html[data-density="pro"] .chart-grid { width: 760px; min-width: 760px;') &&
+    /html\[data-density="pro"\] \.chart-viewport\.is-zoomed\s*\{\s*overflow:\s*auto;\s*overscroll-behavior:\s*contain;/.test(mobileViewport) &&
+    /html\[data-density="pro"\] \.chart-viewport\s*\{\s*overflow:\s*hidden;\s*overscroll-behavior:\s*auto;/.test(mobileViewport) &&
+    !html.includes("min-width: 1000px") && !html.includes("grid-row: auto !important"), "手机详细命盘仅在放大态独立滚动");
+  assert(/@media\(min-width:761px\)\s*\{\s*\.zw \.chart-viewport\s*\{overflow:visible;overscroll-behavior:auto\}/.test(premiumCss), "桌面命盘窗口须把滚轮交还给页面");
   assert(!/id="chartZoom(?:Out|Reset|In)"|chart-zoom-control/.test(html) && pageSource.includes("function chartFitZoom") && pageSource.includes("CHART_PRO_MOBILE_WIDTH = 760") && pageSource.includes("elements.chartGrid.style.zoom"), "手机适屏缩放缺失或旧按钮未删除");
   assert(html.includes('class="zw-pinch-hint"') && html.includes('双指张开可放大细看'), "手机详细盘手势提示缺失");
   assert(pageSource.includes("function beginChartPinch") && pageSource.includes("function moveChartPinch") && pageSource.includes('addEventListener("touchmove", moveChartPinch, { passive: false })') && html.includes("touch-action: pan-x pan-y"), "手机命盘双指缩放缺失");

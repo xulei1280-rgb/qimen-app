@@ -80,7 +80,7 @@
     {cat:'love',re:/对象|另一半|喜欢的人|暗恋|心上人|相亲|复合|桃花|姻缘|婚姻|结婚|脱单/g},
     {cat:'boss',re:/领导|上司|老板|经理|主管/g}
   ];
-  var WEAK_PERSON=/他|她|对方|客户|甲方|乙方|那个人|这个人|某人|房东|邻居/;
+  var WEAK_PERSON=/(?:^|[，。！？；：、\s]|^请问|^想问|^我想问)(他|她)(?!人|处|方)|对方|客户|甲方|乙方|那个人|这个人|某人|房东|邻居/;
   var COMPANION=/(和|跟|与|同|陪|带|请|约|叫上|喊上)$/;
 
   function personHits(q){
@@ -117,6 +117,7 @@
   /* ---------- 归类 ---------- */
   function classify(record){
     var q=String(record&&record.question||''),type=record&&record.questionType,asker=record&&record.asker||{},gender=asker.gender;
+    var mode=asker.mode==='other'?'other':'self';
     var clean=q.replace(/酒店|酒吧街|饭店老板/g,'');
     var documentWords=/合同|协议|签约|文书|证件|证书|手续|批文|通知|录取|考试|申请|签证|车票|机票|房屋|房产|车辆|车子/;
     var moneyWords=/钱|财|收入|工资|薪资|奖金|回款|货款|欠款|利润|收益|投资|交易|生意|买卖|价格|分成|货物|物品|手机|首饰|钱包/;
@@ -134,16 +135,15 @@
     if(medicineWords.test(q))return finish('medicine',rel('子孙'),'问题的核心是药物、疗效、治疗方案或求医，传统上先取子孙爻核对医药因素。');
     if(healthWords.test(q)){
       var subjects=q.match(/父亲|母亲|爸爸|妈妈|老爸|老妈|丈夫|老公|妻子|老婆|儿子|女儿|孩子|兄弟|姐妹|哥哥|弟弟|姐姐|妹妹|朋友|同事|爸|妈/g)||[];
-      if(subjects.length>1||asker.mode!=='self')return ambiguous('病人身份不明确，需要确认问的是谁的病。','illness');
+      if(subjects.length>1||mode==='other')return ambiguous('病人身份不明确，需要确认问的是谁的病。','illness');
       if(subjects.length===1){
         if(!new RegExp('^(?:请问|想问|我想问|我想知道)?(?:我(?:的)?|家里(?:的)?)?'+subjects[0]+'(?:的)?(?:病|健康|身体|手术|住院|能否|能不能|能康复)').test(q))return ambiguous('句中提到'+subjects[0]+'，但看不出是谁生病。','illness');
         var subject=subjects[0],relative=/父|母|爸|妈/.test(subject)?'父母':(/儿子|女儿|孩子/.test(subject)?'子孙':(/丈夫|老公/.test(subject)?'官鬼':(/妻子|老婆/.test(subject)?'妻财':'兄弟')));
         var subjectCategory={父母:'parents',子孙:'children',官鬼:'husband',妻财:'wife',兄弟:'peers'}[relative];
         return finish(subjectCategory,rel(relative),'问的是'+subject+'的健康，先按其与求测人的关系取'+relative+'爻，而非将本人求测等同于本人患病。');
       }
-      if(/他|她|对方|别人|患者|病人/.test(q))return ambiguous('问的是别人的病，需要确认与你的关系。','illness');
-      if(asker.mode==='self')return finish('illnessSelf',role('shi'),'本人问自身疾病、健康或康复，先以世爻代表求测人；药物或医生另看子孙爻。');
-      return ambiguous('病人身份不明确。','illness');
+      if(WEAK_PERSON.test(q)||/别人|患者|病人/.test(q))return ambiguous('问的是别人的病，需要确认与你的关系。','illness');
+      return finish('illnessSelf',role('shi'),'本人问自身疾病、健康或康复，先以世爻代表求测人；药物或医生另看子孙爻。');
     }
     if(childWords.test(q)&&documentWords.test(q))return ambiguous('问题同时涉及孩子和考试/文书，需要确认问的是孩子本身还是文书结果。','topic');
     if(type&&type!=='other'){
@@ -160,6 +160,7 @@
         }
         return {status:'matched',target:out};
       }
+      if(text.status==='ambiguous' && text.guideStart==='relation')return text;
       if(typeResult)return typeResult;
     }
     var free=classifyFreeText(clean,gender);if(free.status==='matched'){free.target.basis='text';selfAffinity(free.target,asker)}return free;
@@ -222,7 +223,12 @@
     ],object=null;
     for(var i=0;i<objects.length;i++){var m=q.match(objects[i][1]);if(m){object={cat:objects[i][0],word:m[0]};break}}
     if(!object&&W.weather.test(q))return ambiguous('问的是天气，需要确认是问下雨还是放晴。','weather');
-    var persons=personHits(q).filter(function(hit){return !hit.companion});
+    var hits=personHits(q);
+    var persons=hits.filter(function(hit){return !hit.companion||/谁先|选谁|哪位|哪一个/.test(q)});
+    var named=persons.filter(function(hit){return hit.cat!=='love'||/对象|另一半|喜欢的人|心上人/.test(hit.word)});
+    if(named.length)persons=named;
+    var people=Array.from(new Set(persons.map(function(hit){return hit.word})));
+    if(people.length>1)return ambiguous('句中提到“'+people.join('、')+'”。先确认这次主要问谁。','relation');
     var personTargets={};persons.forEach(function(hit){var t=hit.cat==='love'?loveTarget(gender):BY_ID[hit.cat].target;personTargets[targetKey(t)]={hit:hit,target:t}});
     var personKeys=Object.keys(personTargets);
     var objectCategory=object?BY_ID[object.cat==='rain'?'weatherRain':(object.cat==='sun'?'weatherSun':object.cat)]:null;
@@ -242,7 +248,8 @@
       }
       return finish(category.id,category.target,category.plain+'（句中“'+only.hit.word+'”）',only.hit.word);
     }
-    if(WEAK_PERSON.test(q)){var weak=q.match(WEAK_PERSON)[0];return finish('other',role('ying'),'问题主要询问另一方，先以应爻代表对方。（句中“'+weak+'”）',weak)}
+    var other=q.match(WEAK_PERSON);
+    if(other){var weak=other[1]||other[0];return finish('other',role('ying'),'问题主要问另一方，所以先用应爻来观察对方。（句中“'+weak+'”）',weak)}
     var travel=q.match(W.travel);if(travel)return finish('travel',role('shi'),BY_ID.travel.plain+'（句中“'+travel[0]+'”）',travel[0]);
     var self=q.match(W.self);if(self)return finish('self',role('shi'),BY_ID.self.plain+'（句中“'+self[0]+'”）',self[0]);
     return {status:'none',reason:'对照库没有找到能确定用神的关键词。',guideStart:'topic'};

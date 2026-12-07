@@ -415,3 +415,7 @@ h1,h2,h3,.card-title h2,.card-title h3,.gua-name,.question-clamp,.blank strong,.
 .ly-shot-scroll img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 22px 48px -24px rgba(0,0,0,.7);-webkit-touch-callout:default;user-select:auto}
 @keyframes lyFade{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.ly-shot-layer{animation:none}}
+.ly-inline-term{display:inline;padding:0 1px;border:0;border-bottom:1px dotted currentColor;background:transparent;color:inherit;font:inherit;cursor:help}
+.ly-inline-term:focus-visible{outline:2px solid #8c591d;outline-offset:2px}
+.ly-verdict-reassure{margin:10px 0 0;padding:7px 10px;border-left:2px solid #d2b986;background:#f9f1e3;color:#6d543b;font-size:13px;line-height:1.55}
+#liuyaoRecordSort{margin-top:8px}

@@ -16,8 +16,9 @@ const {chromium, launchOptions, url} = require('./check-playwright-env.cjs');
     });
     await page.reload();
     async function openRecord() {
-      const tab=page.locator('[data-zw-tab="records"]');
-      if(await tab.isVisible()) await tab.click();
+      const home=page.locator('#zwHomeSaved');
+      if(await home.isVisible()) await home.click();
+      else await page.locator('[data-zw-tab="records"]').click();
       assert.equal(await page.locator('#exportRecords, #importRecords').count(),0);
       await page.locator('[data-open-record="ui-test"]').click();
       await page.locator('[data-zw-tab="ai"]').click();

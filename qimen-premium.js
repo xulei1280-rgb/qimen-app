@@ -57,7 +57,9 @@
       if(t.closest('[data-qm-close]'))closeSheet(true);
       else if(t.closest('[data-qm-more]')){closeSheet(false);scrollToEl($('infoPanel'))}
     });
-    doc.addEventListener('keydown',function(e){if(e.key==='Escape'&&sheet&&!sheet.hidden)closeSheet(true)});
+    doc.addEventListener('keydown',function(e){
+      if(e.key==='Escape'&&sheet&&!sheet.hidden&&!$('qmTermDialog')?.open)closeSheet(true);
+    });
     return sheet;
   }
   function cell(label,value,cls){return '<div class="qm-sheet-cell"><span>'+label+'</span><b'+(cls?' class="'+cls+'"':'')+'>'+(value||'—')+'</b></div>'}
@@ -69,7 +71,8 @@
     try{marks=typeof window.getPalaceMarks==='function'?window.getPalaceMarks(o)||[]:[]}catch(e){marks=[]}
     var earth=o.diPan;
     try{if(typeof window.palaceStemText==='function')earth=window.palaceStemText(num,o)}catch(e){}
-    var star=o.star==='天芮,天禽'?'芮禽':(o.star||'');
+    var term=window.qimenTerm;
+    var stars=(o.star||'').split(',').filter(Boolean).map(function(name){return term(name)}).join('、');
     var flags=[];
     if(o.kongWang)flags.push('旬空');
     if(o.maXing)flags.push('马星');
@@ -77,12 +80,13 @@
     body.innerHTML=
       '<div class="qm-sheet-head"><div class="qm-sheet-title">第'+num+'宫 · '+DIRS[num]+'宫<small>五行 '+esc(o.wuxing||'')+(flags.length?' · '+flags.join(' · '):'')+'</small></div>'+
       '<button type="button" class="qm-sheet-close" data-qm-close aria-label="关闭宫位详情">关闭</button></div>'+
+      '<p class="qm-focus-plain">'+esc(window.qimenPalacePlain(o))+'</p>'+
       '<div class="qm-sheet-grid">'+
-        cell('天盘',esc(o.tianPan||'空'),'qm-h')+cell('九星',esc(star),'qm-s')+cell('八门',o.door?esc(o.door)+'门':'—')+
-        cell('地盘',esc(earth||'—'),'qm-e')+cell('八神',esc(o.spirit||''),'qm-g')+cell('隐干',esc(o.yinGan||'—'))+
+        cell(term('天盘干'),esc(o.tianPan||'空'),'qm-h')+cell('九星',stars,'qm-s')+cell('八门',o.door?term(o.door+'门'):'—')+
+        cell(term('地盘干'),esc(earth||'—'),'qm-e')+cell('八神',o.spirit?term(o.spirit):'','qm-g')+cell(term('隐干'),esc(o.yinGan||'—'))+
       '</div>'+
       '<div class="qm-sheet-lines">长生：天盘 '+esc(o.changShengTian||'-')+' / 地盘 '+esc(o.changShengDi||'-')+(o.jigan?'<br>寄干：'+esc(o.jigan):'')+'</div>'+
-      (marks.length?'<div class="qm-sheet-tags">'+marks.map(function(m){return '<span>'+esc(m)+'</span>'}).join('')+'</div>':'')+
+      (marks.length?'<div class="qm-sheet-tags">'+marks.map(window.qimenMarkTerm).join('')+'</div>':'')+
       '<div class="qm-sheet-actions"><button type="button" data-qm-more>查看完整解读与 AI 分析</button></div>';
     clearTimeout(closeTimer);
     sheet._closing=false;

@@ -33,6 +33,8 @@ async function screenshot(page, name) {
       await page.goto(url(kind + '.html'));
       const option = page.locator('#useDaylightSaving');
       assert.equal(await option.isChecked(), false);
+      if (kind === 'bazi') await page.locator('#useBeijingTime').check();
+      else await page.locator('input[name="timeBasis"][value="beijing"]').check();
       await setClock(page, kind, '1990-07-01', '00:30');
       await option.check();
       const preview = page.locator(kind === 'bazi' ? '#solarPreview' : '#daylightSavingPreview');
@@ -52,8 +54,12 @@ async function screenshot(page, name) {
       await edit(page, kind);
       assert.equal(await option.isChecked(), true);
       // Both adjustments enabled: the existing solar-time preview/confirmation receives standard time.
-      if (kind === 'bazi') await page.locator('#useTrueSolar').check();
-      else {
+      if (kind === 'bazi') {
+        await page.locator('#useTrueSolar').check();
+        await page.locator('#birthLocationDisplay').click();
+        await page.locator('#locationSearch').fill('师宗');
+        await page.locator('#locationList button').filter({hasText:'师宗县'}).first().click();
+      } else {
         await page.locator('input[name="timeBasis"][value="trueSolar"]').check();
         await page.locator('#locationTrigger').click();
         await page.locator('#locationSearch').fill('师宗');
@@ -99,9 +105,12 @@ async function screenshot(page, name) {
       }, kind);
       await page.reload();
       if (kind === 'bazi') {
-        await page.getByRole('button', { name: '保存记录', exact: true }).click();
-        await page.locator('button[onclick^="loadBaziRecord("]').first().click();
-      } else await page.locator('[data-open-record]').first().click();
+        await page.locator('[data-home-view="history"]').click();
+        await page.locator('[data-bazi-record-action="open"]').first().click();
+      } else {
+        await page.locator('#zwHomeSaved').click();
+        await page.locator('[data-open-record]').first().click();
+      }
       await edit(page, kind);
       assert.equal(await option.isChecked(), false);
       await page.locator(kind === 'bazi' ? '#personName' : '#personLabel').fill('校时测试改名');

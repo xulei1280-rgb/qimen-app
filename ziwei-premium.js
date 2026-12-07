@@ -272,7 +272,7 @@
       const cast = Boolean(view.snapshot);
       panels().forEach((panel) => {
         const id = panel.dataset.zwPanel;
-        const visible = cast ? id === view.tab : id === "records";
+        const visible = cast ? id === view.tab : id === "records" && panel.parentElement?.id === "zwHomeRecords";
         panel.classList.toggle("zw-off", !visible);
       });
     }
@@ -632,7 +632,11 @@
         if (UI && motion()) { UI.enter(els.overview, 0); UI.enter(els.tabs, 1); }
         if (!view.horoscope && els.horoscopeButton && els.targetDate) {
           // 默认固定“今天”的大限与流年（与手动点击“查看运限”完全相同）。
-          root.setTimeout(() => { if (view.snapshot && !view.horoscope) els.horoscopeButton.click(); }, 0);
+          const snapshot = view.snapshot;
+          const target = els.targetDate.value;
+          root.setTimeout(() => {
+            if (view.snapshot === snapshot && !view.horoscope && els.targetDate.value === target) els.horoscopeButton.click();
+          }, 0);
         }
         return;
       }

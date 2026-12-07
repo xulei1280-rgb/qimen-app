@@ -841,9 +841,9 @@
     .chart-viewport {
       width: 100%;
       max-width: 100%;
-      overflow: auto;
+      overflow: visible;
       border-radius: 16px;
-      overscroll-behavior: contain;
+      overscroll-behavior: auto;
       -webkit-overflow-scrolling: touch;
     }
 
@@ -1099,8 +1099,8 @@
         grid-template-rows: repeat(4, minmax(var(--palace-row), auto));
       }
       html[data-density="pro"] .chart-grid { width: 760px; min-width: 760px; grid-template-columns: repeat(4, minmax(0, 1fr)); --palace-row: 254px; }
-      html[data-density="pro"] .chart-viewport { overflow: hidden; }
-      html[data-density="pro"] .chart-viewport.is-zoomed { overflow: auto; }
+      html[data-density="pro"] .chart-viewport { overflow: hidden; overscroll-behavior: auto; }
+      html[data-density="pro"] .chart-viewport.is-zoomed { overflow: auto; overscroll-behavior: contain; }
       .palace { min-height: var(--palace-row); }
       .ai-mode-row { grid-template-columns: 1fr; }
       .chart-center { min-height: calc(var(--palace-row) * 2 + 1px); }
@@ -1135,7 +1135,8 @@
     }
   </style>
   <link rel="stylesheet" href="premium-base.css?v=20261101.2">
-  <link rel="stylesheet" href="ziwei-premium.css?v=20261117.3">
+  <link rel="stylesheet" href="record-alpha-index.css?v=20261207.1">
+  <link rel="stylesheet" href="ziwei-premium.css?v=20261207.2">
   <link rel="stylesheet" href="birth-date-input.css?v=20261122.2">
 </head>
 <body class="zw">
@@ -1170,6 +1171,11 @@
     </header>
 
     <div id="statusBanner" class="notice" role="status" aria-live="polite">请填写出生资料并点击“排出命盘”。修改输入不会自动改盘。</div>
+    <div class="zw-tabs zw-home-tabs" id="zwHomeTabs" role="tablist" aria-label="紫微排盘首页">
+      <button id="zwHomeBirth" type="button" role="tab" data-zw-home="birth" aria-controls="entryCard" aria-selected="true" class="active">紫微排盘</button>
+      <button id="zwHomeSaved" type="button" role="tab" data-zw-home="records" aria-controls="zwHomeRecords" aria-selected="false" tabindex="-1">已存记录</button>
+    </div>
+    <div id="zwHomeRecords" role="tabpanel" aria-labelledby="zwHomeSaved" hidden></div>
 
     <section class="panel input-panel zw-entry" id="entryCard" aria-labelledby="input-title">
       <div class="zw-entry-summary" id="entrySummary" hidden>
@@ -1181,9 +1187,10 @@
           <h2 id="input-title">出生资料</h2>
           <p>姓名只保存在本机，不会发给 AI。</p>
         </div>
+        <div class="zw-entry-layout">
         <form id="birthForm" novalidate>
-          <label class="field name-field"><span>姓名或本地标记（可选）</span><input class="chart-input" id="personLabel" name="personLabel" autocomplete="off" maxlength="40" placeholder="例如：自己、家人"></label>
-          <fieldset>
+          <label class="field name-field"><span class="zw-edit-copy">姓名或本地标记（可选）</span><span class="zw-home-copy">命主姓名</span><input class="chart-input" id="personLabel" name="personLabel" autocomplete="off" maxlength="40" placeholder="例如：自己、家人"></label>
+          <fieldset class="zw-gender-field">
             <legend>性别</legend>
             <div class="radio-row">
               <label><input class="chart-input" type="radio" name="gender" value="male" checked> 男</label>
@@ -1191,6 +1198,8 @@
             </div>
           </fieldset>
 
+          <div class="zw-birth-date-row">
+          <span class="zw-home-copy zw-birth-row-label">出生时间</span>
           <div class="birth-date-entry">
             <div class="birth-calendar" role="radiogroup" aria-label="出生日期历法">
               <div class="birth-calendar-switch">
@@ -1207,23 +1216,33 @@
               <select class="chart-input" id="birthMinute" aria-label="出生分钟"></select>
             </div>
             <div class="birth-date-error" id="birthDateError" role="alert"></div>
+            <label class="zw-unknown-label"><input id="zwBirthTimeUnknown" type="checkbox"> 不知道具体出生时间（时辰未知）</label>
+            <div id="zwUnknownNotice" class="zw-unknown-note" hidden>
+              <p>时辰不同会改变紫微的十二宫和主星。缺少时辰时，建议先到八字模块试算。</p>
+              <a class="button" id="zwToBazi" href="bazi.html">前往八字模块</a>
+            </div>
+          </div>
           </div>
 
             <fieldset class="time-basis-field">
-              <legend>时间校对 <button type="button" class="zw-help zw-help-inline" data-zw-term="真太阳时" aria-label="真太阳时是什么意思">?</button></legend>
-              <div class="radio-row">
-                <div class="birth-basis"><label><input class="chart-input" type="radio" name="timeBasis" value="beijing" checked> 北京时间</label>
-                <label><input class="chart-input" type="radio" name="timeBasis" value="trueSolar"> 真太阳时</label></div>
+              <legend id="zwTimeLegend">时间校对 <button id="zwSolarHelp" type="button" class="zw-help zw-help-inline" data-zw-term="真太阳时" aria-label="真太阳时是什么意思">?</button></legend>
+              <div class="radio-row" id="zwTimeOptions">
+                <span class="zw-home-copy zw-time-label" aria-hidden="true">时间校对：</span>
+                <div class="birth-basis" id="zwBirthBasis"><label id="zwBeijingOption"><input class="chart-input" type="radio" name="timeBasis" value="beijing"> 北京时间</label>
+                <span class="zw-solar-option" id="zwSolarOption"><label><input class="chart-input" type="radio" name="timeBasis" value="trueSolar" checked> 真太阳时</label></span></div>
                 <span class="birth-dst"><label><input class="chart-input" id="useDaylightSaving" type="checkbox"> 夏令时</label><button type="button" class="zw-help zw-help-inline" data-zw-term="夏令时" aria-label="夏令时适用时间说明">?</button></span>
               </div>
             </fieldset>
             <div class="solar-preview" id="daylightSavingPreview" role="status" aria-live="polite" hidden></div>
 
-            <div class="location-field" id="longitudeField" hidden>
+            <div class="location-field" id="longitudeField">
+              <span class="zw-home-copy zw-birth-row-label">出生地址</span>
+              <p class="zw-birth-basis-note">真太阳时按出生地校正钟表时间。不确定出生地时，可选北京时间。</p>
               <button class="location-trigger" id="locationTrigger" type="button" aria-expanded="false" aria-controls="locationPanel">
-                <span>出生地点</span>
+                <span class="zw-edit-copy">出生地点</span>
                 <strong id="birthLocationDisplay">尚未选择</strong>
                 <small id="birthLocationCoord">开启真太阳时后必须选择地点</small>
+                <span class="zw-home-copy zw-location-edit">编辑</span>
               </button>
               <div class="location-panel" id="locationPanel" hidden>
                 <label class="field"><span>搜索出生地</span><input id="locationSearch" type="search" autocomplete="off" placeholder="例如：长汀、温县、师宗"></label>
@@ -1231,21 +1250,32 @@
                 <div class="privacy-note">输入省、市或县区名筛选；查询仅在本机进行。</div>
               </div>
               <input class="chart-input" id="longitude" type="hidden" value="">
+              <button type="button" id="zwRecentLocation" class="button" hidden></button>
               <div class="solar-preview" id="solarPreview" role="status" aria-live="polite">请选择出生地点后预览真太阳时。</div>
               <p class="privacy-note">地名表采用县区中心附近坐标，不代表具体出生地址。当前算法使用经度和日期均时差，纬度仅用于地点核对，不参与修正。</p>
             </div>
-          <div class="button-row">
-            <label class="save-choice"><input id="autoSaveBuild" type="checkbox" checked> 排盘后保存 <small>修改已保存命盘会更新原记录</small></label>
-            <button class="button primary" type="submit">排出命盘</button>
+          <div class="button-row" id="zwBirthActions">
+            <label class="save-choice" id="zwSaveChoice"><input id="autoSaveBuild" type="checkbox" checked> 排盘后保存 <small>修改已保存命盘会更新原记录</small></label>
+            <button class="button primary" type="submit" id="zwBuildBirth">排出命盘</button>
             <button class="button" id="saveBirth" type="button" hidden>保存命盘</button>
             <button class="button" id="resetBirth" type="button">新建命盘</button>
           </div>
           <p class="input-state" id="inputState">尚未排盘</p>
         </form>
+        <aside class="zw-entry-guide" aria-label="排盘使用说明">
+          <h3>使用顺序</h3>
+          <ol>
+            <li><b>确认出生信息</b><span>核对日期、时辰与时间口径。</span></li>
+            <li><b>查看十二宫与主星</b><span>先看本命，再点宫位读细节。</span></li>
+            <li><b>继续看运限与分析</b><span>按需要查看大限、流年或解读。</span></li>
+          </ol>
+          <p>真太阳时按出生地校正。姓名只保存在本机，不会发给 AI。</p>
+        </aside>
+        </div>
       </div>
     </section>
 
-    <section class="panel empty-state" id="emptyState">
+    <section class="panel empty-state" id="emptyState" hidden>
       <div class="empty-orbit" aria-hidden="true"></div>
       <h2>命盘尚未生成</h2>
       <p>先在上方输入一组出生资料。排盘后才能查看大限、流年与 AI 解读。</p>
@@ -1323,7 +1353,7 @@
         </section>
       </div>
 
-      <div class="lower-grid records-only" id="lowerSection">
+      <div class="lower-grid records-only" id="lowerSection" hidden>
         <section class="panel ai-panel" id="aiPanel" data-zw-panel="ai" hidden aria-labelledby="ai-title">
           <div class="section-heading">
             <div>
@@ -1364,15 +1394,16 @@
           </form>
         </section>
 
-        <section class="panel records-panel" data-zw-panel="records" aria-labelledby="records-title">
+        <section class="panel records-panel" id="zwRecordsPanel" data-zw-panel="records" aria-labelledby="records-title">
           <div class="section-heading">
             <div>
-              <h2 id="records-title">本地会话记录</h2>
+              <h2 id="records-title">已存记录</h2>
               <p>记录与问答只保存在当前浏览器。</p>
             </div>
           </div>
           <div class="record-tools">
             <label class="field"><span>搜索</span><input id="recordSearch" type="search" placeholder="姓名、标记或问题"></label>
+            <div id="ziweiRecordSort" class="record-sort-controls" role="group" aria-label="记录排序"></div>
           </div>
           <div class="record-list" id="recordList"></div>
         </section>
@@ -1419,9 +1450,11 @@
   <script src="ziwei-engine.js?v=20261107.1"></script>
   <script src="deepseek-client.js?v=20260817.1"></script>
   <script src="china-locations.js?v=20261122.1"></script>
-  <script src="ziwei-page.js?v=20261122.1"></script>
+  <script src="shared-birth-profiles.js?v=20261207.1"></script>
+  <script src="record-alpha-index.js?v=20261207.1"></script>
+  <script src="ziwei-page.js?v=20261207.2"></script>
   <script src="premium-base.js?v=20261101.2"></script>
-  <script src="ziwei-premium.js?v=20261102.5"></script>
+  <script src="ziwei-premium.js?v=20261207.1"></script>
   <script src="ziwei-glossary.js?v=20261117.1"></script>
 </body>
 </html>

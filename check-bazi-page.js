@@ -3123,7 +3123,7 @@ async function checkBaziRecordActions() {
   assert(node('locationSearch').focused && records().length===0 && scriptContext.currentBazi===null);
   storage.set(scriptContext.BAZI_RECENT_LOCATION,'bad json');
   assertStrict.equal(scriptContext.recentBirthLocation(),null);
-  assert(!storage.has(scriptContext.BAZI_RECENT_LOCATION));
+  assertStrict.equal(storage.get(scriptContext.BAZI_RECENT_LOCATION),'bad json');
   failReads=true;assertStrict.equal(scriptContext.recentBirthLocation(),null);failReads=false;
   const summer=scriptContext.BaziEngine.createBaziProfile({input:{year:1990,month:6,day:3,hour:8,minute:30},location:{name:'保留地点',lng:116,lat:39},useTrueSolar:true,useDaylightSaving:true});
   scriptContext.fillBaziFormFromData(summer);

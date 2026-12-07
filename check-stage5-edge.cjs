@@ -1,0 +1,663 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { chromium, launchOptions, url } = require('./check-playwright-env.cjs');
+globalThis.self = globalThis;
+const ziweiEngine = require('./ziwei-engine.js');
+delete globalThis.self;
+const { locations } = require('./china-locations.js');
+
+const calendar = vm.createContext({});
+for (const path of ['qimen.js', 'birth-time.js', 'bazi-shensha.js', 'bazi-engine.js']) {
+  vm.runInContext(fs.readFileSync(path, 'utf8'), calendar);
+}
+const baziEngine = calendar.BaziEngine;
+const kunming = locations.find(place => place.name === '云南省 昆明市');
+const urumqi = locations.find(place => place.name === '新疆维吾尔自治区 乌鲁木齐市');
+const names = ['Alice', '白甲', '程乙', '单丙', '林丁', '王戊', '张己', '曾庚'];
+const when = '2026-12-07T00:00:00.000Z';
+const baziKey = 'bazi_records', ziweiKey = 'ziwei_records_v1', lyKey = 'liuyao_records_v1';
+const recentKey = 'bazi_recent_birth_location_v1';
+const draftKey = 'ziwei_to_bazi_birth_draft_v1';
+
+function baziRow(id, name, input, flags = {}) {
+  const time = baziEngine.buildBirthTime(input, flags.location, flags.trueSolar === true, false);
+  time.calendarType = 'solar';
+  time.sourceDate = { year: input.year, month: input.month, day: input.day };
+  if (flags.unknown) time.timeUnknown = true;
+  return { id, name: name || '未命名', createdAt: when, bazi: baziEngine.createBaziProfile({ person: name, gender: '女', time }),
+    aiHistory: [{ question: '从源八字保留的问答', answer: '八字记录独立' }] };
+}
+function ziweiRow(id, name, date, time, flags = {}) {
+  const natalSnapshot = ziweiEngine.buildNatal({ calendarType: 'solar', date, time, gender: 'female', timeBasis: 'beijing' });
+  return { schemaVersion: 1, id, title: name, createdAt: when, updatedAt: when, natalSnapshot, currentHoroscope: null, aiHistory: [],
+    localBirthData: { personLabel: name, solarDate: date, birthTime: time, gender: 'female', calendarType: 'solar',
+      timeBasis: flags.trueSolar ? 'trueSolar' : 'beijing', useDaylightSaving: false, location: flags.location || null } };
+}
+function seed() {
+  return {
+    [baziKey]: [
+      ...names.map((name,i)=>baziRow('bazi-'+i,name,{year:1992,month:5,day:i+1,hour:8,minute:20})),
+      baziRow('unknown','立春未知',{year:2026,month:2,day:4,hour:12,minute:0},{unknown:true}),
+      baziRow('unknown-next','立春次日',{year:2026,month:2,day:5,hour:12,minute:0},{unknown:true}),
+      baziRow('cross-shift','跨时辰',{year:2024,month:6,day:1,hour:1,minute:10},{trueSolar:true,location:urumqi}),
+      baziRow('match','同一人物',{year:1993,month:7,day:14,hour:8,minute:20}),
+    ],
+    [ziweiKey]: [
+      ziweiRow('match','同一人物','1993-07-14','08:20'),
+      ziweiRow('foreign-ziwei','紫微原档','1994-08-15','08:20'),
+      ziweiRow('need-place','缺地点旧档','1994-08-15','08:20',{trueSolar:true}),
+    ],
+    [recentKey]: kunming,
+  };
+}
+const visible = locator => locator.waitFor({ state: 'visible' });
+const hidden = locator => locator.waitFor({ state: 'hidden' });
+const raw = (page,key) => page.evaluate(key=>localStorage.getItem(key),key);
+const overflow = page => page.evaluate(()=>document.documentElement.scrollWidth - innerWidth);
+async function fits(page, label) { assert((await overflow(page)) <= 1, label+' page has horizontal overflow'); }
+async function capture(locator, name) {
+  if (!process.env.REFINE_SCREENSHOT_DIR) return;
+  await locator.screenshot({path:path.join(process.env.REFINE_SCREENSHOT_DIR,name+'.png'),animations:'disabled'});
+}
+async function paint(page) {
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+}
+
+async function indexFlow(context,page,width,listId,sortId,searchId) {
+  const sort = page.locator(sortId);
+  const alpha = sort.locator('[data-record-alpha]');
+  const time = sort.locator('[data-record-time]');
+  const rail = page.locator(listId+' + .record-alpha-rail');
+  const list = page.locator(listId);
+  assert.equal(await sort.locator('button').count(),2);
+  assert.equal(await time.textContent(),'保存时间 ↓');
+  await time.click();
+  assert.equal(await time.textContent(),'保存时间 ↑');
+  await alpha.click();
+  await visible(rail);
+  const a = rail.locator('[data-letter="A"]'), z = rail.locator('[data-letter="Z"]');
+  assert.equal(await rail.locator('[data-letter="F"]').isDisabled(),true);
+  if (width === 1440) {
+    await a.focus();
+    await page.keyboard.press('Enter');
+    assert(await list.locator('[data-alpha-heading="A"]').evaluate(node=>node===document.activeElement));
+    await z.click();
+  } else {
+    await a.scrollIntoViewIfNeeded();
+    const cdp = await context.newCDPSession(page);
+    const point = box => ({ x:Math.round(box.x+box.width/2), y:Math.round(box.y+box.height/2) });
+    try {
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point(await a.boundingBox())]});
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[point(await z.boundingBox())]});
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    } finally { await cdp.detach(); }
+  }
+  assert.match(await rail.locator('..').locator('.record-alpha-status').textContent(),/已跳到 Z/);
+  await page.locator(searchId).fill('Alice');
+  await hidden(rail);
+  await visible(list.locator('[data-alpha-heading="A"]'));
+  await page.locator(searchId).fill('');
+  await visible(rail);
+  await fits(page,listId);
+}
+
+async function baziFlow(context,page,width) {
+  await page.goto(url('bazi.html'));
+  const source = await raw(page,ziweiKey), recent = await raw(page,recentKey);
+  const history = page.locator('[data-home-view="history"]');
+  await history.click();
+  assert.equal(await page.locator('[data-record-id="match"][data-bazi-record-action="bring"]').count(),0);
+  await indexFlow(context,page,width,'#historyList','#baziHistorySort','#baziHistorySearch');
+  await page.locator('[data-record-id="need-place"][data-bazi-record-action="bring"]').click();
+  await visible(page.locator('#locationSearch'));
+  assert.equal(await page.locator('#personName').inputValue(),'缺地点旧档');
+  assert.equal(await page.locator('#resultArea').isVisible(),false);
+  await history.click();
+  await page.locator('[data-record-id="foreign-ziwei"][data-bazi-record-action="bring"]').click();
+  await visible(page.locator('#resultArea'));
+  assert.match(await page.locator('.result-heading').textContent(),/紫微原档/);
+  assert.equal(await raw(page,ziweiKey),source);
+  assert.equal(await raw(page,recentKey),recent);
+  const saved = JSON.parse(await raw(page,baziKey));
+  assert.equal(saved.filter(item=>item.bazi.person==='紫微原档').length,1);
+  await history.click();
+  assert.equal(await page.locator('[data-record-id="foreign-ziwei"][data-bazi-record-action="bring"]').count(),0);
+  const newId = saved.find(item=>item.bazi.person==='紫微原档').id;
+  page.once('dialog',dialog=>dialog.accept());
+  await page.locator('[data-bazi-record-action="delete"][data-record-id="'+newId+'"]').click();
+  await visible(page.locator('[data-record-id="foreign-ziwei"][data-bazi-record-action="bring"]'));
+  await fits(page,'Bazi');
+}
+
+async function ziweiFlow(context,page,width) {
+  await page.goto(url('ziwei.html'));
+  const source = await raw(page,baziKey);
+  const form = page.locator('#birthForm'), tabs = page.locator('#zwHomeTabs');
+  await visible(tabs);
+  assert.equal(await page.locator('#recordList').count(),1);
+  assert.equal(await page.locator('#recordList').isVisible(),false);
+  assert.equal(await page.locator('#emptyState').isVisible(),false);
+  assert(await page.locator('input[name="timeBasis"][value="trueSolar"]').isChecked());
+  await form.locator('button[type="submit"]').click();
+  assert(await page.locator('#locationSearch').evaluate(node=>node===document.activeElement));
+  await visible(page.locator('#zwRecentLocation'));
+  await page.locator('#zwRecentLocation').click();
+  assert.match(await page.locator('#birthLocationDisplay').textContent(),/昆明/);
+  const recent = await raw(page,recentKey);
+  await page.locator('#zwHomeSaved').click();
+  await indexFlow(context,page,width,'#recordList','#ziweiRecordSort','#recordSearch');
+  assert.equal(await page.locator('[data-bring-birth="match"]').count(),0);
+  page.once('dialog',dialog=>dialog.accept());
+  await page.locator('[data-bring-birth="cross-shift"]').click();
+  await visible(page.locator('#timeConfirmDialog'));
+  assert.equal(await raw(page,recentKey),recent);
+  await page.locator('#cancelTimeShift').click();
+  await hidden(page.locator('#timeConfirmDialog'));
+  await page.locator('#zwHomeSaved').click();
+  await page.locator('[data-bring-birth="bazi-0"]').click();
+  await visible(page.locator('#zwTabs'));
+  assert.match(await page.locator('#entrySummaryText').textContent(),/Alice/);
+  await page.locator('[data-zw-tab="records"]').click();
+  assert.equal(await page.locator('#recordList').count(),1);
+  await visible(page.locator('#recordList'));
+  await page.locator('[data-zw-tab="natal"]').click();
+  assert.equal(await page.locator('.zw-secondary-stars').count(),1);
+  assert.equal(await page.locator('.zw-secondary-stars').evaluate(node=>node.open),false);
+  await page.locator('#newBirth').click();
+  assert(await page.locator('input[name="timeBasis"][value="trueSolar"]').isChecked());
+  await page.locator('#zwHomeSaved').click();
+  await page.locator('[data-bring-birth="unknown"]').click();
+  assert.equal(await page.locator('#personLabel').inputValue(),'立春未知');
+  assert(await page.locator('#birthHour').isDisabled());
+  assert(await page.locator('#zwBuildBirth').isDisabled());
+  const beforeSubmit = await raw(page,ziweiKey);
+  await form.evaluate(current=>current.requestSubmit());
+  await hidden(page.locator('#zwTabs'));
+  assert.equal(await raw(page,ziweiKey),beforeSubmit);
+  assert.equal(await raw(page,baziKey),source);
+  assert.equal(await raw(page,recentKey),recent);
+  await fits(page,'Ziwei');
+  await Promise.all([page.waitForURL('**/bazi.html'),page.locator('#zwToBazi').click()]);
+  assert.equal(await page.locator('#personName').inputValue(),'立春未知');
+  assert(await page.locator('#birthTimeUnknown').isChecked());
+  assert.equal(await page.evaluate(key=>sessionStorage.getItem(key),draftKey),null);
+  assert.equal(await raw(page,baziKey),source);
+  await page.reload();
+  assert.equal(await page.locator('#personName').inputValue(),'');
+  assert.equal(await page.locator('#birthTimeUnknown').isChecked(),false);
+}
+
+async function ziweiWheel(page) {
+  for (const mode of ['Clear','Pro']) {
+    await page.locator('#density'+mode).click();
+    const viewport=page.locator('#chartViewport');
+    assert.deepEqual(await viewport.evaluate(node=>{
+      const css=getComputedStyle(node);
+      return [css.overflowY,css.overscrollBehaviorY];
+    }),['visible','auto']);
+    await paint(page);
+    for (const delta of [420,-420]) {
+      const grid=page.locator('#chartGrid');
+      await grid.evaluate(grid=>{
+        const rect=grid.getBoundingClientRect();
+        const center=rect.top+scrollY+rect.height/2;
+        const limit=document.scrollingElement.scrollHeight-innerHeight;
+        const top=Math.max(80,Math.min(limit-80,center-innerHeight/2));
+        window.scrollTo({top,behavior:'instant'});
+      });
+      await paint(page);
+      const cursor=await grid.evaluate(grid=>{
+        const rect=grid.getBoundingClientRect();
+        return {x:rect.left+rect.width/2,y:rect.top+rect.height/2,yBefore:scrollY,maxScroll:document.scrollingElement.scrollHeight-innerHeight};
+      });
+      const {x,y,yBefore}=cursor;
+      assert(await page.evaluate(({x,y})=>Boolean(document.elementFromPoint(x,y)?.closest('#chartGrid')),{x,y}));
+      assert(delta>0?cursor.maxScroll-yBefore>1:yBefore>1,`${mode} scroll setup ${delta}: ${JSON.stringify(cursor)}`);
+      await page.mouse.move(x,y);
+      await page.evaluate(()=>{
+        window.wheelScrollDone=false;
+        document.addEventListener('scrollend',()=>{window.wheelScrollDone=true},{once:true});
+      });
+      await page.mouse.wheel(0,delta);
+      await page.waitForFunction(({yBefore,delta})=>window.wheelScrollDone&&(window.scrollY-yBefore)*Math.sign(delta)>0,{yBefore,delta},{timeout:5000});
+      assert.equal(await viewport.evaluate(node=>node.scrollTop),0);
+    }
+  }
+}
+
+async function ziweiRefinement(browser) {
+  const context=await browser.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce',timezoneId:'Asia/Shanghai'});
+  try {
+    const page=await context.newPage(), errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    await context.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
+    await page.goto(url('ziwei.html'));
+    const birth=page.locator('#zwHomeBirth'), saved=page.locator('#zwHomeSaved');
+    const card=page.locator('#entryCard'), form=page.locator('#birthForm'), guide=page.locator('.zw-entry-guide');
+    const location=page.locator('#locationTrigger'), coord=page.locator('#birthLocationCoord');
+    const trueSolar=page.locator('input[name="timeBasis"][value="trueSolar"]');
+    const beijing=page.locator('input[name="timeBasis"][value="beijing"]');
+    const help=page.locator('#zwSolarHelp');
+    assert.equal((await birth.innerText()).trim(),'紫微排盘');
+    await birth.focus();
+    await page.keyboard.press('ArrowRight');
+    await visible(page.locator('#zwHomeRecords'));
+    assert(await saved.evaluate(node=>node===document.activeElement));
+    assert.equal(await page.locator('#recordList').count(),1);
+    assert.equal(Math.round((await page.locator('#zwHomeRecords').boundingBox()).width),1048);
+    await page.keyboard.press('ArrowLeft');
+    await visible(card);
+    for (const width of [1440,850,760,680,390,320]) {
+      await page.setViewportSize({width,height:1000});
+      await visible(guide);
+      const [cardBox,tabsBox,formBox,guideBox]=await Promise.all([card,page.locator('#zwHomeTabs'),form,guide].map(node=>node.boundingBox()));
+      assert(cardBox.width<=1048.5 && Math.abs(tabsBox.width-cardBox.width)<1);
+      if(width>800){
+        assert(guideBox.x>=formBox.x+formBox.width);
+        assert(Math.abs(guideBox.width-250)<1.5);
+      }else assert(guideBox.y>=formBox.y+formBox.height);
+      assert.equal(await guide.locator('ol').evaluate(node=>getComputedStyle(node).gridTemplateColumns.split(' ').length),width>520&&width<=800?3:1);
+      assert(await location.isVisible());
+      assert.match(await location.innerText(),/请选择出生地.*编辑/s);
+      await hidden(coord);
+      await hidden(page.locator('#resetBirth'));
+      await hidden(page.locator('#inputState'));
+      const primary=await page.locator('#zwBuildBirth').boundingBox();
+      const actions=await page.locator('#zwBirthActions').boundingBox();
+      assert(primary.height>=54 && Math.abs(primary.width-actions.width)<1,`Ziwei primary at ${width}px: ${JSON.stringify({primary,actions})}`);
+      assert(await page.evaluate(()=>{
+        const row=document.querySelector('#zwTimeOptions');
+        const nodes=[row.querySelector('.zw-time-label'),row.querySelector('[value=trueSolar]'),document.querySelector('#zwSolarHelp'),
+          row.querySelector('[value=beijing]'),row.querySelector('#useDaylightSaving'),row.querySelector('[data-zw-term="夏令时"]'),
+          row.querySelector('#autoSaveBuild')];
+        if(nodes.some(node=>!node)||!nodes.slice(1).every((node,i)=>nodes[i].compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING))return false;
+        const label=document.querySelector('#zwSolarOption label').getBoundingClientRect(),help=nodes[2].getBoundingClientRect();
+        return help.left>=label.right-.5 && help.left-label.right<10 &&
+          Math.abs((label.top+label.bottom)-(help.top+help.bottom))<3 &&
+          !document.querySelector('#zwTimeLegend button');
+      }));
+      await fits(page,'Ziwei home '+width);
+      await capture(card,'ziwei-home-'+width);
+    }
+    await page.locator('#birthYear').fill('1990');
+    await page.locator('#birthYear').press('Tab');
+    await page.locator('#birthMonth').selectOption('6');
+    assert(await page.locator('#useDaylightSaving').isEnabled());
+    await trueSolar.focus();
+    for(const selector of ['#zwSolarHelp','#useDaylightSaving','[data-zw-term="夏令时"]','#autoSaveBuild']){
+      await page.keyboard.press('Tab');
+      assert(await page.locator(selector).evaluate(node=>node===document.activeElement),selector);
+    }
+    for(const term of [help,page.locator('[data-zw-term="夏令时"]')]){
+      await term.click();
+      await visible(page.locator('#zwTermPopTitle'));
+      await page.keyboard.press('Escape');
+      await hidden(page.locator('#zwTermPopTitle'));
+      assert(await term.evaluate(node=>node===document.activeElement));
+    }
+    await page.locator('#personLabel').fill('精修验证');
+    await hidden(page.locator('#resetBirth'));
+    await hidden(page.locator('#inputState'));
+    await location.click();
+    await page.locator('#locationSearch').fill('昆明');
+    await page.locator('#locationList button').filter({hasText:'昆明市'}).first().click();
+    assert.match(await location.innerText(),/昆明.*编辑/s);
+    await visible(coord);
+    await page.setViewportSize({width:1440,height:1000});
+    await beijing.check();
+    await hidden(location);
+    await page.locator('#zwBuildBirth').click();
+    await visible(page.locator('#zwTabs'));
+    assert((await card.boundingBox()).width>1048);
+    await page.locator('#entryEdit').click();
+    assert((await card.boundingBox()).width>1048);
+    await visible(page.locator('#resetBirth'));
+    await visible(page.locator('#inputState'));
+    assert.match(await page.locator('#zwBuildBirth').innerText(),/更新并保存当前命盘/);
+    assert(await help.evaluate(node=>node.parentElement.id==='zwTimeLegend'));
+    assert(await page.locator('#zwSaveChoice').evaluate(node=>node.parentElement.id==='zwBirthActions'));
+    await capture(card,'ziwei-result-edit-1440');
+    await ziweiWheel(page);
+    await page.locator('#zwDictBtn').click();
+    assert(await page.evaluate(()=>document.documentElement.classList.contains('zw-dict-lock')));
+    await page.keyboard.press('Escape');
+    assert(await page.evaluate(()=>!document.documentElement.classList.contains('zw-dict-lock')));
+    await ziweiWheel(page);
+    for(const width of [760,761]){
+      await page.setViewportSize({width,height:1000});
+      assert.deepEqual(await page.locator('#chartViewport').evaluate(node=>{
+        const css=getComputedStyle(node);
+        return [css.overflowY,css.overscrollBehaviorY];
+      }),[width===760?'hidden':'visible','auto']);
+      const viewport=await page.locator('#chartViewport').boundingBox();
+      assert(viewport.x>=0 && viewport.x+viewport.width<=width+1,`Ziwei chart viewport fits ${width}px`);
+    }
+    assert.deepEqual(errors,[]);
+    console.log('PASS Edge 紫微首页 1440/850/760/680/390/320、键盘与问号、结果编辑、桌面双模式滚轮及 760/761 断点');
+  } finally { await context.close(); }
+}
+
+async function ziweiTouchZoom(browser) {
+  const context=await browser.newContext({viewport:{width:390,height:900},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+  try {
+    const page=await context.newPage();
+    await page.goto(url('ziwei.html'));
+    await page.locator('input[name="timeBasis"][value="beijing"]').check();
+    await page.locator('#zwBuildBirth').click();
+    await page.locator('#densityPro').click();
+    const port=page.locator('#chartViewport');
+    await port.scrollIntoViewIfNeeded();
+    const box=await port.boundingBox(),x=Math.round(box.x+box.width/2),y=Math.round(box.y+box.height/2);
+    const cdp=await context.newCDPSession(page);
+    const touch=(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points});
+    const spread=radius=>[{id:1,x:x-radius,y},{id:2,x:x+radius,y}];
+    await touch('touchStart',spread(24));
+    await touch('touchMove',spread(65));
+    await touch('touchMove',spread(91));
+    await touch('touchEnd',[]);
+    await page.locator('#chartViewport.is-zoomed').waitFor();
+    assert.deepEqual(await port.evaluate(node=>{
+      const css=getComputedStyle(node);
+      return [css.overflowY,css.overscrollBehaviorY,node.scrollHeight>node.clientHeight];
+    }),['auto','contain',true]);
+    await port.evaluate(node=>{node.scrollTop=0});
+    await touch('touchStart',[{id:1,x,y:y+45}]);
+    await touch('touchMove',[{id:1,x,y:y-25}]);
+    await touch('touchMove',[{id:1,x,y:y-55}]);
+    await touch('touchEnd',[]);
+    await page.waitForFunction(()=>document.getElementById('chartViewport').scrollTop>0);
+    await cdp.detach();
+    await page.locator('#densityClear').click();
+    await hidden(page.locator('#chartViewport.is-zoomed'));
+    assert.deepEqual(await port.evaluate(node=>{
+      const css=getComputedStyle(node);
+      return [css.overflowY,css.overscrollBehaviorY,node.style.height,node.scrollTop];
+    }),['visible','auto','',0]);
+    await fits(page,'Ziwei touch zoom restored');
+    console.log('PASS Edge 390 紫微双指放大、放大态拖看、简洁恢复');
+  } finally { await context.close(); }
+}
+
+async function qimenFlow(page,width) {
+  await page.goto(url('index.html'));
+  const source = await raw(page,ziweiKey);
+  const combo = page.locator('#qimenBaziRecord');
+  const cast = page.locator('#qimenCast');
+  const demo = page.locator('#sideContent .legend + .qm-demo-figure .qm-palace-demo');
+  assert.equal(await demo.count(),0);
+  assert.match(await page.locator('#sideContent').textContent(),/点击「起盘」显示/);
+  await page.locator('#qimenBaziLink summary').click();
+  await combo.selectOption('ziwei:foreign-ziwei');
+  await cast.click();
+  assert.match(await page.locator('.qm-year-life').textContent(),/年命.*天盘.*地盘/);
+  assert.equal(await raw(page,ziweiKey),source);
+  await combo.selectOption('bazi:unknown');
+  await cast.click();
+  assert.equal(await page.locator('#board .p-ming').filter({hasText:'命'}).count(),0);
+  assert.match(await page.locator('.qm-year-life').textContent(),/立春.*乙巳.*丙午/);
+  const ctx = await page.evaluate(()=>buildQimenBaziContext(plateData.linkedBazi,plateData,'general'));
+  assert.doesNotMatch(ctx,/立春未知|2026-02-04|旺衰|大运|四柱|经度/);
+  await combo.selectOption('bazi:unknown-next');
+  await cast.click();
+  assert.equal(await page.locator('#board .p-ming').filter({hasText:'命'}).count(),1);
+  assert.match(await page.evaluate(()=>buildPlateText(plateData)),/关联年命（快照）/);
+  await visible(demo);
+  assert.equal(await demo.count(),1);
+  assert.equal(await page.locator('.palace').count(),9);
+  assert.equal(await demo.locator('button, [tabindex], [id^="p"]').count(),0);
+  await demo.click();
+  assert.equal(await page.locator('.palace.selected').count(),0);
+  await demo.evaluate(node=>{
+    const parts=Array.from(node.children).filter(part=>!part.classList.contains('palace-dir'));
+    const rect=node.getBoundingClientRect();
+    for(const [i,part] of parts.entries()){
+      const a=part.getBoundingClientRect();
+      if(a.left<rect.left || a.right>rect.right || a.top<rect.top || a.bottom>rect.bottom) throw Error('clipped demo: '+part.className);
+      for(const other of parts.slice(i+1)){
+        const b=other.getBoundingClientRect();
+        if(a.right>b.left+.5 && b.right>a.left+.5 && a.bottom>b.top+.5 && b.bottom>a.top+.5) throw Error('overlap: '+part.className+' / '+other.className);
+      }
+    }
+  });
+  if(process.env.REFINE_SCREENSHOT_DIR){
+    const figure=page.locator('#sideContent .qm-demo-figure');
+    await figure.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));
+    await paint(page);
+    if(width<800) await page.screenshot({path:path.join(process.env.REFINE_SCREENSHOT_DIR,`qimen-demo-${width}.png`),animations:'disabled'});
+    else await capture(figure,'qimen-demo-'+width);
+  }
+  await page.emulateMedia({media:'print'});
+  await hidden(demo);
+  await page.emulateMedia({media:'screen'});
+  await page.locator('#p1').click();
+  const term = page.locator((width<800?'#qmPalaceSheet ':'.side-focus ')+'[data-qm-term="天盘干"]');
+  await visible(term);
+  await term.focus();
+  await page.keyboard.press('Enter');
+  await visible(page.locator('#qmTermDialog'));
+  await page.keyboard.press('Escape');
+  await hidden(page.locator('#qmTermDialog'));
+  assert(await term.evaluate(node=>node===document.activeElement));
+  assert(await page.locator('#p1').evaluate(node=>node.classList.contains('selected')));
+  assert.equal(await page.locator('.record-alpha-rail').count(),0);
+  await fits(page,'Qimen');
+  if (width === 320) {
+    await page.keyboard.press('Escape');
+    await hidden(page.locator('#qmPalaceSheet'));
+    const collision = await page.evaluate(()=>{
+      let data, palace;
+      for (let day=1;day<=31&&!palace;day++) {
+        for (let hour=0;hour<24&&!palace;hour++) {
+          data=paiPan(2026,12,day,hour,0);
+          palace=Object.values(data.gongs).find(g=>g.tianPan.length===2&&g.maXing&&g.kongWang);
+        }
+      }
+      if (!palace) return null;
+      const savedYear=GZ60.find(value=>value[0]===palace.tianPan[0]);
+      plateData={...data,linkedBazi:{birth:{savedYear}}};
+      renderPlate(plateData);
+      const cell = document.getElementById('p'+palace.gong);
+      const box = selector => cell.querySelector(selector).getBoundingClientRect().toJSON();
+      return ['.p-ming','.p-ma','.p-kong','.p-heaven','.p-yingan','.p-num'].map(box);
+    });
+    assert(collision, 'fixture must place horse, void, double stems and year-life in one cell');
+    const [ming,...other] = collision;
+    assert(ming.width > 0 && ming.height > 0);
+    for (const box of other) {
+      assert(ming.right <= box.left || box.right <= ming.left || ming.bottom <= box.top || box.bottom <= ming.top,
+        'the year-life badge must not overlap existing marks or stems');
+    }
+  }
+}
+
+async function qimenSolarFlow(page,width) {
+  const key='qimen_auto_history';
+  await page.goto(url('index.html'));
+  const solar=page.locator('#useTrueSolar'), fields=page.locator('#qimenSolarFields');
+  const search=page.locator('#eventLocationSearch'), display=page.locator('#eventLocationDisplay');
+  const preview=page.locator('#solarPreview'), gps=page.locator('#qimenGeolocate');
+  assert.equal(await solar.isChecked(),false);
+  await hidden(fields);
+  assert.equal(await page.locator('#longitude').inputValue(),'');
+  assert.doesNotMatch(await page.locator('body').innerText(),/师宗县（默认）/);
+  await page.evaluate(()=>{
+    localStorage.setItem('qimen_location',JSON.stringify({name:'云南省 曲靖市 师宗县（默认）',lng:103.99505}));
+    localStorage.setItem('qimen_longitude','103.99505');
+  });
+  await page.reload();
+  assert.equal(await raw(page,'qimen_location'),null);
+  assert.equal(await raw(page,'qimen_longitude'),null);
+  await page.locator('#qimenCast').click();
+  if(width<1100)await page.waitForTimeout(120);
+  const history=await raw(page,key);
+  await page.evaluate(()=>{window.previousPlate=plateData; aiHistory.push({q:'isolated pending chart'}); window.previousAi=aiHistory;});
+  await solar.check();
+  await visible(fields);
+  assert.match(await display.innerText(),/请选择起局地点/);
+  assert.match(await preview.innerText(),/先搜索选择地点或点击定位/);
+  for (const id of ['#qimenCast','#qimenCastNow']) {
+    const button=page.locator(id);
+    if(width<800)await button.tap();else await button.click();
+    await visible(search);
+    await page.waitForTimeout(160);
+    const focused=await search.evaluate(node=>{
+      const r=node.getBoundingClientRect();
+      return {active:document.activeElement.id,top:r.top,bottom:r.bottom,height:innerHeight};
+    });
+    assert(focused.active==='eventLocationSearch' && focused.top>=0 && focused.bottom<=focused.height+1,
+      `blocked Qimen ${width} ${id}: ${JSON.stringify(focused)}`);
+    assert.equal(await raw(page,key),history);
+    assert(await page.evaluate(()=>plateData===previousPlate&&aiHistory===previousAi));
+  }
+  assert.equal(await page.evaluate(()=>doPaiPan()),false);
+  assert.equal(await raw(page,key),history);
+  await page.evaluate(()=>{
+    window.geolocationPending=[];
+    Object.defineProperty(navigator,'geolocation',{configurable:true,value:{
+      getCurrentPosition(resolve,reject){geolocationPending.push({resolve,reject})}
+    }});
+  });
+  const resolve=(longitude,latitude)=>page.evaluate(({longitude,latitude})=>geolocationPending.shift().resolve({coords:{longitude,latitude}}),{longitude,latitude});
+  await gps.click();
+  await page.evaluate(()=>geolocationPending.shift().reject({code:1}));
+  assert.match(await preview.innerText(),/暂时无法定位/);
+  assert(await search.evaluate(node=>node===document.activeElement));
+  await gps.click();
+  await resolve(0,0);
+  assert.equal(await page.locator('#longitude').inputValue(),'0');
+  assert.equal(await page.evaluate(()=>getPaiPanTime(getTimeInput()).longitude),0);
+  await gps.click();
+  await solar.uncheck();
+  await hidden(fields);
+  assert.equal(await display.getAttribute('aria-expanded'),'false');
+  await resolve(120,30);
+  assert.equal(await page.locator('#longitude').inputValue(),'0');
+  assert(await page.evaluate(()=>{
+    const before=currentPlateInputFingerprint();
+    presentQimenLocation({name:'仅测试折叠时的地点',lng:61});
+    const same=before===currentPlateInputFingerprint();
+    presentQimenLocation(qimenRememberedLocation);
+    return same;
+  }));
+  await solar.check();
+  assert.equal(await page.locator('#longitude').inputValue(),'0');
+  await gps.click();
+  await display.click();
+  await search.fill('师宗');
+  await page.locator('#eventLocationList button').filter({hasText:'师宗县'}).first().click();
+  assert.match(await display.innerText(),/师宗县/);
+  const manual=await raw(page,'qimen_location');
+  await resolve(120,30);
+  assert.equal(await raw(page,'qimen_location'),manual);
+  await page.locator('#qimenCastNow').click();
+  assert.match(await raw(page,key),/师宗县/);
+  await page.evaluate(key=>{
+    const saved=JSON.parse(localStorage.getItem(key));
+    const legacy=structuredClone(saved[0]);
+    legacy.id=999;
+    legacy.data.trueSolar={enabled:true,longitude:103.99505,correction:0,location:{name:'师宗县（默认）',lng:103.99505}};
+    localStorage.setItem(key,JSON.stringify([...saved,legacy]));
+  },key);
+  const withLegacy=await raw(page,key);
+  await gps.click();
+  await page.evaluate(()=>loadHistory(999,'auto'));
+  await resolve(121,30);
+  await visible(fields);
+  assert.match(await display.innerText(),/历史起局地点/);
+  assert.match(await preview.innerText(),/103\.99505/);
+  assert.equal(await raw(page,'qimen_location'),manual);
+  assert.equal(await raw(page,key),withLegacy);
+  assert.doesNotMatch(await page.locator('body').innerText(),/师宗县（默认）/);
+  await page.locator('#qimenCast').click();
+  assert.equal(await raw(page,key),withLegacy);
+  await solar.uncheck();
+  await solar.check();
+  assert.match(await display.innerText(),/师宗县/);
+  await page.locator('#qimenCast').click();
+  assert.notEqual(await raw(page,key),withLegacy);
+  await fits(page,'Qimen true solar');
+  await capture(page.locator('.solar-bar'),'qimen-solar-'+width);
+}
+
+async function liuyaoFlow(context,page,width) {
+  await page.goto(url('liuyao.html'));
+  assert.equal(await page.locator('#dayBoundary, #askerMode').count(),0);
+  assert.equal(await page.locator('#castTime, #gender, #personName').count(),3);
+  await page.locator('#castTime').fill('2026-12-07T23:15');
+  assert.match(await page.locator('#castTimeInfo').textContent(),/已按次日日辰/);
+  await page.locator('#question').fill('朋友欠我的钱能要回来吗');
+  await page.locator('#btnQuick').click();
+  await visible(page.locator('#plateCard'));
+  let records = JSON.parse(await raw(page,lyKey));
+  assert.equal(records[0].asker.mode,'self');
+  assert.equal(records[0].castTime.dayBoundary,'23');
+  assert.equal(records[0].castTime.input,'2026-12-07T23:15');
+  await page.locator('#useGodWhyTitle button').click();
+  await visible(page.locator('#termDialog'));
+  await page.keyboard.press('Escape');
+  await hidden(page.locator('#termDialog'));
+  await page.locator('#whyDetails > summary').click();
+  assert.doesNotMatch(await page.locator('#verdictCard, #whyDetails').allTextContents().then(value=>value.join(' ')),/规则\s+D\d|R\s*=|M\s*=|T\s*=|20260905-v2/);
+  await page.evaluate(({names,key})=>{
+    const row = JSON.parse(localStorage.getItem(key))[0];
+    const pillars=computePillars(parseCastTime(row.castTime.input),0);
+    const plate=LiuyaoEngine.buildPlate({lines:row.lines,monthGZ:pillars.month,dayGZ:pillars.day});
+    const legacy = { ...row, id:'legacy-zero', asker:{ mode:'other', gender:'女', name:'纪旧例' },
+      castTime:{...row.castTime,dayBoundary:0,pillars,dayGZ:plate.calendar.dayGZ,monthBuild:plate.calendar.monthBuild,voidBranches:plate.calendar.voidBranches},
+      plateSnapshot:plate, question:'旧跨日盘' };
+    const seeded = names.map((name,i)=>({...row,id:'ly-'+i,asker:{...row.asker,name},question:name+' 的卦例'}));
+    localStorage.setItem(key,JSON.stringify([legacy,...seeded]));
+  },{ names, key:lyKey });
+  await page.locator('#tabHistory').click();
+  await indexFlow(context,page,width,'#historyList','#liuyaoRecordSort','#historySearch');
+  await page.locator('[data-history-action="open"][data-record-id="legacy-zero"]').click();
+  const history = await page.evaluate(()=>({day:currentRecord.castTime.dayBoundary,mode:currentRecord.asker.mode,sha:JSON.stringify(currentPlate.input)}));
+  assert.equal(history.day,0);
+  assert.equal(history.mode,'other');
+  await page.evaluate(()=>persistCurrent());
+  records = JSON.parse(await raw(page,lyKey));
+  assert.equal(records.find(row=>row.id==='legacy-zero').castTime.dayBoundary,0);
+  assert.equal(JSON.stringify(records.find(row=>row.id==='legacy-zero').plateSnapshot.input),history.sha);
+  await fits(page,'Liuyao');
+}
+
+async function run() {
+  assert.equal(launchOptions.channel,'msedge','Use the installed Microsoft Edge channel');
+  const browser = await chromium.launch(launchOptions);
+  try {
+    const fixtures=seed();
+    for (const width of [1440,390,320]) {
+      const context=await browser.newContext({viewport:{width,height:900},hasTouch:width<800,isMobile:width<800,reducedMotion:'reduce',timezoneId:'Asia/Shanghai'});
+      try {
+        const page=await context.newPage(), errors=[];
+        page.setDefaultTimeout(8500);
+        page.on('pageerror',error=>errors.push(error.message));
+        await context.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
+        await page.addInitScript(fixtures=>{
+          if (!sessionStorage.getItem('stage5-test-seeded')) {
+            for (const [key,rows] of Object.entries(fixtures)) localStorage.setItem(key,JSON.stringify(rows));
+            sessionStorage.setItem('stage5-test-seeded','1');
+          }
+        },fixtures);
+        assert.match(await page.evaluate(()=>navigator.userAgent),/Edg\//);
+        await baziFlow(context,page,width);
+        console.log(`PASS Edge ${width} 八字互通、新存删除、A–Z`);
+        await ziweiFlow(context,page,width);
+        console.log(`PASS Edge ${width} 紫微首页、校时、互通、一次性草稿、A–Z`);
+        await qimenFlow(page,width);
+        console.log(`PASS Edge ${width} 奇门年命、单宫、术语键盘`);
+        await qimenSolarFlow(page,width);
+        console.log(`PASS Edge ${width} 奇门旧地点、双入口、定位代次与历史快照`);
+        await liuyaoFlow(context,page,width);
+        console.log(`PASS Edge ${width} 六爻起卦、旧盘、术语、A–Z`);
+        assert.deepEqual(errors,[]);
+      } finally { await context.close(); }
+    }
+    await ziweiRefinement(browser);
+    await ziweiTouchZoom(browser);
+  } finally { await browser.close(); }
+}
+run().catch(error=>{ console.error(error); process.exitCode=1; });
