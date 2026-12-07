@@ -307,7 +307,7 @@ function runPageContracts() {
   const premiumCss = fs.readFileSync(path.join(ROOT, "ziwei-premium.css"), "utf8");
   const centerRule = html.match(/\.center-content\s*\{([^}]*)\}/)?.[1];
   assert(centerRule && !/min-height:\s*100%/.test(centerRule), "中心格仍存在循环百分比最小高度");
-  assert(html.includes('ziwei-premium.css?v=20261207.2'), "紫微样式缺少本地预览缓存版本");
+  assert(html.includes('ziwei-premium.css?v=20261207.3'), "紫微样式缺少本地预览缓存版本");
   const mobileClear = premiumCss.slice(premiumCss.indexOf('@media (max-width:760px)'));
   assert(/html\[data-density="clear"\] \.zw \.chart-grid\{--palace-row:112px/.test(mobileClear), "手机简洁宫格高度错误");
   assert(mobileClear.includes('.palace-layer-support .minor-stars-key{display:flex;flex-wrap:wrap;gap:0 .25rem;max-height:2.7em;overflow:hidden}'), "手机简洁关键辅煞显示规则缺失");
@@ -316,7 +316,7 @@ function runPageContracts() {
   assert(html.includes('src="birth-time.js?v=20261107.1"') && html.includes('src="ziwei-engine.js?v=20261107.1"') && html.includes('src="ziwei-page.js?v=20261207.2"'), "紫微改动脚本缺少本地预览缓存版本");
   assert((html.match(/id="recordList"/g) || []).length === 1 && html.includes('id="zwHomeTabs"'), "首页与排盘后须共用一份记录 DOM");
   assert(/value="trueSolar" checked/.test(html) && /id="emptyState" hidden/.test(html) && html.includes('id="zwBirthTimeUnknown"'), "首页真太阳时或未知时辰入口缺失");
-  assert(html.includes('>紫微排盘</button>') && html.includes('class="zw-entry-guide"') && premiumCss.includes('.zw:not(.zw-cast) :is(#zwHomeTabs,#entryCard,#zwHomeRecords){max-width:1048px'), "首页布局必须独立于排盘结果页");
+  assert(html.includes('>紫微排盘</button>') && html.includes('class="zw-entry-guide"') && premiumCss.includes('.zw:not(.zw-cast) :is(#zwHomeTabs,#entryCard,#zwHomeRecords){max-width:1048px') && premiumCss.includes('.zw:not(.zw-cast) #zwHomeTabs button.active{color:var(--zw-indigo);background:transparent;'), "首页布局或底线页签透明底样式缺失");
   assert(pageSource.includes("成立依据—制约条件—运限触发") && pageSource.includes("四化是星曜的属性"), "AI 缺少条件式结构解读约束");
   assert(html.includes("大限宫干沿用本命原宫干") && html.includes("01:00 起丑") && html.includes("03:00 起寅") && html.includes("23:00 起晚子"), "页面没有公开大限宫干与时辰整点规则");
   assert(!/https?:\/\/[^"']+\.(?:js|css)/i.test(html), "页面含远程脚本或样式");

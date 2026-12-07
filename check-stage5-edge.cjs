@@ -242,10 +242,12 @@ async function ziweiRefinement(browser) {
     const beijing=page.locator('input[name="timeBasis"][value="beijing"]');
     const help=page.locator('#zwSolarHelp');
     assert.equal((await birth.innerText()).trim(),'紫微排盘');
+    assert.equal(await birth.evaluate(node=>getComputedStyle(node).backgroundColor),'rgba(0, 0, 0, 0)');
     await birth.focus();
     await page.keyboard.press('ArrowRight');
     await visible(page.locator('#zwHomeRecords'));
     assert(await saved.evaluate(node=>node===document.activeElement));
+    assert.equal(await saved.evaluate(node=>getComputedStyle(node).backgroundColor),'rgba(0, 0, 0, 0)');
     assert.equal(await page.locator('#recordList').count(),1);
     assert.equal(Math.round((await page.locator('#zwHomeRecords').boundingBox()).width),1048);
     await page.keyboard.press('ArrowLeft');
