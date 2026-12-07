@@ -524,6 +524,7 @@
       elements.inputState.className = "input-state";
       setStatus(saved ? "命盘已保存到本地；修改会更新同一份记录，另起一份请点击“新建命盘”。" : "命盘仅供预览，尚未保存；可点击“保存命盘”，AI 解读前也会自动保存。", "success");
       elements.chartPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+      return true;
     } catch (error) {
       if (error.code === "TIME_BRANCH_CONFIRMATION_REQUIRED") {
         state.pendingBirthInput = input;
@@ -1500,27 +1501,36 @@
       const hay = [profile.person, shared.civilText(profile), profile.location?.name, "来自八字"].join(" ").toLowerCase();
       if (!query || hay.includes(query)) records.push({ profile, id: "bazi:"+profile.sourceId, name: profile.person, time: profile.timestamp });
     }
-    const markup = ({ record, profile }) => profile ? `
-      <article class="record-item">
-        <h3 class="record-title">${escapeHtml(profile.person || "未命名")}<span class="record-source-badge">来自八字${profile.timeUnknown ? " · 缺少时辰" : ""}</span></h3>
-        <p class="record-meta">${escapeHtml(shared.civilText(profile))}</p>
-        <button class="button" type="button" data-bring-birth="${escapeHtml(profile.sourceId)}">带入</button>
-      </article>` : `
-      <article class="record-item${record.id === state.currentRecordId ? " current" : ""}">
-        <h3 class="record-title">${escapeHtml(record.title)}</h3>
-        <p class="record-meta">${escapeHtml(record.natalSnapshot.calendar.solarDate)} · ${record.aiHistory.length} 条问答 · ${escapeHtml(formatDateTime(record.updatedAt))}</p>
-        <div class="record-actions">
-          <button class="button" type="button" data-open-record="${escapeHtml(record.id)}">重新打开</button>
-          <button class="button danger" type="button" data-delete-record="${escapeHtml(record.id)}">删除命盘</button>
-        </div>
+    const markup = ({ record, profile }) => {
+      if (profile) {
+        const name = profile.person || "未命名", source = `来自八字${profile.timeUnknown ? " · 缺少时辰" : ""}`;
+        const civil = shared.civilText(profile), details = profile.timeUnknown ? civil.replace(/ · 缺少时辰$/, "") : civil;
+        return `<article class="record-item birth-record"><button type="button" class="record-main birth-record-main" data-bring-birth="${escapeHtml(profile.sourceId)}" aria-label="${escapeHtml(`带入 ${name}，${source}，${details}`)}">
+          <span class="birth-record-title">${escapeHtml(name)}</span><span class="record-source-badge">${escapeHtml(source)}</span><span class="birth-record-meta">${escapeHtml(details)}</span>
+        </button></article>`;
+      }
+      const details = `${record.natalSnapshot.calendar.solarDate} · ${record.aiHistory.length} 条问答 · ${formatDateTime(record.updatedAt)}`;
+      return `<article class="record-item birth-record${record.id === state.currentRecordId ? " current" : ""}">
+        <button type="button" class="record-main birth-record-main" data-open-record="${escapeHtml(record.id)}" aria-label="${escapeHtml(`打开 ${record.title}，${details}`)}">
+          <span class="birth-record-title">${escapeHtml(record.title)}</span><span class="birth-record-meta">${escapeHtml(details)}</span>
+        </button>
+        <div class="record-actions"><button class="button danger" type="button" data-delete-record="${escapeHtml(record.id)}" aria-label="${escapeHtml(`删除 ${record.title}`)}">删除</button></div>
       </article>`;
+    };
     const empty = `<p class="privacy-note">${query ? "没有匹配记录。" : "勾选“排盘后保存”或点击“保存命盘”后，命盘会显示在这里。"}</p>`;
     if (window.RecordAlphaIndex) {
       recordIndex ||= window.RecordAlphaIndex.mount($("ziweiRecordSort"), elements.recordList, renderRecords);
       recordIndex.render(records, markup, empty);
     } else elements.recordList.innerHTML = records.length ? records.map(markup).join("") : empty;
     elements.recordList.querySelectorAll("[data-open-record]").forEach((button) => button.addEventListener("click", () => openRecord(button.dataset.openRecord)));
-    elements.recordList.querySelectorAll("[data-delete-record]").forEach((button) => button.addEventListener("click", () => deleteRecord(button.dataset.deleteRecord)));
+    elements.recordList.querySelectorAll("[data-delete-record]").forEach((button) => button.addEventListener("click", () => {
+      const before = Array.from(elements.recordList.querySelectorAll(".record-main"));
+      const index = before.indexOf(button.closest(".birth-record").querySelector(".record-main"));
+      if (deleteRecord(button.dataset.deleteRecord)) {
+        const after = elements.recordList.querySelectorAll(".record-main");
+        (after[Math.min(index, after.length - 1)] || elements.recordList).focus();
+      } else button.focus();
+    }));
     elements.recordList.querySelectorAll("[data-bring-birth]").forEach((button) => button.addEventListener("click", () => bringBirthProfile(button.dataset.bringBirth)));
   }
 
@@ -1562,7 +1572,7 @@
     $("useDaylightSaving").checked = profile.useDaylightSaving;
     selectLocation(profile.location, false);
     syncConditionalFields();
-    buildFromForm(false);
+    if (buildFromForm(false)) elements.chartPanel.focus({ preventScroll: true });
   }
 
   function openRecord(recordId) {
@@ -1581,6 +1591,7 @@
     saveRecords();
     renderSnapshot();
     setStatus(`已重新打开“${record.title}”。`, "success");
+    elements.chartPanel.focus();
   }
 
   function deleteRecord(recordId) {
@@ -1597,6 +1608,7 @@
     renderRecords();
     renderConversation();
     syncRecordControls();
+    return true;
   }
 
   function needsBirthDiscard() { return state.dirtyBirth || Boolean(state.snapshot && !currentRecord()); }

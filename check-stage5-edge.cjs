@@ -588,13 +588,33 @@ async function liuyaoFlow(context,page,width) {
   await page.goto(url('liuyao.html'));
   assert.equal(await page.locator('#dayBoundary, #askerMode').count(),0);
   assert.equal(await page.locator('#castTime, #gender, #personName').count(),3);
+  assert.equal(await page.locator('#moreFields').count(),0);
+  const name=page.locator('#personName'),gender=page.locator('#gender'),question=page.locator('#question');
+  await Promise.all([name,gender,question].map(visible));
+  assert.deepEqual(await gender.locator('option').evaluateAll(options=>options.map(option=>option.value)),['男','女']);
+  const [nameBox,genderBox,questionBox]=await Promise.all([name,gender,question].map(field=>field.boundingBox()));
+  if(width===1440)assert(nameBox.x<genderBox.x && Math.abs(nameBox.y-genderBox.y)<=1);
+  else assert(nameBox.y<genderBox.y);
+  assert(genderBox.y+genderBox.height<=questionBox.y);
+  await name.focus();
+  await page.keyboard.press('Tab');
+  assert(await gender.evaluate(node=>node===document.activeElement));
+  await page.keyboard.press('Tab');
+  assert(await question.evaluate(node=>node===document.activeElement));
+  await page.locator('#questionType').selectOption('love');
+  await visible(page.locator('#genderHint'));
+  await page.locator('#questionType').selectOption('career');
+  await hidden(page.locator('#genderHint'));
+  await capture(page.locator('#castFields'),'liuyao-question-fields-'+width);
+  await name.fill('联测标记');
+  await gender.selectOption('女');
   await page.locator('#castTime').fill('2026-12-07T23:15');
   assert.match(await page.locator('#castTimeInfo').textContent(),/已按次日日辰/);
   await page.locator('#question').fill('朋友欠我的钱能要回来吗');
   await page.locator('#btnQuick').click();
   await visible(page.locator('#plateCard'));
   let records = JSON.parse(await raw(page,lyKey));
-  assert.equal(records[0].asker.mode,'self');
+  assert.deepEqual(records[0].asker,{mode:'self',name:'联测标记',gender:'女'});
   assert.equal(records[0].castTime.dayBoundary,'23');
   assert.equal(records[0].castTime.input,'2026-12-07T23:15');
   await page.locator('#useGodWhyTitle button').click();
@@ -607,7 +627,7 @@ async function liuyaoFlow(context,page,width) {
     const row = JSON.parse(localStorage.getItem(key))[0];
     const pillars=computePillars(parseCastTime(row.castTime.input),0);
     const plate=LiuyaoEngine.buildPlate({lines:row.lines,monthGZ:pillars.month,dayGZ:pillars.day});
-    const legacy = { ...row, id:'legacy-zero', asker:{ mode:'other', gender:'女', name:'纪旧例' },
+    const legacy = { ...row, id:'legacy-zero', asker:{ mode:'other', gender:'不透露', name:'纪旧例' },
       castTime:{...row.castTime,dayBoundary:0,pillars,dayGZ:plate.calendar.dayGZ,monthBuild:plate.calendar.monthBuild,voidBranches:plate.calendar.voidBranches},
       plateSnapshot:plate, question:'旧跨日盘' };
     const seeded = names.map((name,i)=>({...row,id:'ly-'+i,asker:{...row.asker,name},question:name+' 的卦例'}));
@@ -616,14 +636,262 @@ async function liuyaoFlow(context,page,width) {
   await page.locator('#tabHistory').click();
   await indexFlow(context,page,width,'#historyList','#liuyaoRecordSort','#historySearch');
   await page.locator('[data-history-action="open"][data-record-id="legacy-zero"]').click();
-  const history = await page.evaluate(()=>({day:currentRecord.castTime.dayBoundary,mode:currentRecord.asker.mode,sha:JSON.stringify(currentPlate.input)}));
+  const history = await page.evaluate(()=>({day:currentRecord.castTime.dayBoundary,mode:currentRecord.asker.mode,gender:currentRecord.asker.gender,sha:JSON.stringify(currentPlate.input)}));
   assert.equal(history.day,0);
   assert.equal(history.mode,'other');
+  assert.equal(history.gender,'不透露');
   await page.evaluate(()=>persistCurrent());
   records = JSON.parse(await raw(page,lyKey));
   assert.equal(records.find(row=>row.id==='legacy-zero').castTime.dayBoundary,0);
+  assert.equal(records.find(row=>row.id==='legacy-zero').asker.gender,'不透露');
   assert.equal(JSON.stringify(records.find(row=>row.id==='legacy-zero').plateSnapshot.input),history.sha);
+  await page.locator('#questionSummary button').filter({hasText:'重新起卦'}).click();
+  assert(await name.evaluate(node=>node===document.activeElement));
   await fits(page,'Liuyao');
+}
+
+
+async function navGeometry(page) {
+  return page.evaluate(()=>{
+    const rect=element=>{const r=element.getBoundingClientRect();return [r.x,r.y,r.width,r.height]};
+    const bar=document.querySelector('.appbar');
+    return [bar,bar.querySelector('.app-brand'),bar.querySelector('.app-brand svg'),...bar.querySelectorAll('.module-nav a')].map(rect);
+  });
+}
+
+function equalGeometry(expected,actual,label) {
+  assert.equal(actual.length,8);
+  actual.forEach((rect,i)=>rect.forEach((value,j)=>assert(Math.abs(value-expected[i][j])<=1,
+    label+' element '+i+' coordinate '+j+': '+value+' vs '+expected[i][j])));
+}
+
+async function navigationAlignment() {
+  const browser=await chromium.launch({...launchOptions,ignoreDefaultArgs:['--hide-scrollbars'],args:['--disable-features=OverlayScrollbar,FluentOverlayScrollbar']});
+  const ctx=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'});
+  try {
+    const page=await ctx.newPage();
+    await ctx.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
+    const pages=['index','bazi','liuyao','ziwei','daily'];
+    for(const width of [1440,801,800,768,521,520,390,320]){
+      await page.setViewportSize({width,height:900});
+      let reference;
+      for(const name of pages){
+        await page.goto(url(name+'.html'));
+        await page.evaluate(()=>document.fonts.ready);
+        await paint(page);
+        const geometry=await navGeometry(page);
+        reference ||= geometry;
+        equalGeometry(reference,geometry,width+' '+name);
+        const [bar,brand,,...links]=geometry;
+        assert.equal(Math.round(bar[2]),Math.min(1048,width-40));
+        assert(Math.abs(bar[0]+bar[2]/2-width/2)<=1 && Math.abs(bar[1])<=1);
+        assert(links.every(link=>Math.abs(link[3]-44)<=1));
+        if(width>520) {
+          assert(Math.abs(bar[3]-(width>800?88:76))<=1);
+          assert(brand[0]+brand[2]<=links[0][0]);
+        } else {
+          assert(brand[1]+brand[3]<=links[0][1]);
+          assert(links.every(link=>Math.abs(link[2]-links[0][2])<=1));
+        }
+        const nav=page.locator('.appbar .module-nav');
+        assert.deepEqual(await nav.locator('a').evaluateAll(a=>a.map(node=>node.getAttribute('href'))),pages.map(name=>name+'.html'));
+        assert.equal(await nav.locator('[aria-current=page]').getAttribute('href'),name+'.html');
+        if(width===1440||width===320){
+          await page.locator('html').evaluate(node=>{node.style.overflowY='scroll'});
+          await paint(page);
+          const withBar=await navGeometry(page);
+          assert(await page.evaluate(()=>innerWidth-document.documentElement.clientWidth)>=10,'classical Edge scrollbar');
+          await page.locator('html').evaluate(node=>{node.style.overflowY='hidden'});
+          await paint(page);
+          assert.equal(await page.evaluate(()=>innerWidth-document.documentElement.clientWidth),0);
+          equalGeometry(withBar,await navGeometry(page),width+' '+name+' scrollbar');
+          await page.locator('html').evaluate(node=>{node.style.overflowY=''});
+          await paint(page);
+          if(name==='ziwei') {
+            const before=await navGeometry(page);
+            await page.locator('#zwDictBtn').click();
+            await paint(page);
+            assert(await page.locator('html').evaluate(node=>node.classList.contains('zw-dict-lock')));
+            equalGeometry(before,await navGeometry(page),'dictionary open');
+            await page.keyboard.press('Escape');
+            await paint(page);
+            equalGeometry(before,await navGeometry(page),'dictionary closed');
+          }
+          await capture(page.locator('.appbar'),'nav-'+name+'-'+width);
+        }
+      }
+      console.log('PASS Edge '+width+' 五页导航 1px 对齐');
+    }
+  } finally { await browser.close(); }
+}
+
+async function recordRefinement(browser) {
+  const ctx=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'});
+  try {
+    const fixtures=seed(), long='超长标题用于验证完整读屏名称和窄屏卡片'.repeat(5);
+    fixtures[baziKey][0].name=long;
+    fixtures[ziweiKey][1].title=long;
+    await ctx.addInitScript(fixtures=>{
+      if(sessionStorage.getItem('record-layout-seeded'))return;
+      for(const [key,value] of Object.entries(fixtures))localStorage.setItem(key,JSON.stringify(value));
+      sessionStorage.setItem('record-layout-seeded','1');
+    },fixtures);
+    const page=await ctx.newPage();
+    await ctx.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
+    for(const name of ['bazi','ziwei','liuyao']){
+      const ziwei=name==='ziwei', liuyao=name==='liuyao';
+      await page.goto(url(name+'.html'));
+      await page.locator(ziwei?'#zwHomeSaved':liuyao?'#tabHistory':'[data-home-view=history]').click();
+      const toolbar=page.locator('.birth-record-toolbar');
+      if(!ziwei){
+        assert.equal(await toolbar.getByRole('button',{name:/导入|导出/}).count(),0);
+        assert.equal(await toolbar.locator('input[type=file]').count(),0);
+        assert.deepEqual(await page.evaluate(liuyao?()=>[typeof exportRecords,typeof importRecords,typeof validImportedRecord]
+          :()=>[typeof exportBaziRecords,typeof importBaziRecords,typeof exportBaziReport,typeof setupBaziRecordMigration]),
+          Array(liuyao?3:4).fill('function'));
+      }
+      for(const width of [1440,601,600,390,320]){
+        await page.setViewportSize({width,height:900});
+        await paint(page);
+        const boxes=await toolbar.evaluate(node=>[node.querySelector('input'),...node.querySelectorAll('.record-sort-controls button'),node.querySelector('select')].filter(Boolean).map(e=>{
+          const r=e.getBoundingClientRect();return [r.left,r.top,r.right,r.height];
+        }));
+        const [input,time,alpha,filter]=boxes;
+        assert(Math.abs(time[1]-alpha[1])<=1 && time[2]<=alpha[0],name+' sorting '+width);
+        if(width>600) assert(Math.abs(input[1]+input[3]/2-time[1]-time[3]/2)<=1 && input[2]<=time[0],name+' single row '+width+': '+JSON.stringify(boxes));
+        else assert(time[1]>input[1] && (!filter||filter[2]<=time[0]),name+' narrow row '+width);
+        assert((await overflow(page))<=1, name+' records '+width+' overflow '+JSON.stringify(await page.evaluate(()=>({
+          width:document.documentElement.scrollWidth,
+          elements:[...document.querySelectorAll('.appbar,.pm-hero-ring,.birth-record-toolbar,.birth-record-main,#zwRecordsPanel')]
+            .map(e=>[e.className||e.id,Math.round(e.getBoundingClientRect().right),e.scrollWidth,e.clientWidth])
+            .filter(([,right,scroll,client])=>right>innerWidth+1||scroll>client+1).slice(0,10)
+        }))));
+        if(width===1440||width===320) await capture(toolbar,'records-tools-'+name+'-'+width);
+      }
+      if(liuyao)continue;
+      const list=page.locator(ziwei?'#recordList':'#historyList');
+      const own=ziwei?'[data-open-record=foreign-ziwei]':'[data-bazi-record-action=open][data-record-id=bazi-0]';
+      const foreign=ziwei?'[data-bring-birth=unknown]':'[data-bazi-record-action=bring][data-record-id=need-place]';
+      const del=ziwei?'[data-delete-record=foreign-ziwei]':'[data-bazi-record-action=delete][data-record-id=bazi-0]';
+      await toolbar.locator('[data-record-alpha]').click();
+      await visible(page.locator('.record-alpha-rail'));
+      await page.locator('.record-alpha-rail button:not([disabled])').first().press('Enter');
+      assert(await page.locator('.record-alpha-heading:focus').count());
+      const title=list.locator(own).locator('.birth-record-title');
+      assert(await title.evaluate(element=>element.scrollWidth>element.clientWidth));
+      assert((await list.locator(own).getAttribute('aria-label')).includes(long));
+      assert.equal(await list.locator(foreign).evaluate(node=>node.tagName),'BUTTON');
+      assert.equal(await list.locator(foreign).locator('..').locator('button').count(),1);
+      assert.equal(await list.locator(del).locator('button').count(),0);
+      await capture(list.locator(foreign).locator('..'),'record-row-'+name+'-320');
+      await page.setViewportSize({width:1440,height:900});
+      await paint(page);
+      const row=await list.locator(own).locator('..').boundingBox();
+      assert(row.height>=54&&row.height<=58,name+' row height '+row.height);
+      if(ziwei){
+        assert.equal(Math.round((await page.locator('#zwRecordsPanel').boundingBox()).width),1048);
+        assert.equal(await list.evaluate(node=>getComputedStyle(node).overflowY),'visible');
+      }
+      await list.locator(own).press('Space');
+      const destination=page.locator(ziwei?'#chartPanel':'#resultArea');
+      await visible(destination);
+      assert(await destination.evaluate(node=>node===document.activeElement));
+      await page.locator(ziwei?'#zwTabs [data-zw-tab=records]':'[data-home-view=history]').click();
+      assert.equal(await list.count(),1);
+      const deleteButton=list.locator(del);
+      page.once('dialog',dialog=>dialog.dismiss());
+      await deleteButton.press('Enter');
+      await visible(deleteButton);
+      assert(await deleteButton.evaluate(node=>node===document.activeElement));
+      page.once('dialog',dialog=>dialog.accept());
+      await deleteButton.press('Enter');
+      await hidden(deleteButton);
+      assert(await list.evaluate(node=>node===document.activeElement || node.contains(document.activeElement)&&document.activeElement.matches('.birth-record-main')));
+      page.once('dialog',dialog=>dialog.accept());
+      await list.locator(foreign).locator('.birth-record-title').click();
+      const stop=page.locator(ziwei?'#zwBirthTimeUnknown':'#locationSearch');
+      await visible(stop);
+      assert(await stop.evaluate(node=>node===document.activeElement));
+    }
+    console.log('PASS Edge 八字/紫微整行、长标题、焦点与独立删除、A–Z；三页工具栏与去入口留函数');
+  } finally { await ctx.close(); }
+}
+
+async function dailySyncFlow(browser) {
+  const ctx=await browser.newContext({viewport:{width:1440,height:900},timezoneId:'Asia/Shanghai',reducedMotion:'reduce'});
+  try {
+    const fixture=seed()[baziKey].slice(0,2);
+    await ctx.addInitScript(({key,rows})=>{
+      if(!sessionStorage.getItem('daily-sync-seeded')){
+        localStorage.setItem(key,JSON.stringify(rows.slice(0,1)));
+        sessionStorage.setItem('daily-sync-seeded','1');
+      }
+    },{rows:fixture,key:baziKey});
+    await ctx.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
+    const page=await ctx.newPage(), errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.goto(url('daily.html'));
+    await page.waitForFunction(()=>activeDay?.entries?.length===0);
+    const selector=page.locator('#profileSelect');
+    const first=await selector.inputValue();
+    await page.locator('#eventText').fill('联测日记保留');
+    await page.locator('#eventSubmit').click();
+    await visible(page.locator('#eventList').getByText('联测日记保留'));
+    const original=await page.evaluate(()=>JSON.stringify(activeDay));
+    fixture[0].bazi.person='八字来源改名';
+    await page.evaluate(({key,rows})=>localStorage.setItem(key,JSON.stringify([...rows,{bazi:{pillars:{},time:{used:{}}}}])),{key:baziKey,rows:fixture});
+    await page.reload();
+    await page.waitForFunction(()=>document.querySelector('#profileSelect').options.length===2 && activeDay?.entries?.length===1);
+    assert(!await selector.innerText().then(text=>text.includes('八字来源改名')));
+    assert.equal(await page.evaluate(()=>JSON.stringify(activeDay)),original);
+    const second=await selector.locator('option').evaluateAll((options,first)=>options.find(node=>node.value!==first).value,first);
+    assert.equal(await page.getByRole('button',{name:'同步已有八字档案'}).count(),0);
+    assert.equal(await page.evaluate(()=>typeof syncBaziProfiles),'function');
+    await visible(page.getByRole('button',{name:'导入备份'}));
+    const downloadEvent=page.waitForEvent('download');
+    await page.getByRole('button',{name:'导出全部'}).click();
+    const stream=await (await downloadEvent).createReadStream(),chunks=[];
+    for await(const chunk of stream)chunks.push(chunk);
+    const backup=JSON.parse(Buffer.concat(chunks).toString());
+    assert.equal(backup.version,3);
+    assert.equal(backup.profiles.length,2);
+    assert(!('dismissed' in backup));
+    async function removeSecond(){
+      await selector.selectOption(second);
+      await page.waitForFunction(id=>activeProfile?.id===id,second);
+      page.once('dialog',dialog=>dialog.accept());
+      await page.locator('#deleteProfileButton').click();
+      await page.waitForFunction(()=>document.querySelector('#profileSelect').options.length===1);
+      assert(await page.evaluate(id=>JSON.parse(localStorage.getItem(DISMISSED_PROFILES_STORAGE)).includes(id),second));
+    }
+    await removeSecond();
+    await page.reload();
+    await page.waitForFunction(()=>activeDay?.entries?.length===1);
+    assert.equal(await selector.locator('option').count(),1);
+    await page.evaluate(()=>localStorage.setItem('bazi_records','{原样保留'));
+    await page.reload();
+    await visible(page.locator('#eventList').getByText('联测日记保留'));
+    assert.match(await page.locator('#appStatus').textContent(),/八字保存记录格式异常。请保留原始数据。/);
+    assert.equal(await raw(page,baziKey),'{原样保留');
+    page.on('dialog',dialog=>dialog.dismiss());
+    await page.locator('#importFile').setInputFiles({name:'daily.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
+    await page.waitForFunction(id=>[...document.querySelector('#profileSelect').options].some(option=>option.value===id),second);
+    assert(!await page.evaluate(id=>JSON.parse(localStorage.getItem(DISMISSED_PROFILES_STORAGE)).includes(id),second));
+    page.removeAllListeners('dialog');
+    await removeSecond();
+    await page.locator('#profileCreator summary').click();
+    await page.locator('#profileName').fill('手动重建白甲');
+    await page.locator('#profileGender').selectOption('女');
+    await page.locator('#profileBirthTime').fill('1992-05-02T08:20');
+    await page.locator('#profileLocation').selectOption('102.7183|25.0389');
+    await page.locator('#profileTrueSolar').uncheck();
+    await page.locator('#profileCreateForm button[type=submit]').click();
+    await page.waitForFunction(id=>document.querySelector('#profileSelect').value===id,second);
+    assert(!await page.evaluate(id=>JSON.parse(localStorage.getItem(DISMISSED_PROFILES_STORAGE)).includes(id),second));
+    await capture(page.locator('.profile-deck'),'daily-auto-profile-1440');
+    assert.deepEqual(errors,[]);
+    console.log('PASS Edge 日运每次增量同步、旧日记不变、删除防复活、损坏降级、备份恢复和手动同 ID 重建');
+  } finally { await ctx.close(); }
 }
 
 async function run() {
@@ -660,6 +928,9 @@ async function run() {
     }
     await ziweiRefinement(browser);
     await ziweiTouchZoom(browser);
+    await navigationAlignment();
+    await recordRefinement(browser);
+    await dailySyncFlow(browser);
   } finally { await browser.close(); }
 }
 run().catch(error=>{ console.error(error); process.exitCode=1; });

@@ -128,7 +128,9 @@ let invalidDateRejected = false;
 try { engine.dateKey('2026-02-30'); } catch (error) { invalidDateRejected = /日期无效/.test(error.message); }
 assert(invalidDateRejected, 'invalid dates should be rejected');
 
-assert(/href="index\.html">奇门<\/a><a href="bazi\.html">八字<\/a><a href="liuyao\.html">六爻<\/a><a href="ziwei\.html">紫微<\/a><a href="daily\.html" aria-current="page">日运<\/a>/.test(dailyHtml), 'daily page should expose the unified five-module navigation');
+require('./check-module-nav.cjs')(dailyHtml, 'daily.html');
+assert(!dailyHtml.includes('onclick="syncBaziProfiles(false)"') && dailyHtml.includes('syncWarning=await syncBaziProfiles(true)'), 'daily must sync on each open with no manual UI');
+assert(dailyHtml.includes('onclick="exportDailyData()"') && dailyHtml.includes('onchange="importDailyData(this)"'), 'diary backup controls must remain available');
 assert(dailyHtml.includes('id="profileCreateForm"') && dailyHtml.includes('onsubmit="createDailyProfile(event)"') && dailyHtml.includes('建立日运档案'), 'daily page should create a profile without leaving the module');
 assert(dailyHtml.includes("DailyFortuneEngine.profileFromBaziRecord(record)") && dailyHtml.includes("BaziEngine.analyzePattern(bazi)"), 'direct profile creation should reuse the canonical Bazi and daily profile engines');
 assert(!dailyHtml.includes('href="bazi.html">去八字页新增') && !dailyHtml.includes('href="bazi.html">建立第一位命主'), 'profile creation controls must not redirect to the Bazi page');
@@ -151,6 +153,5 @@ assert(dailyHtml.includes('不会发送任何日记正文') && dailyHtml.include
 assert(dailyHtml.includes("timelineState.openYear===year?null:year") && dailyHtml.includes("timelineState.openMonth===periodKey?null:periodKey") && dailyHtml.includes('aria-expanded'), 'timeline should provide single-path accessible folding controls');
 assert(dailyHtml.includes('本地分钟级节气公式') && dailyHtml.includes('交界前后两小时'), 'daily and timeline UI should disclose the minute-boundary precision policy');
 assert((dailyHtml.match(/<h1>/g) || []).length === 1 && dailyHtml.includes('class="skip-link"') && dailyHtml.includes('@media(prefers-reduced-motion:reduce)'), 'daily page should keep one H1, a skip link, and reduced-motion support');
-assert(dailyHtml.includes('grid-template-columns:repeat(5,minmax(0,1fr))'), 'daily mobile navigation should fit all five modules');
 [...dailyHtml.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].filter((match) => match[1].trim()).forEach((match) => new Function(match[1]));
 console.log('daily page checks ok');

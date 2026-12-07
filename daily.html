@@ -32,17 +32,14 @@
     .skip-link{position:fixed;left:12px;top:12px;z-index:100;transform:translateY(-160%);background:var(--ink);color:#fff;padding:10px 14px;border-radius:8px}
     .skip-link:focus{transform:none}
     .grain{position:fixed;inset:0;pointer-events:none;z-index:20;opacity:.28;mix-blend-mode:multiply;background-image:radial-gradient(rgba(63,44,31,.16) .55px,transparent .6px);background-size:6px 6px}
-    .shell{width:min(1180px,calc(100% - 32px));margin:0 auto;padding:24px 0 64px}
+    .shell{width:min(1180px,calc(100% - 32px));margin:0 auto;padding:0 0 64px}
+    .appbar{--module-brand:var(--ink);--module-icon:#865c2d;--module-link:#634c39;--module-rule:var(--line);--module-hover:rgba(255,250,240,.75);--module-current:var(--paper-light);--module-current-bg:var(--ink);--module-current-border:var(--ink)}
     .masthead{position:relative;padding:22px 0 26px;border-bottom:1px solid var(--line)}
     .masthead-row{display:flex;align-items:flex-start;justify-content:space-between;gap:24px}
     .brand{display:flex;align-items:flex-start;gap:14px;text-decoration:none;color:var(--ink)}
     .brand-seal{width:46px;height:60px;display:grid;place-items:center;background:var(--cinnabar);color:#fff;border-radius:5px 5px 16px 16px;font-family:"STKaiti","KaiTi",serif;font-size:21px;letter-spacing:.08em;box-shadow:0 10px 22px rgba(164,59,43,.22)}
     .brand h1{margin:0;font-family:"Noto Serif SC","Songti SC","STSong",serif;font-size:clamp(30px,5vw,52px);font-weight:800;letter-spacing:.12em;line-height:1.05}
     .brand p{margin:8px 0 0;color:var(--muted);font-size:13px;letter-spacing:.13em}
-    .module-nav{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px}
-    .module-nav a{min-height:44px;display:inline-flex;align-items:center;justify-content:center;padding:8px 14px;border:1px solid transparent;border-radius:999px;color:#634c39;text-decoration:none;font-weight:700}
-    .module-nav a:hover{background:rgba(255,250,240,.75);border-color:var(--line)}
-    .module-nav a[aria-current="page"]{background:var(--ink);color:var(--paper-light)}
     .utility-row{display:flex;justify-content:flex-end;gap:8px;margin-top:15px}
     .utility-row button{min-height:44px;padding:7px 13px;font-size:13px;background:transparent}
     .status{min-height:25px;margin:12px 0 0;text-align:right;color:var(--jade);font-size:13px}
@@ -52,7 +49,7 @@
     .profile-deck:before{content:"";position:absolute;left:0;top:0;bottom:0;width:7px;background:linear-gradient(var(--cinnabar),#d19c78)}
     .eyebrow{margin:0 0 8px;color:var(--cinnabar);font-size:12px;font-weight:900;letter-spacing:.18em;text-transform:uppercase}
     .profile-deck h2,.section-heading h2{margin:0;font-family:"Noto Serif SC","Songti SC","STSong",serif;font-size:clamp(22px,3vw,32px)}
-    .profile-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;margin-top:16px}
+    .profile-controls{display:grid;grid-template-columns:minmax(0,1fr);margin-top:16px}
     select,input,textarea{width:100%;border:1px solid var(--line-strong);border-radius:13px;background:rgba(255,253,247,.92);padding:10px 12px}
     select,input{min-height:44px}
     textarea{min-height:112px;resize:vertical}
@@ -203,13 +200,12 @@
     .timeline-ai{margin-top:12px;padding:13px;border:1px solid rgba(164,59,43,.2);border-radius:13px;background:rgba(240,216,207,.42);font-size:12px}
     .timeline-ai.stale{opacity:.75;border-style:dashed}.timeline-ai header{display:flex;justify-content:space-between;gap:10px;color:var(--muted)}.timeline-ai .ai-answer{font-size:13px}
     @media(max-width:900px){
-      .masthead-row{flex-direction:column}.module-nav{justify-content:flex-start}.utility-row{justify-content:flex-start}.status{text-align:left}
+      .masthead-row{flex-direction:column}.utility-row{justify-content:flex-start}.status{text-align:left}
       .profile-deck,.workspace-grid,.section-stack{grid-template-columns:1fr}.profile-identity{grid-template-columns:auto 1fr}
       .recent-list{grid-template-columns:repeat(3,minmax(0,1fr))}.timeline-intro{grid-template-columns:1fr}.timeline-luck{min-width:0}.timeline-detail{grid-template-columns:1fr}
     }
     @media(max-width:620px){
-      .shell{width:min(100% - 18px,1180px);padding-top:12px}.masthead{padding-top:12px}.brand-seal{width:46px;height:58px;font-size:18px;letter-spacing:0}.brand h1{font-size:31px}
-      .module-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%;gap:5px}.module-nav a{padding:7px 3px;font-size:12px}
+      .shell{width:min(100% - 18px,1180px)}.masthead{padding-top:12px}.brand-seal{width:46px;height:58px;font-size:18px;letter-spacing:0}.brand h1{font-size:31px}
       .profile-deck{padding:19px 16px}.profile-controls,.profile-create-form,.custom-location{grid-template-columns:1fr}.profile-controls button{width:100%}.profile-identity{grid-template-columns:1fr;text-align:center}.profile-monogram{margin:auto}.pillars{justify-content:center}.profile-create-form .wide,.custom-location{grid-column:1/-1}.profile-create-actions button{width:100%}
       .date-rail{grid-template-columns:44px minmax(0,1fr) 44px}.date-rail .today-button{grid-column:1/-1}.snapshot-state{grid-column:1/-1;text-align:center}
       .fortune-sheet{padding:24px 18px 24px 76px}.date-stamp{width:60px}.date-stamp strong{font-size:29px}.date-stamp b{font-size:21px}.fortune-summary{font-size:25px}
@@ -218,20 +214,25 @@
     }
     @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
   </style>
+  <link rel="stylesheet" href="module-nav.css?v=20261207.1">
+  <script src="module-nav.js?v=20261207.1" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <div class="grain" aria-hidden="true"></div>
   <div class="shell">
+    <div class="appbar">
+      <div class="app-brand"><svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect x="2" y="2" width="24" height="24" rx="3" stroke="currentColor" stroke-width="1.5"/><path d="M14 2v24M2 14h24" stroke="currentColor" stroke-width="1.2"/></svg>术数研习</div>
+      <nav class="module-nav" aria-label="术数模块">
+        <a href="index.html">奇门</a><a href="bazi.html">八字</a><a href="liuyao.html">六爻</a><a href="ziwei.html">紫微</a><a href="daily.html" aria-current="page">日运</a>
+      </nav>
+    </div>
     <header class="masthead">
       <div class="masthead-row">
         <a class="brand" href="daily.html">
           <span class="brand-seal" aria-hidden="true">日笺</span>
           <span><h1>日运日记</h1><p>事前留痕 · 事后复盘 · 不改原局</p></span>
         </a>
-        <nav class="module-nav" aria-label="术数模块">
-          <a href="index.html">奇门</a><a href="bazi.html">八字</a><a href="liuyao.html">六爻</a><a href="ziwei.html">紫微</a><a href="daily.html" aria-current="page">日运</a>
-        </nav>
       </div>
       <div class="utility-row" aria-label="日记数据工具">
         <button type="button" onclick="exportDailyData()">导出全部</button>
@@ -248,7 +249,6 @@
           <h2 id="profileTitle">先选今天要记录的人</h2>
           <div class="profile-controls">
             <select id="profileSelect" aria-label="选择命主" onchange="switchProfile(this.value)"><option value="">暂无命主</option></select>
-            <button type="button" onclick="syncBaziProfiles(false)">同步已有八字档案</button>
           </div>
           <div class="profile-actions">
             <button type="button" onclick="openProfileCreator()">输入新命主</button>
@@ -276,7 +276,7 @@
 
       <section id="emptyState" class="empty-state">
         <h2>这里还没有命主</h2>
-        <p>直接在本页输入出生资料即可建立日运档案；已有八字保存记录也可以选择同步。</p>
+        <p>直接在本页输入出生资料即可建立日运档案；打开本页时会自动同步新增的八字命主。</p>
         <button class="primary" type="button" onclick="openProfileCreator()">输入第一位命主</button>
       </section>
 
@@ -417,8 +417,37 @@
       });
     }
     function baziRecords(){
-      var raw=localStorage.getItem('bazi_records');if(!raw)return [];
-      try{var parsed=JSON.parse(raw);return Array.isArray(parsed)?parsed:[]}catch(error){throw new Error('八字保存记录格式异常，请先在八字页导出备份')}
+      try{
+        var raw=localStorage.getItem('bazi_records');if(!raw)return [];
+        var parsed=JSON.parse(raw);if(!Array.isArray(parsed))throw new Error();return parsed;
+      }catch(error){throw new Error('八字保存记录格式异常。请保留原始数据。')}
+    }
+    var DISMISSED_PROFILES_STORAGE='daily_dismissed_bazi_profiles_v1';
+    function dismissedProfiles(){
+      var ids=JSON.parse(localStorage.getItem(DISMISSED_PROFILES_STORAGE)||'[]');
+      if(!Array.isArray(ids))throw new Error('无法读取已忽略的命主，请保留原始数据。');
+      return new Set(ids);
+    }
+    function setProfileDismissed(id,dismissed){
+      var ids=dismissedProfiles(),had=ids.has(id);
+      if(had===dismissed)return had;
+      if(dismissed)ids.add(id);else ids.delete(id);
+      localStorage.setItem(DISMISSED_PROFILES_STORAGE,JSON.stringify(Array.from(ids)));
+      return had;
+    }
+    async function addSyncedProfile(profile){
+      var db=await openDailyDb();
+      return new Promise(function(resolve,reject){
+        var tx=db.transaction('profiles','readwrite'),store=tx.objectStore('profiles'),added=false;
+        var lookup=store.get(profile.id);
+        lookup.onsuccess=function(){
+          try{
+            if(!lookup.result&&!dismissedProfiles().has(profile.id)){store.add(profile);added=true}
+          }catch(error){tx.abort();reject(error)}
+        };
+        tx.oncomplete=function(){resolve(added)};
+        tx.onabort=tx.onerror=function(){reject(tx.error||new Error('无法同步八字命主。'))};
+      });
     }
     function openProfileCreator(){var box=document.getElementById('profileCreator');box.open=true;box.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(function(){document.getElementById('profileName').focus()},250)}
     function syncProfileLocation(){document.getElementById('profileCustomLocation').hidden=document.getElementById('profileLocation').value!=='custom'}
@@ -449,23 +478,29 @@
       event.preventDefault();var button=event.currentTarget.querySelector('button[type="submit"]');button.disabled=true;
       try{
         var bazi=buildDirectBazi(),record={id:'daily-direct-'+Date.now().toString(36),name:bazi.person+' '+bazi.pillars.day+'日',bazi:bazi},profile=DailyFortuneEngine.profileFromBaziRecord(record),existing=await storeGet('profiles',profile.id);
-        if(!existing)await storePut('profiles',profile);localStorage.setItem(ACTIVE_PROFILE_STORAGE,profile.id);await loadProfiles();document.getElementById('profileCreator').open=false;setStatus(existing?'这位命主已存在，已切换到原档案。':'已在日运页建立 '+profile.name+'，没有写入八字页。',false);
+        if(!existing)await storePut('profiles',profile);setProfileDismissed(profile.id,false);localStorage.setItem(ACTIVE_PROFILE_STORAGE,profile.id);await loadProfiles();document.getElementById('profileCreator').open=false;setStatus(existing?'这位命主已存在，已切换到原档案。':'已在日运页建立 '+profile.name+'，没有写入八字页。',false);
       }catch(error){setStatus('命主建立失败：'+error.message,true)}finally{button.disabled=false}
     }
     async function syncBaziProfiles(silent){
       try{
-        var records=baziRecords(),profiles=await storeAll('profiles'),known={};profiles.forEach(function(item){known[item.id]=true});
+        var records=baziRecords(),profiles=await storeAll('profiles'),known=new Set(profiles.map(function(item){return item.id})),dismissed=dismissedProfiles();
         var added=0,skipped=0;
         for(var i=0;i<records.length;i++){
+          var profile;
           try{
-            var profile=DailyFortuneEngine.profileFromBaziRecord(records[i]);
-            if(known[profile.id]){skipped++;continue}
-            await storePut('profiles',profile);known[profile.id]=true;added++;
-          }catch(error){skipped++}
+            profile=DailyFortuneEngine.profileFromBaziRecord(records[i]);
+            var pillars=profile.bazi.pillars,used=profile.bazi.time.used;
+            var validPillars=['year','month','day','hour'].every(function(key){
+              var pair=pillars[key];return typeof pair==='string'&&pair.length===2&&BaziEngine.constants.STEM_WX[pair[0]]&&BaziEngine.constants.BRANCH_WX[pair[1]];
+            });
+            if(!validPillars||!['year','month','day'].every(function(key){return Number(used[key])>0})){skipped++;continue}
+          }catch(error){skipped++;continue}
+          if(known.has(profile.id)||dismissed.has(profile.id)){skipped++;continue}
+          if(await addSyncedProfile(profile)){known.add(profile.id);added++}else skipped++;
         }
-        await loadProfiles();
-        if(!silent)setStatus(records.length?'已同步 '+added+' 位新命主；跳过 '+skipped+' 条重复或不完整记录。':'八字页还没有可同步的保存记录。',!records.length);
-      }catch(error){setStatus(error.message,true)}
+        if(!silent){await loadProfiles();setStatus(records.length?'已同步 '+added+' 位新命主；跳过 '+skipped+' 条记录。':'八字页还没有可同步的保存记录。',!records.length)}
+        return '';
+      }catch(error){if(!silent)setStatus(error.message,true);return error.message}
     }
     async function loadProfiles(){
       var profiles=(await storeAll('profiles')).sort(function(a,b){return String(a.name).localeCompare(String(b.name),'zh-CN-u-co-pinyin')});
@@ -687,9 +722,15 @@
       }catch(error){setStatus('每日AI分析失败：'+error.message,true)}finally{timelineAiPending='';await renderTimeline()}
     }
     async function deleteActiveProfile(){
-      if(!activeProfile)return;var days=await profileDays(activeProfile.id);
-      if(!confirm('删除命主“'+activeProfile.name+'”以及 '+days.length+' 天日记？此操作不可撤销，建议先导出备份。'))return;
-      await removeProfileAndDays(activeProfile.id);localStorage.removeItem(ACTIVE_PROFILE_STORAGE);activeProfile=null;activeDay=null;await loadProfiles();setStatus('命主及其日记已删除，无法恢复。',false);
+      if(!activeProfile)return;
+      var profile=activeProfile;
+      try{
+        var days=await profileDays(profile.id);
+        if(!confirm('删除命主“'+profile.name+'”以及 '+days.length+' 天日记？此操作不可撤销，建议先导出备份。'))return;
+        var wasDismissed=setProfileDismissed(profile.id,true);
+        try{await removeProfileAndDays(profile.id)}catch(error){if(!wasDismissed)setProfileDismissed(profile.id,false);throw error}
+        localStorage.removeItem(ACTIVE_PROFILE_STORAGE);activeProfile=null;activeDay=null;await loadProfiles();setStatus('命主及其日记已删除，无法恢复。',false);
+      }catch(error){setStatus('删除失败：'+error.message,true)}
     }
     async function exportDailyData(){
       try{
@@ -707,7 +748,11 @@
         incomingTimelineAi.forEach(function(item){if(!item||!item.key||!item.profileId||!Array.isArray(item.history))throw new Error('备份包含无效时间轴解读')});
         var conflicts=parsed.profiles.filter(function(item){return profileIds.has(item.id)}).length+parsed.days.filter(function(item){return dayKeys.has(item.key)}).length+incomingTimelineAi.filter(function(item){return timelineKeys.has(item.key)}).length,overwrite=false;
         if(conflicts)overwrite=confirm('备份中有 '+conflicts+' 条与本机同键的数据。确定用备份覆盖？取消将保留本机版本并只导入新数据。');
-        for(var i=0;i<parsed.profiles.length;i++)if(overwrite||!profileIds.has(parsed.profiles[i].id))await storePut('profiles',parsed.profiles[i]);
+        for(var i=0;i<parsed.profiles.length;i++){
+          var profile=parsed.profiles[i];
+          if(overwrite||!profileIds.has(profile.id))await storePut('profiles',profile);
+          setProfileDismissed(profile.id,false);
+        }
         for(var j=0;j<parsed.days.length;j++)if(overwrite||!dayKeys.has(parsed.days[j].key))await storePut('days',parsed.days[j]);
         for(var k=0;k<incomingTimelineAi.length;k++)if(overwrite||!timelineKeys.has(incomingTimelineAi[k].key))await storePut('timelineAi',incomingTimelineAi[k]);
         var upgrade=await upgradeStoredDailySnapshots();await loadProfiles();setStatus('导入完成：'+parsed.profiles.length+' 位命主，'+parsed.days.length+' 天日记，'+incomingTimelineAi.length+' 条时间轴解读；其中 '+upgrade.changed+' 天已复算为 V3.1。',false);
@@ -715,7 +760,13 @@
     }
     document.addEventListener('DOMContentLoaded',async function(){
       document.getElementById('activeDate').value=localToday();
-      try{await openDailyDb();var profiles=await storeAll('profiles');if(!profiles.length)await syncBaziProfiles(true);else{var upgrade=await upgradeStoredDailySnapshots();await loadProfiles();if(upgrade.changed)setStatus('已保留原冻结时间、日记和 AI 历史，并将 '+upgrade.changed+' 天旧日运复算为 V3.1。',false)}}catch(error){setStatus(error.message,true);renderNoProfile()}
+      try{
+        await openDailyDb();
+        var upgrade=await upgradeStoredDailySnapshots(),syncWarning=await syncBaziProfiles(true);
+        await loadProfiles();
+        if(syncWarning)setStatus(syncWarning,true);
+        else if(upgrade.changed)setStatus('已保留原冻结时间、日记和 AI 历史，并将 '+upgrade.changed+' 天旧日运复算为 V3.1。',false);
+      }catch(error){setStatus(error.message,true);renderNoProfile()}
     });
   </script>
 </body>

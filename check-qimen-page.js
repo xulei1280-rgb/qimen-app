@@ -19,7 +19,7 @@ assert(html.includes('src="bazi-engine.js?v=luck-20261128.19"') && html.includes
 assert(html.includes('BAZI_RECORDS_STORAGE') && html.includes('BaziEngine.createBaziProfile') && html.includes('清除关联'), 'new Qimen Bazi profiles should reuse the Bazi record store and allow clearing');
 assert(html.includes('plateData.linkedBazi=cloneQimenBazi(qimenLinkedBazi)') && html.includes('qimenLinkedBazi=cloneQimenBazi(plateData.linkedBazi)'), 'Qimen plate creation and history loading should retain a frozen Bazi snapshot');
 assert(html.includes('奇门是当前问题、决策与短期应期的主依据') && html.includes('八字只能补充长期趋势、所处阶段与个人倾向'), 'Qimen AI prompt should keep Qimen primary and Bazi supplemental');
-assert(/href="index\.html" aria-current="page">奇门<\/a>[\s\S]*href="bazi\.html">八字<\/a>[\s\S]*href="liuyao\.html">六爻<\/a>[\s\S]*href="ziwei\.html">紫微<\/a>[\s\S]*href="daily\.html">日运<\/a>/.test(html), 'Qimen should expose the unified five-module navigation');
+require('./check-module-nav.cjs')(html, 'index.html');
 assert(!html.includes('record-alpha-index') && !html.includes('qm-example-grid'), 'Qimen keeps both history orders and removes the old example');
 assert(html.includes('class="qm-palace-demo"') && /qm-ming-sample">命<\/span> 天盘年命<\/div><\/div>'\+renderQimenPalaceDemo\(\)/.test(html), 'the static demo follows the right legend');
 assert(/id="longitude" value=""/.test(html) && !html.includes('103.99505'), 'longitude must not have an anonymous default');

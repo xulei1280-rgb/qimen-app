@@ -307,13 +307,13 @@ function runPageContracts() {
   const premiumCss = fs.readFileSync(path.join(ROOT, "ziwei-premium.css"), "utf8");
   const centerRule = html.match(/\.center-content\s*\{([^}]*)\}/)?.[1];
   assert(centerRule && !/min-height:\s*100%/.test(centerRule), "中心格仍存在循环百分比最小高度");
-  assert(html.includes('ziwei-premium.css?v=20261207.3'), "紫微样式缺少本地预览缓存版本");
+  assert(html.includes('ziwei-premium.css?v=20261207.4'), "紫微样式缺少本地预览缓存版本");
   const mobileClear = premiumCss.slice(premiumCss.indexOf('@media (max-width:760px)'));
   assert(/html\[data-density="clear"\] \.zw \.chart-grid\{--palace-row:112px/.test(mobileClear), "手机简洁宫格高度错误");
   assert(mobileClear.includes('.palace-layer-support .minor-stars-key{display:flex;flex-wrap:wrap;gap:0 .25rem;max-height:2.7em;overflow:hidden}'), "手机简洁关键辅煞显示规则缺失");
   assert(mobileClear.includes('.palace-layer-major .star-badge[class*="brightness-"]{display:inline;') && mobileClear.includes('font-size:9px;line-height:1;vertical-align:super;'), "手机简洁主星亮度小字缺失");
   assert(html.includes('src="vendor/iztro/2.5.8/iztro.min.js"'), "页面未使用本地 iztro");
-  assert(html.includes('src="birth-time.js?v=20261107.1"') && html.includes('src="ziwei-engine.js?v=20261107.1"') && html.includes('src="ziwei-page.js?v=20261207.2"'), "紫微改动脚本缺少本地预览缓存版本");
+  assert(html.includes('src="birth-time.js?v=20261107.1"') && html.includes('src="ziwei-engine.js?v=20261107.1"') && html.includes('src="ziwei-page.js?v=20261207.3"'), "紫微改动脚本缺少本地预览缓存版本");
   assert((html.match(/id="recordList"/g) || []).length === 1 && html.includes('id="zwHomeTabs"'), "首页与排盘后须共用一份记录 DOM");
   assert(/value="trueSolar" checked/.test(html) && /id="emptyState" hidden/.test(html) && html.includes('id="zwBirthTimeUnknown"'), "首页真太阳时或未知时辰入口缺失");
   assert(html.includes('>紫微排盘</button>') && html.includes('class="zw-entry-guide"') && premiumCss.includes('.zw:not(.zw-cast) :is(#zwHomeTabs,#entryCard,#zwHomeRecords){max-width:1048px') && premiumCss.includes('.zw:not(.zw-cast) #zwHomeTabs button.active{color:var(--zw-indigo);background:transparent;'), "首页布局或底线页签透明底样式缺失");
@@ -322,7 +322,7 @@ function runPageContracts() {
   assert(!/https?:\/\/[^"']+\.(?:js|css)/i.test(html), "页面含远程脚本或样式");
   assert(html.includes("[hidden] { display: none !important; }"), "缺少 hidden 样式修复");
   assert(html.includes("@media (prefers-reduced-motion: reduce)"), "缺少减少动态效果支持");
-  assert(/href="index\.html">奇门<\/a>[\s\S]*href="bazi\.html">八字<\/a>[\s\S]*href="liuyao\.html">六爻<\/a>[\s\S]*href="ziwei\.html" aria-current="page">紫微<\/a>[\s\S]*href="daily\.html">日运<\/a>/.test(html), "紫微页面缺少统一五模块导航");
+  require('./check-module-nav.cjs')(html, 'ziwei.html');
   assert(html.includes('src="deepseek-client.js?v=20260817.1"') && pageSource.includes("window.DeepSeekClient.requestFinal"), "紫微 AI 未使用共享最终回答兜底");
   assert(pageSource.includes("const AI_MODEL = window.DeepSeekClient.MODEL"), "紫微 AI 模型未使用共享配置");
   assert(pageSource.includes('const STORAGE_KEY = "ziwei_records_v1"'), "记录存储键错误");

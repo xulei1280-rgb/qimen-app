@@ -31,9 +31,6 @@ button{cursor:pointer}
 .masthead{text-align:center;margin-bottom:22px}
 .masthead h1{font-size:clamp(32px,6vw,58px);letter-spacing:.16em;margin:8px 0 2px;font-weight:800}
 .masthead .sub{color:var(--muted);letter-spacing:.2em;font-size:13px}
-.module-nav{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:18px}
-.module-nav a{color:#5e4329;text-decoration:none;border:1px solid var(--line);background:rgba(255,250,240,.76);border-radius:999px;padding:9px 16px;font-weight:700;min-height:44px;display:inline-flex;align-items:center}
-.module-nav a[aria-current="page"]{background:var(--ink);color:var(--paper-light);border-color:var(--ink)}
 .home-tabs{display:flex;justify-content:center;gap:8px;margin-bottom:18px}
 .home-tabs button{border:1px solid var(--line);background:var(--paper-light);color:#5e4329;border-radius:999px;padding:8px 16px;min-height:44px;font-weight:700}
 .home-tabs button.active{background:var(--cinnabar);color:#fff;border-color:var(--cinnabar)}
@@ -108,7 +105,7 @@ textarea{resize:vertical;line-height:1.65}.hint{font-size:12px;color:var(--muted
   .shell{width:min(100% - 16px,1180px);padding-top:18px}.card{padding:14px}.form-grid{grid-template-columns:1fr}.field.full{grid-column:auto}.cast-methods{grid-template-columns:repeat(2,minmax(0,1fr))}.cast-methods button:nth-child(3){grid-column:1/-1}.manual-grid{grid-template-columns:1fr 1fr}
   .summary{grid-template-columns:1fr 38px 1fr}.gua-name{font-size:17px}.gua-symbol{font-size:34px}
   .plate{overflow-x:auto}.research-grid,.review-grid,.kernel-grid{grid-template-columns:1fr}.research-grid .full,.review-grid .full{grid-column:auto}.plate-tools{align-items:flex-start}.focus-switch{width:100%}.focus-switch button{flex:1}.plate-actions{width:100%}.plate-actions button{flex:1}.reading-path{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:3px}.reading-path li{flex:0 0 150px;scroll-snap-align:start}.relation-map{padding:8px}.relation-legend{justify-content:flex-start;padding:0 6px}.relation-orbit-scroll{scroll-snap-type:x proximity}.relation-orbit{min-width:720px;scroll-snap-align:center}.relation-orbit-canvas{min-height:557px}.orbit-mobile-hint{display:block}
-  .history-tools{grid-template-columns:1fr 1fr}.history-tools input{grid-column:1/-1}.history-filter-grid{grid-template-columns:1fr 1fr}.history-item{grid-template-columns:1fr}.history-actions{justify-content:flex-end}.module-nav a{flex:1;justify-content:center}
+  .history-tools{grid-template-columns:1fr 1fr}.history-tools input{grid-column:1/-1}.history-filter-grid{grid-template-columns:1fr 1fr}.history-item{grid-template-columns:1fr}.history-actions{justify-content:flex-end}
 }
 @media(max-width:900px) and (orientation:portrait){
   .plate{overflow-x:auto}.plate-head,.line-row{min-width:690px}
@@ -119,8 +116,10 @@ textarea{resize:vertical;line-height:1.65}.hint{font-size:12px;color:var(--muted
   body{background:#fff}.shell{width:100%;padding:0}.masthead,.home-tabs,#historyHome,.plate-tools,.summary-actions,.research-actions,.ai-actions,.review-actions{display:none!important}.grid,.grid.has-plate{display:block}.card{box-shadow:none;border:0;background:#fff;padding:0}#questionCard{margin-bottom:18px}.question-details{display:none}.plate{overflow:visible}.plate-head,.line-row,.standard .plate-head,.standard .line-row{min-width:0;grid-template-columns:50px minmax(150px,1.5fr) 82px 46px minmax(135px,1.2fr)}.pro-only{display:none!important}.result-card{animation:none}.ai-turn{break-inside:avoid}.research-box,.ai-box,.review-box{break-inside:avoid}
 }
 </style>
-<link rel="stylesheet" href="liuyao-premium.css?v=20261207.1">
-<link rel="stylesheet" href="record-alpha-index.css?v=20261207.1">
+<link rel="stylesheet" href="liuyao-premium.css?v=20261207.3">
+<link rel="stylesheet" href="record-alpha-index.css?v=20261207.2">
+<link rel="stylesheet" href="module-nav.css?v=20261207.1">
+<script src="module-nav.js?v=20261207.1" defer></script>
 </head>
 <body class="professional">
 <a class="skip" href="#main">跳到主要内容</a>
@@ -160,21 +159,16 @@ textarea{resize:vertical;line-height:1.65}.hint{font-size:12px;color:var(--muted
           <div class="card-title"><div><div class="eyebrow">01 / 问事</div><h2>写清一件事</h2></div></div>
           <fieldset id="castFields" style="border:0;padding:0;margin:0">
             <div class="form-grid">
+              <div class="field"><label for="personName">姓名 / 标记（可选）</label><input id="personName" maxlength="40" placeholder="例如：自己、朋友甲"></div>
+              <div class="field"><label for="gender">求测人性别</label><select id="gender"><option value="男">男</option><option value="女">女</option></select></div>
+              <p id="genderHint" class="field full hint" hidden>感情问题会按“男问妻财，女问官鬼”取用神，请确认性别。</p>
               <div class="field full"><label for="question">本卦只问这一件事</label><textarea id="question" rows="3" maxlength="500" placeholder="例如：未来三个月，我是否适合接受目前这份工作邀请？" oninput="inspectQuestion()"></textarea>
                 <details class="question-helper"><summary>不知道怎么问？</summary><div class="question-helper-body"><p class="hint">选择一个相近模板，再改成你的实际时间、对象和决定。模板不会自动起卦。</p><div id="questionTemplates" class="question-template-list"></div></div></details>
                 <div id="questionGuidance" class="question-guidance" role="status" aria-live="polite" hidden><div id="questionGuidanceText"></div><label id="questionScopeConfirmWrap" class="scope-confirm"><input id="questionScopeConfirm" type="checkbox">我确认仍然只以其中一件具体事情起卦</label></div>
               </div>
-              <div class="field"><label for="questionType">问事类型</label><select id="questionType" onchange="renderQuestionTemplates();syncMoreFields();renderTypeHint()"><option value="career">事业工作</option><option value="wealth">财运交易</option><option value="love">感情关系</option><option value="cooperation">合作谈判</option><option value="travel">出行迁动</option><option value="lost">寻找失物</option><option value="other">其他具体事项</option></select><div id="typeHint" class="type-hint" role="status" aria-live="polite" hidden></div></div>
+              <div class="field"><label for="questionType">问事类型</label><select id="questionType" onchange="renderQuestionTemplates();syncGenderHint();renderTypeHint()"><option value="career">事业工作</option><option value="wealth">财运交易</option><option value="love">感情关系</option><option value="cooperation">合作谈判</option><option value="travel">出行迁动</option><option value="lost">寻找失物</option><option value="other">其他具体事项</option></select><div id="typeHint" class="type-hint" role="status" aria-live="polite" hidden></div></div>
               <div class="field"><label for="castTime">起卦时间（北京时间）</label><div class="time-row"><input id="castTime" type="datetime-local" step="60" oninput="markCastTimeEdited()"><button class="secondary" type="button" onclick="useCurrentTime()" aria-label="使用当前北京时间">现在</button></div></div>
               <div class="field full cast-time-info"><div id="castTimeInfo" class="time-info" aria-live="polite"></div><p id="castTimeHint" class="hint">未手动改时间时，开始摇卦那一刻会自动取当时的北京时间。</p></div>
-              <details class="more-fields field full" id="moreFields">
-                <summary>更多：求测人性别、姓名</summary>
-                <div class="form-grid more-grid">
-                  <div class="field"><label for="gender">求测人性别</label><select id="gender"><option value="男">男</option><option value="女">女</option><option value="不透露">不透露</option></select></div>
-                  <div class="field"><label for="personName">姓名 / 标记（可选）</label><input id="personName" maxlength="40" placeholder="例如：自己、朋友甲"></div>
-                </div>
-                <p id="moreFieldsHint" class="hint">感情问题会按“男问妻财，女问官鬼”取用神，请确认性别。</p>
-              </details>
             </div>
           </fieldset>
           <p class="hint">起卦开始后，问题和占时会锁定。医疗、法律和高风险投资只能作传统象意参考。</p>
@@ -249,14 +243,11 @@ textarea{resize:vertical;line-height:1.65}.hint{font-size:12px;color:var(--muted
     <section id="historyHome" class="history-panel" hidden>
       <article class="card">
         <div class="card-title"><div><div class="eyebrow">卦例留痕</div><h2>复盘记录</h2></div></div>
-        <div class="history-tools">
-          <input id="historySearch" type="search" placeholder="搜索问题、姓名、卦名" oninput="renderHistory()">
+        <div class="history-tools birth-record-toolbar">
+          <input id="historySearch" type="search" aria-label="搜索复盘记录" placeholder="搜索问题、姓名、卦名" oninput="renderHistory()">
           <select id="historyFilter" onchange="renderHistory()" aria-label="复盘状态"><option value="all">全部记录</option><option value="pending">待验证</option><option value="verified">已验证</option></select>
-          <button class="secondary" type="button" onclick="exportRecords()">导出</button>
-          <button class="secondary" type="button" onclick="document.getElementById('recordImport').click()">导入</button>
-          <input id="recordImport" type="file" accept="application/json,.json" hidden onchange="importRecords(this)">
+          <div id="liuyaoRecordSort" class="record-sort-controls" role="group" aria-label="记录排序"></div>
         </div>
-        <div id="liuyaoRecordSort" class="record-sort-controls" role="group" aria-label="记录排序"></div>
         <details class="history-advanced">
           <summary>高级筛选</summary>
           <div class="history-filter-grid">
@@ -270,7 +261,7 @@ textarea{resize:vertical;line-height:1.65}.hint{font-size:12px;color:var(--muted
             <div class="history-filter-actions"><button class="secondary" type="button" onclick="resetHistoryFilters()">清除筛选</button></div>
           </div>
         </details>
-        <div class="local-note">记录和 AI 对话只保存在当前浏览器。换设备或清理浏览器前，请先导出备份。</div>
+        <div class="local-note">记录只保存在当前浏览器。</div>
         <div id="historyStatus" class="status" role="status"></div>
         <div id="historyList" class="history-list"></div>
       </article>
@@ -353,9 +344,8 @@ function renderCastTimeInfo(){
     var hint=document.getElementById('castTimeHint');if(hint)hint.textContent=(castTimeEdited?'按指定的起卦时间排盘。':'未手动改时间时，开始摇卦会自动取当时的北京时间。')+' 晚上 23:00 起按次日日辰。';
   }catch(error){box.innerHTML='<span class="tag">'+esc(error.message)+'</span>'}
 }
-function syncMoreFields(){
-  var love=document.getElementById('questionType').value==='love',more=document.getElementById('moreFields'),hint=document.getElementById('moreFieldsHint');
-  if(love&&more)more.open=true;if(hint)hint.hidden=!love;
+function syncGenderHint(){
+  document.getElementById('genderHint').hidden=document.getElementById('questionType').value!=='love';
 }
 function renderQuestionTemplates(){
   var type=document.getElementById('questionType').value,templates=QUESTION_TEMPLATES[type]||QUESTION_TEMPLATES.other;
@@ -385,7 +375,7 @@ function renderTypeHint(){
   if(!hint){box.hidden=true;box.innerHTML='';return}
   box.hidden=false;box.innerHTML='<span>问题像“'+esc(hint.categoryLabel)+'”，与“'+esc(hint.fromLabel)+'”不太一致；起卦后会按问题内容取用神。</span><button type="button" class="type-hint-btn" data-type="'+esc(hint.type)+'" onclick="applyTypeHint(this.dataset.type)">改选“'+esc(hint.typeLabel)+'”</button>'
 }
-function applyTypeHint(type){var select=document.getElementById('questionType');if(!select||select.disabled)return;select.value=type;renderQuestionTemplates();syncMoreFields();renderTypeHint()}
+function applyTypeHint(type){var select=document.getElementById('questionType');if(!select||select.disabled)return;select.value=type;renderQuestionTemplates();syncGenderHint();renderTypeHint()}
 function askerLabel(record){
   var asker=record.asker||{},parts=[asker.mode==='other'?'代录他人卦象':'本人求测'];
   if(asker.name)parts.push(asker.name);if(asker.gender)parts.push(asker.gender);return parts.join(' · ')
@@ -400,13 +390,13 @@ function renderQuestionSummary(){
     '<details class="question-details"><summary>展开问事详情</summary><dl><dt>原始问题</dt><dd>'+nl(currentRecord.question)+'</dd><dt>求测人</dt><dd>'+esc(askerLabel(currentRecord))+'</dd><dt>问事类型</dt><dd>'+esc(TOPIC_LABELS[currentRecord.questionType]||currentRecord.questionType)+'</dd><dt>起卦时间</dt><dd>'+esc(time.replace('T',' '))+' 北京时间</dd><dt>起卦方式</dt><dd>'+esc(source)+'</dd></dl></details>'+
     '<div class="summary-actions"><button class="secondary" type="button" onclick="startNewCast()">重新起卦</button><span id="questionSummaryStatus" class="status" role="status" aria-live="polite">'+(openedFromHistory?'历史快照 · 不重新计算':'已自动保存')+'</span></div>';
 }
-function resetCastView(focusQuestion){
+function resetCastView(focusFirstField){
   aiRequestSeq++;currentRecord=null;currentPlate=null;currentUseGodRelations=null;currentUseGodAssessment=null;openedFromHistory=false;currentPlateFocus='all';stepLines=[];stepMeta=null;lockForm(false);
   document.getElementById('gender').value='男';document.getElementById('personName').value='';document.getElementById('questionType').value='career';document.getElementById('question').value='';document.getElementById('questionGuidance').hidden=true;document.getElementById('questionScopeConfirm').checked=false;renderQuestionTemplates();useCurrentTime();
-  document.getElementById('stepBox').hidden=true;document.getElementById('manualBox').hidden=true;document.getElementById('btnStep').textContent='逐爻摇卦';document.querySelectorAll('#manualGrid select').forEach(function(select){select.value=''});setStatus('castStatus','');stepTosses=[];tossBusy=false;resetCoinStage();syncMoreFields();
+  document.getElementById('stepBox').hidden=true;document.getElementById('manualBox').hidden=true;document.getElementById('btnStep').textContent='逐爻摇卦';document.querySelectorAll('#manualGrid select').forEach(function(select){select.value=''});setStatus('castStatus','');stepTosses=[];tossBusy=false;resetCoinStage();syncGenderHint();
   document.getElementById('resultArea').innerHTML='';document.getElementById('resultArea').hidden=true;document.getElementById('blankPlate').hidden=false;document.getElementById('questionSummary').hidden=true;document.getElementById('questionSummary').innerHTML='';document.getElementById('questionEditor').hidden=false;document.getElementById('castHome').classList.remove('has-plate');
   updateFlow();
-  if(focusQuestion){showHome('cast');document.getElementById('questionCard').scrollIntoView({behavior:'smooth',block:'start'});document.getElementById('question').focus()}
+  if(focusFirstField){showHome('cast');document.getElementById('questionCard').scrollIntoView({behavior:'smooth',block:'start'});document.getElementById('personName').focus({preventScroll:true})}
 }
 function startNewCast(){resetCastView(true)}
 function parseCastTime(value){
@@ -1104,7 +1094,7 @@ function renderHistory(){
 function openRecord(id){
   var record=readRecords('historyStatus').find(function(item){return item.id===id});if(!record)return;if(!validImportedRecord(record)){setStatus('historyStatus','这条历史记录的盘面快照与原始六爻不一致，已拒绝打开',true);return}aiRequestSeq++;currentRecord=normalizeRecord(record);currentPlate=record.plateSnapshot;openedFromHistory=true;currentPlateFocus='all';renderPlate();showHome('cast');document.getElementById('plateCard').scrollIntoView({behavior:'smooth',block:'start'})
 }
-function deleteRecord(id){if(!confirm('删除这条卦例？删除后只能通过之前导出的备份恢复。'))return;var records=readRecords('historyStatus').filter(function(item){return item.id!==id});try{writeRecords(records);if(currentRecord&&currentRecord.id===id)resetCastView(false);renderHistory()}catch(error){setStatus('historyStatus','删除失败：'+error.message,true)}}
+function deleteRecord(id){if(!confirm('删除这条卦例？此操作不可撤销。'))return;var records=readRecords('historyStatus').filter(function(item){return item.id!==id});try{writeRecords(records);if(currentRecord&&currentRecord.id===id)resetCastView(false);renderHistory()}catch(error){setStatus('historyStatus','删除失败：'+error.message,true)}}
 function exportRecords(){
   var records=readRecords('historyStatus');
   if(recordStorageReadError){setStatus('historyStatus',recordStorageMessage+' 无法导出记录列表，请保留浏览器中的原始数据。',true);return}
@@ -1120,7 +1110,7 @@ function importRecords(input){
 }
 
 useCurrentTime();renderManualInputs();renderQuestionTemplates();
-resetCoinStage();syncMoreFields();updateFlow();
+resetCoinStage();syncGenderHint();updateFlow();
 setInterval(function(){if(!castTimeEdited&&!stepMeta&&!document.getElementById('castFields').disabled&&!document.getElementById('questionEditor').hidden)useCurrentTime()},20000);
 window.addEventListener('resize',centerRelationOrbit);
 </script>

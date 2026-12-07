@@ -13,3 +13,41 @@
 .record-alpha-toast{position:fixed;z-index:30;right:52px;top:44%;display:grid;place-items:center;width:52px;height:52px;border-radius:12px;background:#664c2a;color:#fffdf8;font-size:24px;pointer-events:none}
 .record-alpha-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .record-source-badge{display:inline-block;margin-inline-start:6px;padding:1px 6px;border:1px solid #dfcfb8;border-radius:5px;color:#795d37;background:#f8f1e4;font-size:12px;font-weight:500}
+
+.birth-record-toolbar:is(.history-toolbar,.record-tools,.history-tools){
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;
+}
+.birth-record-toolbar.history-tools{grid-template-columns:minmax(0,1fr) minmax(100px,140px) auto}
+.birth-record-toolbar input[type=search],.birth-record-toolbar select{box-sizing:border-box;width:100%;min-width:0;height:44px;min-height:44px;grid-column:auto}
+.birth-record-toolbar .record-sort-controls{flex-wrap:nowrap}
+.birth-record-toolbar .record-sort-controls button{min-height:44px;white-space:nowrap}
+.birth-record:is(.history-item,.record-item){
+  display:grid;grid-template-columns:minmax(0,1fr) auto;min-height:56px;padding:0;gap:0;min-width:0;
+}
+.birth-record > .birth-record-main{
+  display:flex;align-items:center;gap:8px;min-width:0;min-height:54px;padding:6px 12px;margin:0;
+  text-align:left;border:0;border-radius:inherit;background:transparent;color:inherit;cursor:pointer;
+  font:inherit;
+}
+.birth-record .birth-record-title,.birth-record .birth-record-meta{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.birth-record .birth-record-title{flex:0 1 auto;font-weight:700}
+.birth-record .birth-record-meta{font-size:12px;color:var(--zw-muted,var(--muted,#657167))}
+.birth-record .record-source-badge{flex:none;margin:0;font-size:11px;white-space:nowrap}
+.birth-record > :is(.history-actions,.record-actions){display:flex;align-items:center;gap:4px;padding-inline-end:7px}
+.birth-record > :is(.history-actions,.record-actions) > button{min-height:44px;padding:4px 7px;white-space:nowrap;font-size:12px}
+.birth-record :is(.birth-record-main,.history-actions button,.record-actions button):focus-visible{outline:2px solid var(--zw-gold,#8c591d);outline-offset:-2px}
+.birth-record-main:hover{background:rgba(138,106,47,.08)}
+.zw .birth-record-main:hover{background:var(--zw-indigo-wash)}
+@media(max-width:600px){
+  .birth-record-toolbar:is(.history-toolbar,.record-tools){grid-template-columns:minmax(0,1fr)}
+  .birth-record-toolbar.history-tools{grid-template-columns:minmax(0,1fr) auto}
+  .birth-record-toolbar.history-tools input[type=search]{grid-column:1/-1}
+  .birth-record-toolbar.history-tools .record-sort-controls{justify-self:end}
+}
+@media(max-width:390px){
+  .birth-record > .birth-record-main{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 4px;padding:6px 8px}
+  .birth-record .birth-record-meta{grid-column:1/-1}
+  .birth-record .record-source-badge{padding:1px 3px}
+  .birth-record > :is(.history-actions,.record-actions){gap:3px;padding-inline-end:4px}
+  .birth-record-toolbar .record-sort-controls button{padding-inline:6px}
+}

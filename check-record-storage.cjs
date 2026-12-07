@@ -100,6 +100,8 @@ async function run() {
                 assert.equal(await page.evaluate(key=>setRecords(key,[]),other),true);
               }
             } else if(mod.page==='liuyao.html') {
+              await page.locator('#tabHistory').click();
+              assert.match(await page.locator('#historyStatus').textContent(),/停止写入.*保护原数据/);
               await page.evaluate(()=>{persistCurrent('questionSummaryStatus');exportRecords()});
               assert.match(await page.locator('#historyStatus').textContent(),/无法导出/);
               await page.evaluate(()=>{try{writeRecords([])}catch(e){}});

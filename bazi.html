@@ -36,7 +36,6 @@ body{
 button,input,select{font:inherit}
 .page{max-width:1020px;margin:0 auto;padding:28px 16px 48px}
 .top{text-align:center;margin-bottom:18px}
-.top-row{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .back{
   display:inline-flex;
   align-items:center;
@@ -668,7 +667,6 @@ body[data-display-mode="professional"] .standard-only{display:none!important}
   .structure-title-row{justify-content:space-between;gap:10px;min-height:44px}
   .structure-title-row .section-title{text-align:left}
   .structure-title-row .display-mode{position:static;width:auto;transform:none}
-  .top-row{align-items:stretch}
   .guide-grid{grid-template-columns:1fr}
 }
 /* 八字页面：纸色底、墨绿操作、按需阅读。 */
@@ -684,10 +682,6 @@ button,.back{transition:background-color 160ms ease,color 160ms ease,border-colo
 button:active:not(:focus-visible){transform:translateY(1px)}
 .page{max-width:1120px;padding:0 36px 64px}
 .top{text-align:left;margin-bottom:var(--space-section)}
-.appbar{display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:88px;border-bottom:1px solid var(--line)}
-.app-brand{display:flex;align-items:center;gap:12px;color:var(--ink);font-weight:700;white-space:nowrap}
-.app-brand svg{width:28px;height:28px;color:var(--gold)}
-.top-row{gap:8px;margin:0}
 .back{border:0;border-radius:6px;background:transparent;color:var(--muted);min-height:44px;padding:0 18px;font-size:14px;font-weight:500}
 .back:hover{background:var(--gold-soft);color:var(--ink)}
 .back[aria-current="page"]{background:var(--black);color:#fff;border-color:transparent}
@@ -879,9 +873,6 @@ body.keyboard-input .result-area,body.keyboard-input .editor-panel{animation:non
 @keyframes bazi-editor-enter{from{opacity:.65;transform:translateY(-3px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:800px){
   .page{padding:0 20px 40px}
-  .appbar{min-height:76px;gap:16px;flex-wrap:wrap;padding:16px 0}
-  .app-brand{font-size:14px}
-  .top-row{gap:4px}
   .back{padding:0 12px}
   .page-intro{padding-top:28px;display:block}
   h1{font-size:34px}
@@ -904,10 +895,6 @@ body.keyboard-input .result-area,body.keyboard-input .editor-panel{animation:non
 @media(max-width:520px){
   .page{padding:0 16px 32px}
   .top{margin-bottom:24px}
-  .appbar{display:block;padding:16px 0 10px}
-  .app-brand{margin-bottom:10px}
-  .top-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
-  .back{padding:0 4px;font-size:13px;min-height:44px}
   .page-intro{padding-top:24px}
   h1{font-size:32px}
   .sub{font-size:13px}
@@ -974,7 +961,9 @@ body.keyboard-input .result-area,body.keyboard-input .editor-panel{animation:non
 <link rel="stylesheet" href="bazi-premium.css?v=20261122.1">
 <link rel="stylesheet" href="birth-date-input.css?v=20261122.2">
 <link rel="stylesheet" href="bazi-visuals.css?v=20261206.1">
-<link rel="stylesheet" href="record-alpha-index.css?v=20261207.1">
+<link rel="stylesheet" href="record-alpha-index.css?v=20261207.2">
+<link rel="stylesheet" href="module-nav.css?v=20261207.1">
+<script src="module-nav.js?v=20261207.1" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#homeTabs">跳到排盘与记录</a>
@@ -1080,20 +1069,17 @@ body.keyboard-input .result-area,body.keyboard-input .editor-panel{animation:non
 
   <section id="historyPanel" class="result-card history-home home-panel" data-home-panel="history">
     <div class="section-title">已存记录</div>
-    <div class="history-toolbar">
-      <input id="baziHistorySearch" type="search" placeholder="搜索姓名、标题、四柱、地点" oninput="renderHistory()">
+    <div class="history-toolbar birth-record-toolbar">
+      <input id="baziHistorySearch" type="search" aria-label="搜索已存记录" placeholder="搜索姓名、标题、四柱、地点" oninput="renderHistory()">
       <div id="baziHistorySort" class="record-sort-controls" role="group" aria-label="记录排序"></div>
-      <button type="button" onclick="exportBaziRecords()">导出</button>
-      <button type="button" onclick="document.getElementById('baziRecordImport').click()">导入</button>
-      <input id="baziRecordImport" type="file" accept="application/json,.json" hidden onchange="importBaziRecords(this)">
     </div>
     <div id="baziHistoryStatus" class="history-status" role="status"></div>
-    <div class="local-note">记录只保存在当前浏览器；换手机或清理浏览器前，请先导出备份。</div>
-    <div id="historyList" class="history-list"></div>
+    <div class="local-note">记录只保存在当前浏览器。</div>
+    <div id="historyList" class="history-list" tabindex="-1" aria-label="八字已存记录列表"></div>
   </section>
 
   <section id="resultArea" class="result-area" aria-label="命盘结果" tabindex="-1" hidden></section>
-  <footer class="page-footer"><span>四柱排盘 · 格局喜用 · 大运流年</span><span>记录保存在当前浏览器，可在「保存记录」中导出。</span></footer>
+  <footer class="page-footer"><span>四柱排盘 · 格局喜用 · 大运流年</span><span>记录只保存在当前浏览器。</span></footer>
 </main>
 
 <script src="vendor/iztro/2.5.8/iztro.min.js"></script>
@@ -4774,7 +4760,7 @@ function setBaziRecords(items){
     localStorage.setItem(BAZI_RECORDS,JSON.stringify(items));
     return true;
   }catch(e){
-    showBaziRecordStatus('保存失败：浏览器本地空间不足，请先导出备份。',true);
+    showBaziRecordStatus('保存失败：浏览器本地空间不足，请保留原始数据。',true);
     return false;
   }
 }
@@ -4835,7 +4821,7 @@ function finishBaziRecordMigration(event){
   if(event.origin!=='http://127.0.0.1:8082'||!event.data||event.data.type!=='bazi-records-migrate-complete')return;
   clearInterval(baziMigrationTimer);
   var button=document.getElementById('migrateBaziRecords');
-  if(!event.data.ok){if(button){button.disabled=false;button.textContent='重新迁移保存记录'}alert('迁移未写入，请先导出旧地址记录后再重试。');return}
+  if(!event.data.ok){if(button){button.disabled=false;button.textContent='重新迁移保存记录'}alert('迁移未写入，请保留旧地址的记录后再重试。');return}
   if(button){button.disabled=true;button.textContent='已迁移 '+event.data.added+' 条'}
   alert('迁移完成：新增 '+event.data.added+' 条，当前共 '+event.data.total+' 条。请在 8082 页面核对后再清理旧地址。');
 }
@@ -4875,7 +4861,7 @@ function saveBaziRecord(updateOnly){
   }
   baziRecordSaveFailed=true;
   updateBaziSaveButton();
-  alert((baziRecordStorageError||'保存失败，请检查浏览器存储空间或权限。')+'当前命盘和问答仍保留在页面，可重试保存或导出备份。');
+  alert((baziRecordStorageError||'保存失败，请检查浏览器存储空间或权限。')+'当前命盘和问答仍保留在页面，可重试保存或导出报告。');
   return false;
 }
 var baziRecordIndex;
@@ -4901,15 +4887,18 @@ function renderHistory(){
   items=items.filter(function(row){return !q||row.hay.toLowerCase().includes(q)});
   showBaziRecordStatus(ownError|| (q?'找到 '+items.length+' 条，共 '+total+' 条':'共 '+total+' 条'),Boolean(ownError));
   function rowMarkup(row){
-    if(row.profile)return '<div class="history-item"><span>'+esc(row.name||'未命名')+
-      '<span class="record-source-badge">来自紫微</span><small> '+esc(SharedBirthProfiles.civilText(row.profile))+'</small></span>'+
-      '<button type="button" data-bazi-record-action="bring" data-record-id="'+esc(row.profile.sourceId)+'">带入</button></div>';
-    var x=row.item,id=esc(String(x.id));
-    return '<div class="history-item">'+
-      '<button type="button" class="history-main" data-bazi-record-action="open" data-record-id="'+id+'"><span>'+esc(x.name)+'</span> <em>'+esc(x.updatedAt||x.createdAt)+'</em></button>'+
+    if(row.profile){
+      var name=row.name||'未命名',source='来自紫微'+(row.profile.timeUnknown?' · 缺少时辰':''),details=SharedBirthProfiles.civilText(row.profile);
+      if(row.profile.timeUnknown)details=details.replace(/ · 缺少时辰$/,'');
+      return '<div class="history-item birth-record"><button type="button" class="history-main birth-record-main" data-bazi-record-action="bring" data-record-id="'+esc(row.profile.sourceId)+'" aria-label="'+esc('带入 '+name+'，'+source+'，'+details)+'">'+
+        '<span class="birth-record-title">'+esc(name)+'</span><span class="record-source-badge">'+esc(source)+'</span><span class="birth-record-meta">'+esc(details)+'</span></button></div>';
+    }
+    var x=row.item,id=esc(String(x.id)),title=x.name||'未命名',updated=x.updatedAt||x.createdAt||'',unknown=x.bazi?.time?.timeUnknown;
+    return '<div class="history-item birth-record">'+
+      '<button type="button" class="history-main birth-record-main" data-bazi-record-action="open" data-record-id="'+id+'" aria-label="'+esc('打开 '+title+(unknown?'，缺少时辰':'')+(updated?'，'+updated:''))+'"><span class="birth-record-title">'+esc(title)+'</span>'+(unknown?'<span class="record-source-badge">缺少时辰</span>':'')+'<span class="birth-record-meta">'+esc(updated)+'</span></button>'+
       '<div class="history-actions">'+
-      '<button type="button" data-bazi-record-action="rename" data-record-id="'+id+'">改名</button>'+
-      '<button type="button" data-bazi-record-action="delete" data-record-id="'+id+'">删除</button>'+
+      '<button type="button" aria-label="'+esc('改名 '+title)+'" data-bazi-record-action="rename" data-record-id="'+id+'">改名</button>'+
+      '<button type="button" aria-label="'+esc('删除 '+title)+'" data-bazi-record-action="delete" data-record-id="'+id+'">删除</button>'+
       '</div></div>';
   }
   var empty='<div class="empty">'+(ownError?'本模块记录暂不可用':'暂无符合条件的保存记录')+'</div>';
@@ -4925,7 +4914,13 @@ function renderHistory(){
     if(action==='bring')loadZiweiBirthProfile(id);
     else if(row&&action==='open')loadBaziRecord(row.id);
     else if(row&&action==='rename')editBaziRecord(row.id);
-    else if(row&&action==='delete')deleteBaziRecord(row.id);
+    else if(row&&action==='delete'){
+      var before=Array.from(box.querySelectorAll('.birth-record-main')),index=before.indexOf(button.closest('.birth-record').querySelector('.birth-record-main'));
+      if(deleteBaziRecord(row.id)){
+        var after=box.querySelectorAll('.birth-record-main');
+        (after[Math.min(index,after.length-1)]||box).focus();
+      }else button.focus();
+    }
   };
 }
 function editBaziRecord(id){
@@ -4945,6 +4940,7 @@ function deleteBaziRecord(id){
     if(activeBaziRecordId===id)activeBaziRecordId=null;
     updateBaziSaveButton();
     renderHistory();
+    return true;
   }
 }
 function loadBaziRecord(id){
@@ -4985,7 +4981,7 @@ function importBaziRecords(input){
       var parsed=JSON.parse(reader.result),incoming=Array.isArray(parsed)?parsed:parsed.records;
       if(!Array.isArray(incoming))throw new Error('备份格式不正确');
       var current=getBaziRecords();
-      if(baziRecordStorageError)throw new Error('当前记录格式异常，请先导出原数据再处理');
+      if(baziRecordStorageError)throw new Error('当前记录格式异常，请保留原始数据。');
       var map={};
       current.concat(incoming).forEach(function(item){if(item&&item.id)map[item.id]=item});
       var merged=Object.keys(map).map(function(id){return map[id]}).sort(function(a,b){return recordTimeValue(b)-recordTimeValue(a)});

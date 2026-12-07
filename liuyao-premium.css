@@ -18,13 +18,6 @@ h1,h2,h3,.card-title h2,.card-title h3,.gua-name,.question-clamp,.blank strong,.
 
 /* ---------- 题头（与八字、奇门同构） ---------- */
 .top{text-align:left}
-.appbar{display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:88px}
-.app-brand{display:flex;align-items:center;gap:12px;font-size:15px;white-space:nowrap}
-.app-brand svg{width:28px;height:28px}
-.top .module-nav{display:flex;flex-wrap:wrap;gap:8px;margin:0;justify-content:flex-end}
-.top .module-nav a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;font-size:14px;font-weight:500;text-decoration:none;background:transparent;border:1px solid transparent;color:var(--pm-on-ink-muted);border-radius:999px;transition:background-color .2s,color .2s,border-color .2s}
-.top .module-nav a:hover{background:rgba(242,232,212,.07);color:var(--pm-on-ink)}
-.top .module-nav a[aria-current="page"]{background:linear-gradient(180deg,rgba(220,192,138,.16),rgba(220,192,138,.06));color:#f1dcab;border-color:rgba(220,192,138,.45)}
 .page-intro{padding-top:36px;display:flex;align-items:flex-end;justify-content:space-between;gap:24px}
 .page-intro h1{margin:0}
 .ly-intro-side{display:grid;justify-items:end;gap:10px}
@@ -53,13 +46,7 @@ h1,h2,h3,.card-title h2,.card-title h3,.gua-name,.question-clamp,.blank strong,.
 .field label{color:var(--pm-muted);font-weight:600;letter-spacing:.04em}
 .field input,.field select,.field textarea,.history-tools input,.history-tools select,.review-grid input,.review-grid select,.review-grid textarea,.ai-box textarea,.research-grid input,.research-grid select,.research-grid textarea,.manual-grid select,.hex-pick select,.number-row input{border:1px solid var(--pm-line-strong);background:#fffdf9;border-radius:10px;transition:border-color .2s,box-shadow .2s}
 .field input:focus,.field select:focus,.field textarea:focus,.manual-grid select:focus,.hex-pick select:focus,.number-row input:focus{border-color:var(--pm-gold)!important;box-shadow:0 0 0 3px rgba(176,138,70,.16)}
-.question-helper,.more-fields{border:1px solid var(--pm-line);border-radius:12px;background:var(--pm-gold-wash)}
-.more-fields{padding:0 12px}
-.more-fields>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--pm-gold-deep);font-weight:600;list-style:none;gap:8px}
-.more-fields>summary::-webkit-details-marker{display:none}
-.more-fields>summary::before{content:"";width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .25s var(--pm-ease)}
-.more-fields[open]>summary::before{transform:rotate(45deg)}
-.more-grid{padding:0 0 10px}
+.question-helper{border:1px solid var(--pm-line);border-radius:12px;background:var(--pm-gold-wash)}
 .time-info{display:flex;gap:6px;flex-wrap:wrap}
 .time-info .tag{background:#fffaf0;border-color:var(--pm-line-strong);font-family:var(--pm-serif)}
 .cast-time-info .hint{margin-top:4px}
@@ -188,17 +175,11 @@ h1,h2,h3,.card-title h2,.card-title h3,.gua-name,.question-clamp,.blank strong,.
 /* ---------- 响应式 ---------- */
 @media(max-width:999px){.coin-stage{grid-template-columns:1fr}.hex-build{border-left:0;border-top:1px solid rgba(220,192,138,.18);padding-top:14px}}
 @media(max-width:900px){
-  .appbar{min-height:76px;gap:16px;flex-wrap:wrap;padding:16px 0}
   .page-intro{padding-top:26px}
-  .top .module-nav a{padding:0 12px}
 }
 @media(max-width:620px){
   .pm-hero-ring{left:-10px;right:-10px}
   .shell{width:calc(100% - 20px)}
-  .appbar{display:block;padding:16px 0 10px}
-  .app-brand{margin-bottom:10px}
-  .top .module-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
-  .top .module-nav a{padding:0 4px;font-size:13px;border-radius:10px}
   .page-intro{display:block;padding-top:20px}
   .ly-intro-side{justify-items:stretch;margin-top:16px}
   .top .home-tabs{display:grid;grid-template-columns:1fr 1fr}
@@ -418,4 +399,3 @@ h1,h2,h3,.card-title h2,.card-title h3,.gua-name,.question-clamp,.blank strong,.
 .ly-inline-term{display:inline;padding:0 1px;border:0;border-bottom:1px dotted currentColor;background:transparent;color:inherit;font:inherit;cursor:help}
 .ly-inline-term:focus-visible{outline:2px solid #8c591d;outline-offset:2px}
 .ly-verdict-reassure{margin:10px 0 0;padding:7px 10px;border-left:2px solid #d2b986;background:#f9f1e3;color:#6d543b;font-size:13px;line-height:1.55}
-#liuyaoRecordSort{margin-top:8px}

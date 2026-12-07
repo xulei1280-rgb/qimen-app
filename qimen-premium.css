@@ -41,11 +41,6 @@ button{cursor:pointer}
 .page{max-width:1360px;margin:0 auto;padding:0 32px 64px}
 .qm-page .pm-hero-ring{left:-32px;right:-32px}
 .top{text-align:left}
-.appbar{display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:88px}
-.app-brand{display:flex;align-items:center;gap:12px;font-size:15px;white-space:nowrap}
-.app-brand svg{width:28px;height:28px}
-.top-row{display:flex;flex-wrap:wrap;gap:8px}
-.back{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;font-size:14px;font-weight:500;text-decoration:none;transition:background-color .2s,color .2s,border-color .2s}
 .page-intro{padding-top:36px;display:flex;align-items:flex-end;justify-content:space-between;gap:24px}
 
 /* ---------- 三栏布局：起盘 | 九宫盘 | 盘面信息 ---------- */
@@ -550,10 +545,6 @@ input[type=checkbox]{accent-color:var(--pm-gold-deep);width:16px;height:16px}
   .qm-page .pm-hero-ring{left:-20px;right:-20px}
   .qm-layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"setup" "plate" "ask" "info" "side";grid-template-rows:none;gap:18px}
   .side-panel{position:relative;top:auto;max-height:none}
-  .appbar{min-height:76px;gap:16px;flex-wrap:wrap;padding:16px 0}
-  .app-brand{font-size:14px}
-  .top-row{gap:4px}
-  .back{padding:0 12px}
   .page-intro{padding-top:28px}
 }
 @media (max-width:760px){
@@ -564,10 +555,6 @@ input[type=checkbox]{accent-color:var(--pm-gold-deep);width:16px;height:16px}
 @media (max-width:520px){
   .page{padding:0 12px 32px}
   .qm-page .pm-hero-ring{left:-12px;right:-12px}
-  .appbar{display:block;padding:16px 0 10px}
-  .app-brand{margin-bottom:10px}
-  .top-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
-  .back{padding:0 4px;font-size:13px}
   .page-intro{padding-top:22px}
   .qm-card{padding:16px 14px 18px;border-radius:14px}
   .info-panel{padding:16px 14px;border-radius:14px}
