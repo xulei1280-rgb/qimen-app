@@ -21,6 +21,7 @@
   var calInk=UI.tabInk('.cal-tabs','.cal-tab.active');
   function placeInks(){sideInk.place();calInk.place()}
   function placeInksInstant(){sideInk.instant();calInk.instant()}
+  window.syncQimenCalendarInk=function(){calInk.place();raf(calInk.place)};
 
   /* 洛书顺序：一白坎起，依次 1→9 入场 */
   var LUOSHU=[1,2,3,4,5,6,7,8,9];
@@ -153,11 +154,16 @@
       window.selectPalace._pm=true;
     }
     if(typeof window.doPaiPan==='function'&&!window.doPaiPan._pm){
-      var origPai=window.doPaiPan;
+      var origPai=window.doPaiPan,castScrollTimer=null;
+      window.cancelQimenCastScroll=function(){clearTimeout(castScrollTimer);castScrollTimer=null};
       window.doPaiPan=function(){
-        closeSheet(false);
+        window.cancelQimenCastScroll();
+        var previous=window.plateData;
         var r=origPai.apply(this,arguments);
-        if(isCompact()&&window.plateData)setTimeout(function(){scrollToEl($('qmPlate'))},60);
+        if(r===true&&window.plateData&&window.plateData!==previous){
+          closeSheet(false);
+          if(isCompact())castScrollTimer=setTimeout(function(){castScrollTimer=null;scrollToEl($('qmPlate'))},60);
+        }
         return r;
       };
       window.doPaiPan._pm=true;
@@ -166,11 +172,6 @@
       var origTab=window.setSideTab;
       window.setSideTab=function(){var r=origTab.apply(this,arguments);placeInks();raf(placeInks);return r};
       window.setSideTab._pm=true;
-    }
-    if(typeof window.switchCal==='function'&&!window.switchCal._pm){
-      var origCal=window.switchCal;
-      window.switchCal=function(){var r=origCal.apply(this,arguments);placeInks();raf(placeInks);return r};
-      window.switchCal._pm=true;
     }
   }
 

@@ -584,6 +584,187 @@ async function qimenSolarFlow(page,width) {
   await capture(page.locator('.solar-bar'),'qimen-solar-'+width);
 }
 
+function qimenClock(year,month,day,hour=0,minute=0){return {year,month,day,hour,minute}}
+
+async function qimenLunarFlow(browser) {
+  for(const width of [1440,768,390,320]){
+    const ctx=await browser.newContext({viewport:{width,height:900},timezoneId:'Asia/Shanghai',reducedMotion:'reduce',hasTouch:width<800,isMobile:width<800});
+    try{
+      const page=await ctx.newPage(),errors=[];
+      page.setDefaultTimeout(8500);
+      page.on('pageerror',error=>errors.push(error.message));
+      await ctx.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
+      await ctx.grantPermissions(['clipboard-read','clipboard-write'],{origin:new URL(url('index.html')).origin});
+      await page.goto(url('index.html'));
+      const solar=page.locator('#tabSolar'),lunar=page.locator('#tabLunar'),leap=page.locator('#qimenLunarLeap');
+      const error=page.locator('#qimenCalError'),preview=page.locator('#qimenLunarSolarPreview'),year=page.locator('#year');
+      const current=()=>page.evaluate(()=>getTimeInput());
+      const initial=qimenClock(2025,7,27,9,30);
+      const setSolar=t=>page.evaluate(t=>setQimenCalendar('solar',t),t);
+      const cast=page.locator('#qimenCast'),nowCast=page.locator('#qimenCastNow');
+      const date=page.locator('#day'),month=page.locator('#month');
+      const optionCount=()=>date.locator('option').count();
+      const inkAligned=()=>page.locator('.cal-tabs').evaluate(tabs=>{
+        const active=tabs.querySelector('[aria-pressed=true]').getBoundingClientRect();
+        const ink=tabs.querySelector('.pm-tab-ink').getBoundingClientRect();
+        return ['x','y','width','height'].every(key=>Math.abs(active[key]-ink[key])<=1);
+      });
+      await setSolar(initial);
+      await solar.focus();
+      await page.keyboard.press('Tab');
+      assert(await lunar.evaluate(node=>node===document.activeElement));
+      await page.keyboard.press('Space');
+      await paint(page);
+      assert(await inkAligned());
+      assert.deepEqual(await current(),initial);
+      assert.equal(await lunar.getAttribute('aria-pressed'),'true');
+      assert(await leap.isChecked());assert.equal(await optionCount(),29);
+      assert.match(await preview.textContent(),/2025-07-27/);
+      await leap.uncheck();assert.equal(await optionCount(),30);
+      await date.selectOption('30');await leap.check();
+      assert.equal(await date.inputValue(),'29');assert.match(await preview.textContent(),/2025-08-22/);
+      await month.selectOption('12');
+      assert(await leap.isDisabled());assert.equal(await leap.isChecked(),false);
+      const textFit=await page.locator('.qm-date-grid').evaluate(grid=>{
+        const font=document.createElement('canvas').getContext('2d');
+        return ['month','day'].every(id=>{
+          const select=grid.querySelector('#'+id),css=getComputedStyle(select);
+          const unit=select.previousElementSibling;
+          font.font=css.fontSize+' '+css.fontFamily;
+          const labels=id==='month'?['正月','腊月']:['初一','廿九','三十'];
+          return getComputedStyle(unit).visibility==='hidden'&&
+            Math.max(...labels.map(label=>font.measureText(label).width))<=select.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight);
+        });
+      });
+      assert(textFit,`Qimen lunar glyph fit ${width}`);
+      await fits(page,'Qimen lunar '+width);
+      await capture(page.locator('#qmSetup .time-bar'),'qimen-lunar-fields-'+width);
+      await solar.focus();await page.keyboard.press('Enter');await paint(page);assert(await inkAligned());
+      await setSolar(initial);await lunar.click();
+      await page.locator('#question').fill('冻结的问事文案');
+      await cast.click();
+      if(width<1100)await page.waitForTimeout(120);
+      const freshness=page.locator('#plateFreshness'),copy=page.locator('#btnCopy');
+      await hidden(freshness);
+      assert.match(await page.locator('#sideContent').textContent(),/农历输入.*2025年闰六月初三 09:30.*对应公历（起盘用时）.*2025-07-27 09:30.*四柱干支/s);
+      await page.locator('#questionType').selectOption('career');
+      assert.match(await page.locator('#infoPanel').textContent(),/农历输入.*对应公历（起盘用时）/s);
+      const aiSequence=await page.evaluate(()=>qimenAiRequestSeq);
+      await solar.click();await hidden(freshness);assert(await copy.isEnabled());
+      await lunar.click();await hidden(freshness);assert(await copy.isEnabled());
+      assert.equal(await page.evaluate(()=>qimenAiRequestSeq),aiSequence);
+      if(width===1440){
+        await page.locator('#question').fill('后来编辑的文案');
+        await copy.click();
+        await copy.filter({hasText:'已复制'}).waitFor();
+        const text=(await page.evaluate(()=>navigator.clipboard.readText())).replace(/\r\n/g,'\n');
+        assert.match(text,/排盘\n农历输入：2025年闰六月初三 09:30\n对应公历（起盘用时）：2025-07-27 09:30\n四柱干支/);
+        assert.match(text,/\n问题：冻结的问事文案/);
+        assert.doesNotMatch(text,/\\n|后来编辑的文案/);
+        await capture(page.locator('#infoPanel'),'qimen-lunar-summary-1440');
+      }
+      await date.selectOption('4');await visible(freshness);assert(await copy.isDisabled());
+      await year.fill('');assert.equal(await preview.textContent(),'');
+      await cast.click();assert.match(await error.textContent(),/农历年份/);
+      assert(await year.evaluate(node=>node===document.activeElement));
+      assert.equal(await page.evaluate(()=>currentPlateInputFingerprint()),null);
+      assert.deepEqual(errors,[]);
+      console.log(`PASS Edge ${width} 奇门农历字号、闰月与大小月、键盘滑块及盘面指纹`);
+    }finally{await ctx.close()}
+  }
+}
+
+async function qimenLunarBoundaries(browser) {
+  const ctx=await browser.newContext({viewport:{width:320,height:900},timezoneId:'Asia/Shanghai',reducedMotion:'reduce',hasTouch:true,isMobile:true});
+  try{
+    const page=await ctx.newPage(),errors=[];
+    page.setDefaultTimeout(8500);page.on('pageerror',e=>errors.push(e.message));
+    await ctx.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
+    await page.goto(url('index.html'));
+    const choose=async t=>{
+      await page.evaluate(t=>setQimenCalendar('solar',t),t);
+      await page.locator('#tabLunar').click();
+    };
+    const current=()=>page.evaluate(()=>getTimeInput());
+    const year=page.locator('#year'),error=page.locator('#qimenCalError');
+    const lunar=page.locator('#tabLunar'),leap=page.locator('#qimenLunarLeap');
+    const advance=page.getByRole('button',{name:'时辰 →',exact:true});
+    const retreat=page.getByRole('button',{name:'← 时辰',exact:true});
+    for(const [start,target,isLeap] of [[qimenClock(2025,7,24,23,30),qimenClock(2025,7,25,1,30),true],
+      [qimenClock(2025,8,22,23,30),qimenClock(2025,8,23,1,30),false],
+      [qimenClock(2026,2,16,23,30),qimenClock(2026,2,17,1,30),false]]){
+      await choose(start);await advance.click();assert.deepEqual(await current(),target);
+      assert.equal(await leap.isChecked(),isLeap);
+      await retreat.click();assert.deepEqual(await current(),start);
+    }
+    for(const [input,button,lunarYear] of [[qimenClock(1900,1,31),retreat,'1900'],[qimenClock(2100,2,8,23),advance,'2099']]){
+      await choose(input);assert.equal(await year.inputValue(),lunarYear);
+      await button.click();assert.deepEqual(await current(),input);assert.match(await error.textContent(),/切换公历/);
+    }
+    for(const input of [qimenClock(1900,1,30),qimenClock(2100,2,9)]){
+      await choose(input);assert.equal(await lunar.getAttribute('aria-pressed'),'false');
+      assert.match(await error.textContent(),/1900-01-31 至 2100-02-08/);assert.deepEqual(await current(),input);
+      assert.equal(await page.evaluate(()=>doPaiPan({skipRecord:true})),true);
+    }
+    const sample=qimenClock(2025,7,27,9,30);
+    await choose(sample);await year.fill('');
+    await page.clock.setFixedTime(new Date('2025-07-27T01:30:00Z'));
+    await page.getByRole('button',{name:'当前时间',exact:true}).click();
+    assert.deepEqual(await current(),sample);assert(await leap.isChecked());
+    await year.fill('');await page.locator('#qimenCastNow').click();
+    assert.deepEqual(await page.evaluate(()=>plateData.inputTime),sample);
+    assert.equal(await page.evaluate(()=>plateData.currentCal),'lunar');
+    await page.clock.setFixedTime(new Date('2100-02-09T01:30:00Z'));
+    await page.getByRole('button',{name:'当前时间',exact:true}).click();
+    assert.equal(await lunar.getAttribute('aria-pressed'),'false');assert.match(await error.textContent(),/已切回公历/);
+    await choose(qimenClock(2025,7,25,0,30));
+    await page.locator('#useTrueSolar').check();
+    await page.evaluate(()=>setQimenLocation({name:'云南省 昆明市',lng:102.7183,lat:25.0389}));
+    assert.match(await page.locator('#solarPreview').textContent(),/2025-07-24 23:/);
+    await page.locator('#qimenCast').click();
+    assert.equal(await leap.isChecked(),true);
+    assert.match(await page.locator('#infoPanel').textContent(),/对应公历：2025-07-25 00:30.*起盘用时：2025-07-24 23:/s);
+    const corrected=await page.evaluate(()=>plateData.solarTime);
+    assert.equal(corrected.day,24);
+    await choose(qimenClock(2100,2,8,23,50));
+    await page.evaluate(()=>setQimenLocation({name:'东经 135 度联测',lng:135}));
+    await page.locator('#qimenCast').click();
+    assert.equal(await page.evaluate(()=>plateData.solarTime.day),9);
+    assert.equal(await page.evaluate(()=>plateData.currentCal),'lunar');
+    await page.waitForTimeout(140);
+
+    const guarded=await page.evaluate(async()=>{
+      const calls=[],real=Element.prototype.scrollIntoView,oldEngine=paiPan;
+      Element.prototype.scrollIntoView=function(...args){calls.push(this.id);return real.apply(this,args)};
+      let engineCalls=0;
+      paiPan=function(...args){engineCalls++;return oldEngine.apply(this,args)};
+      try{
+        const ok=doPaiPan({skipRecord:true});
+        const previous=plateData,raw=localStorage.getItem(AUTO_HISTORY_STORAGE);
+        aiHistory.push({q:'隔离旧回答',a:'保留内容'});
+        const history=aiHistory;
+        document.getElementById('year').value='';
+        const blocked=requestQimenCast(false);
+        const direct=doPaiPan();
+        await new Promise(resolve=>setTimeout(resolve,180));
+        return {ok,blocked,direct,engineCalls,calls,active:document.activeElement.id,
+          unchanged:plateData===previous&&localStorage.getItem(AUTO_HISTORY_STORAGE)===raw&&history===aiHistory&&aiHistory.length===1};
+      }finally{Element.prototype.scrollIntoView=real;paiPan=oldEngine}
+    });
+    assert(guarded.ok && guarded.blocked===false && guarded.direct===false && guarded.engineCalls===1 && guarded.unchanged);
+    assert.equal(guarded.active,'year');assert(!guarded.calls.includes('qmPlate'));
+    assert.equal(await page.locator('#solarPreview').textContent(),'');
+    assert.deepEqual(errors,[]);
+    await page.route('**/vendor/iztro/2.5.8/iztro.min.js',r=>r.abort());
+    await page.reload();
+    await page.evaluate(()=>{document.getElementById('useTrueSolar').checked=false});
+    await page.evaluate(t=>setQimenCalendar('solar',t),sample);
+    await lunar.click();assert.match(await error.textContent(),/农历换算暂不可用/);
+    assert.equal(await page.evaluate(()=>doPaiPan({skipRecord:true})),true);
+    console.log('PASS Edge 奇门农历上下限、跨闰月与春节、固定时钟、真太阳时跨日、旧盘失败不滚与离线降级');
+  }finally{await ctx.close()}
+}
+
 async function liuyaoFlow(context,page,width) {
   await page.goto(url('liuyao.html'));
   assert.equal(await page.locator('#dayBoundary, #askerMode').count(),0);
@@ -927,6 +1108,8 @@ async function run() {
       } finally { await context.close(); }
     }
     await ziweiRefinement(browser);
+    await qimenLunarFlow(browser);
+    await qimenLunarBoundaries(browser);
     await ziweiTouchZoom(browser);
     await navigationAlignment();
     await recordRefinement(browser);

@@ -67,6 +67,79 @@ const modules = [
     await p.locator('#birthForm button[type="submit"]').click();
   }},
 ];
+
+async function checkQimenLunarStorage(browser) {
+  const context=await browser.newContext({timezoneId:'Asia/Shanghai'});
+  try {
+    const page=await context.newPage();
+    await context.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
+    await page.goto(url('index.html'));
+    const expected={year:2025,month:6,day:3,isLeap:true,hour:9,minute:30};
+    const auto='qimen_auto_history',saved='qimen_history';
+    await page.evaluate(t=>setQimenCalendar('lunar',t),expected);
+    assert.equal(await page.evaluate(()=>doPaiPan()),true);
+    page.once('dialog',dialog=>dialog.accept('闰六月记录核验'));
+    await page.locator('#btnSave').click();
+    const read=key=>page.evaluate(key=>localStorage.getItem(key),key);
+    const autoRaw=await read(auto),savedRaw=await read(saved);
+    for(const raw of [autoRaw,savedRaw]){
+      const record=JSON.parse(raw)[0];
+      assert.equal(record.currentCal,'lunar');
+      assert.deepEqual(record.data.lunarInput,expected);
+      assert.deepEqual(record.data.inputTime,{year:2025,month:7,day:27,hour:9,minute:30});
+    }
+    await page.reload();
+    for(const [kind,raw] of [['auto',autoRaw],['saved',savedRaw]]){
+      const id=JSON.parse(raw)[0].id;
+      await page.evaluate(({id,kind})=>loadHistory(id,kind),{id,kind});
+      assert.equal(await page.locator('#tabLunar').getAttribute('aria-pressed'),'true');
+      assert(await page.locator('#qimenLunarLeap').isChecked());
+      assert(await page.locator('#plateFreshness').evaluate(node=>node.hidden));
+      assert.equal(await page.evaluate(()=>currentPlateInputFingerprint()===plateInputFingerprint),true);
+    }
+    assert.equal(await read(auto),autoRaw);assert.equal(await read(saved),savedRaw);
+    await page.locator('#year').fill('');
+    assert.equal(await page.evaluate(()=>doPaiPan()),false);
+    assert.equal(await read(auto),autoRaw);assert.equal(await read(saved),savedRaw);
+
+    await page.evaluate(({auto,raw})=>{
+      const [source]=JSON.parse(raw);
+      const old=(id,calendar,revise)=>{
+        const item=JSON.parse(JSON.stringify(source));item.id=id;
+        item.currentCal=item.data.currentCal=calendar;
+        revise(item.data);return item;
+      };
+      const rows=[old(101,'solar',data=>{delete data.inputTime;delete data.lunarInput}),
+        old(102,'lunar',data=>{delete data.lunarInput}),
+        old(103,'lunar',data=>{delete data.inputTime;data.trueSolar={enabled:true,longitude:102.7183,correction:-69,location:{name:'昆明',lng:102.7183}}}),
+        old(104,'lunar',data=>{data.lunarInput.day=4})];
+      localStorage.setItem(auto,JSON.stringify(rows));
+    },{auto,raw:autoRaw});
+    const legacyRaw=await read(auto);
+    for(const [id,mode] of [[101,'solar'],[102,'lunar'],[103,'solar'],[104,'lunar']]){
+      await page.evaluate(id=>loadHistory(id,'auto'),id);
+      assert.equal(await page.evaluate(()=>currentCal),mode);
+      assert.equal(await page.evaluate(()=>currentPlateInputFingerprint()===plateInputFingerprint),true);
+      if(mode==='lunar')assert.deepEqual(await page.evaluate(()=>plateData.lunarInput),expected);
+      if(id===103){
+        assert.deepEqual(await page.evaluate(()=>qimenTimeRows(plateData).map(row=>row[0])),['起盘用时','真太阳时']);
+        assert.match(await page.locator('#solarPreview').textContent(),/仅保存起盘用时/);
+      }
+    }
+    assert.equal(await read(auto),legacyRaw);
+
+    const malformed='[{"id":"leave-unchanged"}]BROKEN';
+    await page.evaluate(({auto,saved,malformed})=>{for(const key of [auto,saved])localStorage.setItem(key,malformed)},{auto,saved,malformed});
+    await page.reload();
+    await page.evaluate(t=>setQimenCalendar('lunar',t),expected);
+    assert.equal(await page.evaluate(()=>doPaiPan()),true);
+    page.once('dialog',dialog=>dialog.accept('不应保存'));
+    await page.locator('#btnSave').click();
+    assert.equal(await read(auto),malformed);assert.equal(await read(saved),malformed);
+    console.log('PASS Qimen lunar automatic/manual storage, old chart restoration, invalid-date zero writes and corrupt raw preservation');
+  } finally { await context.close(); }
+}
+
 async function run() {
   checkProjectionAndSorting();
   const browser = await chromium.launch(launchOptions);
@@ -138,6 +211,7 @@ async function run() {
         assert.equal(await page.evaluate(()=>setRecords(AUTO_HISTORY_STORAGE,[])),true);
       }finally{await context.close()}
     }
+    await checkQimenLunarStorage(browser);
     console.log('PASS record protection: 3 modules × malformed/non-array/missing/empty/valid; normal auto-save, update, refusal, export refusal, Qimen key isolation.');
   } finally {await browser.close()}
 }

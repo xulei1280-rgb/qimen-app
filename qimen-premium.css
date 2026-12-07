@@ -111,12 +111,14 @@ input[type=checkbox]{accent-color:var(--pm-gold-deep);width:16px;height:16px}
 .cal-tabs{position:relative;display:grid;grid-template-columns:1fr 1fr;padding:3px;border-radius:12px;background:rgba(110,84,44,.07);border:1px solid var(--pm-line)}
 .cal-tab{
   position:relative;z-index:1;display:flex;align-items:center;justify-content:center;min-height:36px;
+  appearance:none;border:0;padding:0;background:transparent;
   border-radius:9px;color:var(--pm-muted);font-family:var(--pm-serif);letter-spacing:.24em;cursor:pointer;user-select:none;
   transition:color .3s var(--pm-ease),background-color .3s var(--pm-ease),box-shadow .3s;
 }
 .cal-tab:hover{color:var(--pm-ink)}
 .cal-tab.active{background:linear-gradient(135deg,#29231b,#17140f);color:#f3e2b8;box-shadow:0 8px 18px -12px rgba(20,14,6,.7)}
 .cal-tabs.pm-has-ink .cal-tab.active{background:transparent;box-shadow:none}
+.cal-tab:focus-visible{outline:2px solid var(--pm-gold-deep);outline-offset:-2px}
 .pm-tab-ink{
   position:absolute;top:0;left:0;z-index:0;
   border-radius:9px;
@@ -138,6 +140,20 @@ input[type=checkbox]{accent-color:var(--pm-gold-deep);width:16px;height:16px}
 .qm-time-field>input,.qm-time-field>select{flex:1;box-sizing:border-box;width:0;height:36px;min-height:36px;margin:0;padding:4px 0;border:0;border-radius:4px;background:transparent;background-image:none;box-shadow:none;font-family:var(--pm-sans);font-size:16px;line-height:24px;font-variant-numeric:tabular-nums;text-align:center;text-align-last:center;appearance:none;cursor:pointer}
 .qm-time-field>input{appearance:textfield;cursor:text}
 .qm-time-field>select{position:absolute;inset:0;width:100%;height:100%;padding:0 28px 0 5px}
+.qm-date-grid.is-lunar :is(#month,#day){padding-inline:5px 16px}
+.qm-date-grid.is-lunar .qm-time-field:has(select)>span{visibility:hidden;width:0}
+.qm-lunar-bar{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:4px 8px;min-height:44px;color:var(--pm-muted);font-size:12px}
+.qm-lunar-bar[hidden]{display:none}
+.qm-lunar-bar label{display:flex;align-items:center;gap:4px;min-height:36px;white-space:nowrap;cursor:pointer}
+.qm-lunar-bar label:has(input:disabled){cursor:default}
+.qm-lunar-bar input[type=checkbox]{width:16px;height:16px;min-height:0;margin:0;padding:0;accent-color:var(--pm-gold-deep)}
+#qimenLunarSolarPreview{justify-self:end;color:var(--pm-ink);font-variant-numeric:tabular-nums;min-height:1.4em}
+@media(max-width:520px){
+  .qm-lunar-bar{grid-template-columns:auto minmax(0,1fr)}
+  #qimenLunarSolarPreview{grid-column:1/-1;justify-self:start}
+}
+.qm-calendar-error{font-size:12px;color:var(--pm-cinnabar);line-height:1.5}
+.qm-calendar-error:empty{position:absolute}
 .qm-time-field>input::-webkit-inner-spin-button,.qm-time-field>input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .qm-shift{display:grid;grid-template-columns:1fr 1.1fr 1fr;gap:6px}
 .qm-shift button,.solar-bar button,.bazi-link button,.qm-ghost{

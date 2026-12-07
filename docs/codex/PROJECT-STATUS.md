@@ -16,7 +16,7 @@ Use a dedicated module worktree when work must happen in parallel.
 
 - Shared branch: `main`
 - 自用版八字年度引擎当前为 `luck-outlook-20261128.19`，轨 2 已收官。
-- 自用版八字双图资源版本为 `20261206.1`。第五阶段续修覆盖五模块顶栏、八字与紫微记录、六爻问事表单及日运自动同步，打赏版仍为 `2401191`。
+- 自用版八字双图资源版本为 `20261206.1`。第五阶段续修与奇门主起盘农历接入已完成，覆盖五模块顶栏、八字与紫微记录、六爻问事表单、日运自动同步及奇门公农历起盘，打赏版仍为 `2401191`。
 - 2026-11-07 基线确认：后续从 I 盘最新 `main` 开始。确认时为 `8753c85`，包含新格局喜用引擎和夏令时校正；此提交号是记录点，不锁定后续基线。
 - 本地已清理旧格局喜用备份及已合入的历史分支；有独有提交或未提交改动的旧分支仅保留资料，不作开发基线。下方历史交接提到的备份或分支不代表仍在原位置。
 - Project pages: Qimen homepage `index.html`; Bazi page `bazi.html`; Liuyao page `liuyao.html`; Ziwei page `ziwei.html`
@@ -28,6 +28,14 @@ Use a dedicated module worktree when work must happen in parallel.
 - Module rules: `AGENTS.md` and `docs/codex/modules/`
 
 ## Active Handoff
+
+### 奇门主起盘时间接入农历 · 第五阶段收口 — 2026-12-07
+
+- 奇门主起盘区（`index.html`、`qimen-premium.css?v=20261207.4`、`qimen-premium.js?v=20261207.2`）接入既有本地离线农历换算（`vendor/iztro/2.5.8/iztro.min.js` → `birth-date-input.js?v=20261122.1`，支持农历 1900 正月初一至 2099 腊月三十／公历 1900-01-31 至 2100-02-08），移除旧「暂未接入」弹窗；问事人八字折叠区与其余四页保持不动。
+- 公历／农历按钮支持键盘与滑块同步，农历态隐藏多余「月／日」后缀并提供固定闰月复选与实时公历预览；「当前时间」「此刻起盘」与「← 时辰／时辰 →」在农历态下保持农历并按未校正公历钟表翻日，超范围或非法日期于起盘前拦截且修复既有盘面失败误滚屏；修正 `dayOfYear` 1-based 均时差基准，并修复复制盘面文字的真实换行。
+- 侧栏、摘要与复制统一区分「农历输入」「对应公历」「起盘用时」与「四柱干支」（原「阴历时间」更名）；同瞬间切换公农历不标脏、不中断 AI；新旧自动／手动记录兼容（缺原始 `inputTime` 的旧真太阳时盘仅标起盘用时）。
+- 验收：Codex 实施并归档至 `I:\codex-temp\qimen-lunar-calendar\`（白板 `cda818`）；Antigravity 独立复核并修正 `dayOfYear` 基准，跑通语法、`git diff --check`、增量 P0／API Key 零命中、冻结文件 SHA-256、`check-baselines.js`（18 项）、`check-qimen-page.js`（含公农深等价与 `dayOfYear` 基准）、其余四页契约及真实 Edge `check-record-storage.cjs` 与 `check-stage5-edge.cjs` 全部回归（未跑 3,300 年全扫），按用户授权单次代为提交推送自用版 `origin/main`。
+- 下一步：按用户节奏启动自用版全模块向打赏版（`I:\奇门打赏版@2401191`）的统一同步与打赏版两项专属体验，或先实机试用收口。
 
 ### 五模块导航与记录体验 · 第五阶段续修 — 2026-12-07
 
