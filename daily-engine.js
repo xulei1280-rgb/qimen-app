@@ -5,10 +5,10 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(root){
   'use strict';
 
-  var ENGINE_VERSION='DAILY-FORTUNE-2026.08-v3.1';
-  var OUTLOOK_REVISION='DAILY-FOCUS-2026.08-v3.1';
-  var PROMPT_VERSION='DAILY-PROMPT-2026.08-v3.1';
-  var TIMELINE_PROMPT_VERSION='TIMELINE-PROMPT-2026.08-v2.1';
+  var ENGINE_VERSION='DAILY-FORTUNE-2026.08-v3.2';
+  var OUTLOOK_REVISION='DAILY-FOCUS-2026.08-v3.2';
+  var PROMPT_VERSION='DAILY-PROMPT-2026.08-v3.2';
+  var TIMELINE_PROMPT_VERSION='TIMELINE-PROMPT-2026.08-v2.2';
   var STEMS='甲乙丙丁戊己庚辛壬癸';
   var BRANCHES='子丑寅卯辰巳午未申酉戌亥';
   var GZ60=Array.from({length:60},function(_,i){return STEMS[i%10]+BRANCHES[i%12]});
@@ -97,8 +97,9 @@
   function profileFingerprint(bazi){
     if(!bazi||!bazi.pillars||!bazi.time||!bazi.time.used)throw new Error('命主八字资料不完整');
     var p=bazi.pillars,t=bazi.time.used;
-    return [bazi.gender||'',t.year,t.month,t.day,t.hour||0,t.minute||0,p.year,p.month,p.day,p.hour].join('|');
+    return [bazi.gender||'',t.year,t.month,t.day,t.hour||0,t.minute||0,p.year,p.month,p.day,p.hour].join('|')+(bazi.time.timeUnknown===true?'|unknown':'');
   }
+  function profileId(bazi){return 'daily-profile-'+simpleHash(profileFingerprint(bazi))}
   function recordPerson(item){
     var bazi=item&&item.bazi||{},person=String(bazi.person||'').trim();
     if(person&&person!=='测试')return person;
@@ -108,7 +109,7 @@
     if(!item||!item.bazi)throw new Error('八字记录缺少盘面');
     var fingerprint=profileFingerprint(item.bazi);
     return {
-      id:'daily-profile-'+simpleHash(fingerprint),
+      id:profileId(item.bazi),
       name:recordPerson(item),
       fingerprint:fingerprint,
       sourceRecordId:String(item.id||''),
@@ -158,12 +159,13 @@
     return {flowYear:flowYear,selected:selected,next:next,nearBoundary:!!nearBoundary,nearestBoundary:nearBoundary?nearest:null};
   }
   function majorLuckForYear(bazi,flowYear){
+    if(bazi.time?.timeUnknown===true)return {current:null,rows:[],timeUnknown:true};
     var engine=getEngine(),info=engine.luckStartInfo(bazi),direction=engine.luckDirection(bazi),monthIndex=GZ60.indexOf(bazi.pillars.month),birthYear=bazi.time.used.year;
     if(monthIndex<0)return {direction:info.direction,startAge:info.startAge,virtualAge:flowYear-birthYear+1,current:null};
     var age=flowYear-birthYear+1,current=null,rows=[];
     for(var i=0;i<10;i++){
       var from=info.startAge+i*10,row={from:from,to:from+9,gz:GZ60[(monthIndex+direction*(i+1)+60)%60],startYear:(info.startYear||birthYear+info.startAge-1)+i*10};
-      if(age>=row.from&&age<=row.to)current=row;
+      if(flowYear>=row.startYear&&flowYear<row.startYear+10)current=row;
       rows.push(row);
     }
     return {direction:info.direction,startAge:info.startAge,virtualAge:age,approximateStart:!!info.approximateStart,current:current,rows:rows};
@@ -174,10 +176,25 @@
       return {name:group.name,participants:all.filter(function(item){return group.members.indexOf(item.gz[1])>=0}).map(function(item){return item.label+item.gz[1]})};
     });
   }
+  function analysisBazi(bazi){
+    if(bazi.time?.timeUnknown!==true)return bazi;
+    var p=bazi.pillars;
+    return {pillars:{year:p.year,month:p.month,day:p.day},time:bazi.time,dayStem:p.day[0]};
+  }
+  var UNKNOWN_TIME_NOTE='出生时辰未知，只按前三柱参考。立春、交节或换日附近的结果也仅供参考。';
+  function dailyTitle(outlook,unknown){
+    if(unknown)return '出生时辰暂不明确，今天先把眼前能确认的事做好。';
+    var focus=outlook.lifeFocus.lifeDomain;
+    var direction=outlook.primarySignal.yiDirection;
+    return direction==='宜进'?'今天可以从'+focus+'入手，先推进一件有把握的小事。':
+      direction==='宜守'?'今天可以先理顺'+focus+'，给自己留一点调整的余地。':
+      '今天处理'+focus+'时，可以先确认细节，再决定下一步。';
+  }
   function natalLayers(bazi,dayStem){
-    return [layer('natalYear','原局年柱',bazi.pillars.year,dayStem),layer('natalMonth','原局月柱',bazi.pillars.month,dayStem),layer('natalDay','原局日柱',bazi.pillars.day,dayStem),layer('natalHour','原局时柱',bazi.pillars.hour,dayStem)];
+    return [layer('natalYear','原局年柱',bazi.pillars.year,dayStem),layer('natalMonth','原局月柱',bazi.pillars.month,dayStem),layer('natalDay','原局日柱',bazi.pillars.day,dayStem)].concat(bazi.pillars.hour?[layer('natalHour','原局时柱',bazi.pillars.hour,dayStem)]:[]);
   }
   function buildDayFacts(bazi,targetDate){
+    bazi=analysisBazi(bazi);
     var engine=getEngine(),date=dateKey(targetDate),t=dateParts(date),dayStem=bazi&&bazi.dayStem||bazi&&bazi.pillars&&bazi.pillars.day&&bazi.pillars.day[0];
     if(!dayStem||!bazi.pillars||!bazi.time||!bazi.time.used)throw new Error('命主八字资料不完整');
     var currentPillars=engine.buildPillars({year:t.year,month:t.month,day:t.day,hour:12,minute:0});
@@ -195,7 +212,7 @@
     natal.concat(temporal).forEach(function(target){var found=relationBetween(dayLayer,target);if(found)relations.push(found)});
     var temporalAnalysis=engine.analyzeTemporalInteractions(bazi,temporal.concat([dayLayer]));
     return {
-      date:date,dayStem:dayStem,natal:natal,temporal:temporal,flowDay:dayLayer,
+      date:date,timeUnknown:bazi.time.timeUnknown===true,dayStem:dayStem,natal:natal,temporal:temporal,flowDay:dayLayer,
       flowYear:monthContext.flowYear,flowMonthBoundaryApproximate:false,
       nearBoundary:monthContext.nearBoundary,nearestBoundary:monthContext.nearestBoundary,
       luck:luck,backgroundRelations:backgroundRelations,dayRelations:relations,dayGroups:dayCompletedGroups(dayLayer,natal.concat(temporal)),temporalAnalysis:temporalAnalysis
@@ -342,7 +359,12 @@
     var primarySignal={id:primary.id,domain:primary.lifeDomain,lifeDomain:primary.lifeDomain,secondaryLifeDomain:primary.secondaryLifeDomain,scope:primary.scope,focus:primary.focus,domainStrength:primary.domainStrength,direction:primary.direction,trigger:primary.trigger,action:primary.action,evidenceStrength:evidenceStrength,ruleIds:unique(primary.ruleIds.concat(['ZP-DAY-04'])),yiDirection:yiDirection},lifeFocus={lifeDomain:primary.lifeDomain,secondaryLifeDomain:primary.secondaryLifeDomain,scope:primary.scope,focus:primary.focus,domainStrength:primary.domainStrength},allDetails=dedupeRelationDetails((analysis.relations||[]).filter(function(item){return item.sourceKey===source.key}));
     return {lifeFocus:lifeFocus,primarySignal:primarySignal,eventCandidates:events,topEvidence:topEvidence,secondarySignals:secondarySignals.map(function(item){return {domain:item.lifeDomain,lifeDomain:item.lifeDomain,scope:item.scope,focus:item.focus,domainStrength:item.domainStrength,direction:item.direction,text:item.trigger+'；优先留意'+item.focus+'；'+item.action,evidence:item.evidence,ruleIds:unique(item.ruleIds.concat(['ZP-DAY-04']))}}),suppressedRelations:dedupeRelationDetails(suppressed),allRelations:allDetails,primaryTheme:{name:theme.domain,explanation:theme.meaning,landing:primary.trigger},secondaryTheme:secondaryTheme?{name:secondaryTheme.domain,explanation:secondaryTheme.meaning,landing:secondaryThemeCandidate.trigger}:null,summary:summary,themes:unique([primary.lifeDomain,primary.secondaryLifeDomain]).slice(0,2),opportunities:opportunities,cautions:cautions,evidence:unique(topEvidence.concat(allDetails.map(function(item){return item.text}))),limit:(level==='day'?'流日只作短期触发，不改写原局格局、喜用与大运结论。':'周期结论只表达阶段方向，不自动推断具体事件。')+' 易理方向为“'+yiDirection+'”，只作进退与次序提示，不自动起卦。'};
   }
-  function buildOutlook(bazi,facts){return interpretSource(bazi,facts.flowDay,facts.temporalAnalysis,{level:'day',contextLayers:facts.temporal})}
+  function buildOutlook(bazi,facts){
+    var outlook=interpretSource(analysisBazi(bazi),facts.flowDay,facts.temporalAnalysis,{level:'day',contextLayers:facts.temporal});
+    outlook.title=dailyTitle(outlook,facts.timeUnknown);
+    if(facts.timeUnknown)outlook.limit=UNKNOWN_TIME_NOTE;
+    return outlook;
+  }
   function snapshotTiming(targetDate,generatedAt){
     var generated=new Date(generatedAt),generatedKey=dateKey(generated),target=dateKey(targetDate);
     return target>generatedKey?'pre-day':(target<generatedKey?'retroactive':'same-day');
@@ -355,12 +377,19 @@
   }
   function upgradeDayRecord(day,profile,recomputedAt){
     if(!day||!day.snapshot||(day.snapshot.version===ENGINE_VERSION&&day.snapshot.outlookRevision===OUTLOOK_REVISION))return {changed:false,record:clone(day)};
-    var out=clone(day),oldVersion=out.snapshot.version||'UNKNOWN',oldRevision=out.snapshot.outlookRevision||'UNKNOWN',originalGeneratedAt=out.snapshot.generatedAt||out.createdAt||recomputedAt||new Date().toISOString();
-    out.snapshot=buildSnapshot(profile,out.date||out.snapshot.date,originalGeneratedAt);out.snapshot.recomputedAt=recomputedAt||new Date().toISOString();out.snapshot.recomputedFromVersion=oldVersion;out.snapshot.recomputedFromOutlookRevision=oldRevision;
-    out.ai=(out.ai||[]).map(function(item){return Object.assign({},item,{engineStale:true,staleReason:oldVersion===ENGINE_VERSION?'日运现实落点规则已更新':'日运主判断已由 '+oldVersion+' 复算为 '+ENGINE_VERSION})});
+    var out=clone(day),previous=out.snapshot,oldVersion=previous.version||'UNKNOWN',oldRevision=previous.outlookRevision||'UNKNOWN';
+    var original=out.initialSnapshot||(out.initialSnapshot=previous);
+    out.snapshot=buildSnapshot(profile,out.date||previous.date,original.generatedAt||recomputedAt);
+    out.snapshot.generatedAt=original.generatedAt||null;
+    out.snapshot.timing=original.timing||(original.generatedAt?snapshotTiming(out.snapshot.date,original.generatedAt):'unknown');
+    out.snapshot.recomputedAt=recomputedAt||new Date().toISOString();
+    out.snapshot.recomputedFromVersion=oldVersion;
+    out.snapshot.recomputedFromOutlookRevision=oldRevision;
+    out.ai=(out.ai||[]).map(function(item){return Object.assign({},item,{engineStale:true,staleReason:'盘面解读口径已更新'})});
     return {changed:true,record:out};
   }
   function classifyPeriod(bazi,source,analysis,options){
+    bazi=analysisBazi(bazi);
     var outlook=interpretSource(bazi,source,analysis,options),changes=[];
     if(options&&options.boundaryText){changes.push(options.boundaryText);outlook.evidence=unique(outlook.evidence.concat([options.boundaryText]))}
     var signals=[];if(outlook.eventCandidates.length)signals.push('变动');if(outlook.cautions.length)signals.push('注意');if(outlook.opportunities.length)signals.push('机会');if(!signals.length)signals.push('平稳');
@@ -370,27 +399,59 @@
   function periodNode(profile,level,periodKey,source,startAt,endAt,classification,extra){
     return Object.assign({profileId:profile.id,profileFingerprint:profile.fingerprint||profileFingerprint(profile.bazi),engineVersion:ENGINE_VERSION,outlookRevision:OUTLOOK_REVISION,level:level,periodKey:periodKey,startAt:startAt,endAt:endAt,gz:source.gz,stemGod:source.stemGod,branchGod:source.branchGod,signals:classification.signals,strength:classification.strength,themes:classification.themes,lifeFocus:classification.lifeFocus,primaryTheme:classification.primaryTheme,secondaryTheme:classification.secondaryTheme,primarySignal:classification.primarySignal,eventCandidates:classification.eventCandidates,topEvidence:classification.topEvidence,secondarySignals:classification.secondarySignals,suppressedRelations:classification.suppressedRelations,allRelations:classification.allRelations,opportunities:classification.opportunities,cautions:classification.cautions,changes:classification.changes,evidence:classification.evidence,summary:classification.summary,boundaryWarning:''},extra||{});
   }
-  function buildTimelineYears(profile,referenceDate){
+  function timelineSelection(profile,referenceDate,selectedIndex){
+    var bazi=analysisBazi(profile.bazi),date=dateKey(referenceDate),t=dateParts(date);
+    var flowYear=getEngine().getFlowYearNumber({year:t.year,month:t.month,day:t.day,hour:12,minute:0});
+    var luck=majorLuckForYear(bazi,flowYear),currentIndex=luck.rows.indexOf(luck.current);
+    var index=Number.isInteger(selectedIndex)?selectedIndex:currentIndex;
+    var row=luck.rows[index]||null;
+    return {date:date,flowYear:flowYear,luck:luck,index:index,currentIndex:currentIndex,row:row,previousGz:luck.rows[index-1]?.gz||null,
+      beforeStart:!!luck.rows.length&&flowYear<luck.rows[0].startYear};
+  }
+  function annualYearLabel(result){
+    var annual=result?.annual,amp=annual?.amplitude;
+    var unresolved=['入围','资格未决'].includes(result?.fakeFollow?.status)||!amp?.available||annual.direction==='pending'||
+      (annual.direction==='neutral'&&(amp.hasPending||amp.positive||amp.negative||annual.uncertainty?.length));
+    if(unresolved)return '多种可能待定';
+    if(annual.direction==='positive')return amp.negative>0?'偏顺有波':'整体偏顺';
+    return {mixed:'起伏交织',negative:'偏费心力',neutral:'整体平稳'}[annual.direction]||'多种可能待定';
+  }
+  function buildTimelineYears(profile,referenceDate,selectedIndex){
     if(!profile||!profile.bazi)throw new Error('请选择命主');
-    var engine=getEngine(),bazi=profile.bazi,date=dateKey(referenceDate),t=dateParts(date),dayStem=bazi.dayStem||bazi.pillars.day[0],flowYear=engine.getFlowYearNumber({year:t.year,month:t.month,day:t.day,hour:12,minute:0}),luck=majorLuckForYear(bazi,flowYear),row=luck.current||luck.rows[0];
-    if(!row)throw new Error('当前资料无法生成大运时间轴');
-    var natal=natalLayers(bazi,dayStem),luckLayer=layer('luck','大运',row.gz,dayStem,{from:row.from,to:row.to,startYear:row.startYear});
-    var years=[];
-    for(var year=row.startYear;year<row.startYear+10;year++){
-      var months=engine.getFlowMonths(year,dayStem),nextMonths=engine.getFlowMonths(year+1,dayStem),source=layer('flowYear','流年',engine.getFlowYearGZ(year),dayStem,{year:year}),layers=[luckLayer,source],analysis=engine.analyzeTemporalInteractions(bazi,layers),classification=classifyPeriod(bazi,source,analysis,{level:'year',contextLayers:[luckLayer]});
-      years.push(periodNode(profile,'year','year:'+year,source,months[0].startAt,nextMonths[0].startAt,classification,{flowYear:year,age:year-bazi.time.used.year+1,current:year===flowYear,parent:{label:'大运',gz:row.gz,from:row.from,to:row.to,startYear:row.startYear}}));
-    }
-    return {referenceDate:date,currentFlowYear:flowYear,bigLuck:{gz:row.gz,from:row.from,to:row.to,startYear:row.startYear,endYear:row.startYear+9,direction:luck.direction,startAge:luck.startAge,approximateStart:luck.approximateStart,current:!!luck.current},years:years};
+    var engine=getEngine(),bazi=analysisBazi(profile.bazi),dayStem=bazi.dayStem||bazi.pillars.day[0];
+    var selected=timelineSelection(profile,referenceDate,selectedIndex),row=selected.row,luck=selected.luck;
+    var first=row?.startYear??selected.flowYear,count=row?10:1;
+    var days=Array.from({length:count},function(_,i){var year=first+i;return {year:year,gz:engine.getFlowYearGZ(year)}});
+    var assessed=row?engine.evaluateLuckOutlook(bazi,row.gz,selected.previousGz,days).years:[];
+    var luckLayers=row?[layer('luck','大运',row.gz,dayStem,{from:row.from,to:row.to,startYear:row.startYear})]:[];
+    var years=days.map(function(item,i){
+      var year=item.year,months=engine.getFlowMonths(year,dayStem),nextMonths=engine.getFlowMonths(year+1,dayStem);
+      var source=layer('flowYear','流年',item.gz,dayStem,{year:year});
+      var analysis=engine.analyzeTemporalInteractions(bazi,luckLayers.concat(source));
+      var classification=classifyPeriod(bazi,source,analysis,{level:'year',contextLayers:luckLayers});
+      var grade=row?annualYearLabel(assessed[i]):(luck.timeUnknown?'缺少时辰 · 仅按前三柱节律参考':'当前无年度裁决');
+      var annual=grade==='多种可能待定'?'可在八字页查看完整走势与问答。':row?(assessed[i]?.annual?.summary||''):'';
+      ['eventCandidates','opportunities','cautions','secondarySignals'].forEach(function(key){classification[key]=[]});
+      classification.signals=[grade];
+      classification.summary=grade+(annual?'。'+annual:'');
+      return periodNode(profile,'year','year:'+year,source,months[0].startAt,nextMonths[0].startAt,classification,
+        {flowYear:year,age:year-bazi.time.used.year+1,current:year===selected.flowYear,annualGrade:grade,annualSummary:annual,
+          parent:row?{label:'大运',gz:row.gz,from:row.from,to:row.to,startYear:row.startYear}:null,
+          boundaryWarning:luck.timeUnknown?UNKNOWN_TIME_NOTE:''});
+    });
+    var bigLuck=row?Object.assign({},row,{endYear:row.startYear+9,direction:luck.direction,startAge:luck.startAge,
+      approximateStart:luck.approximateStart,current:selected.index===selected.currentIndex}):null;
+    return {referenceDate:selected.date,currentFlowYear:selected.flowYear,bigLuck:bigLuck,years:years};
   }
   function buildTimelineMonths(profile,flowYear){
     if(!profile||!profile.bazi)throw new Error('请选择命主');
     flowYear=Number(flowYear);if(!Number.isInteger(flowYear))throw new Error('流年无效');
-    var engine=getEngine(),bazi=profile.bazi,dayStem=bazi.dayStem||bazi.pillars.day[0],natal=natalLayers(bazi,dayStem),luck=majorLuckForYear(bazi,flowYear),row=luck.current||luck.rows.find(function(item){return flowYear>=item.startYear&&flowYear<=item.startYear+9})||luck.rows[0],parents=[];
+    var engine=getEngine(),bazi=analysisBazi(profile.bazi),dayStem=bazi.dayStem||bazi.pillars.day[0],row=majorLuckForYear(bazi,flowYear).current,parents=[];
     if(row)parents.push(layer('luck','大运',row.gz,dayStem,{from:row.from,to:row.to,startYear:row.startYear}));
     var yearLayer=layer('flowYear','流年',engine.getFlowYearGZ(flowYear),dayStem,{year:flowYear});parents.push(yearLayer);
     return engine.getFlowMonths(flowYear,dayStem).map(function(item,index){
       var source=layer('flowMonth','流月',item.gz,dayStem,{term:item.term,startAt:item.startAt,endAt:item.endAt}),layers=parents.concat([source]),analysis=engine.analyzeTemporalInteractions(bazi,layers),classification=classifyPeriod(bazi,source,analysis,{level:'month',contextLayers:parents});
-      return periodNode(profile,'month','month:'+flowYear+':'+pad(index+1),source,item.startAt,item.endAt,classification,{flowYear:flowYear,monthIndex:index,term:item.term,dateLabel:item.dateLabel,localTimeLabel:item.localTimeLabel,parent:{label:'流年',gz:yearLayer.gz,year:flowYear},boundaryWarning:item.term+'于 '+item.localTimeLabel+' 交节；交界前后两小时建议复核。'});
+      return periodNode(profile,'month','month:'+flowYear+':'+pad(index+1),source,item.startAt,item.endAt,classification,{flowYear:flowYear,monthIndex:index,term:item.term,dateLabel:item.dateLabel,localTimeLabel:item.localTimeLabel,parent:{label:'流年',gz:yearLayer.gz,year:flowYear},boundaryWarning:item.term+'于 '+item.localTimeLabel+' 交节；交界前后两小时建议复核。'+(bazi.time.timeUnknown?UNKNOWN_TIME_NOTE:'')});
     });
   }
   function periodDateKeys(startAt,endAt){
@@ -406,18 +467,18 @@
       var facts=buildDayFacts(profile.bazi,date),boundary=facts.nearBoundary&&facts.nearestBoundary?(facts.nearestBoundary.term+'于 '+facts.nearestBoundary.localTimeLabel+' 交节'):'';
       var classification=classifyPeriod(profile.bazi,facts.flowDay,facts.temporalAnalysis,{level:'day',boundaryText:boundary,contextLayers:facts.temporal}),outlook=buildOutlook(profile.bazi,facts);
       classification=Object.assign({},classification,outlook,{changes:classification.changes,evidence:unique(classification.evidence.concat(outlook.evidence)),signals:classification.signals,strength:classification.strength});
-      return periodNode(profile,'day','day:'+date,facts.flowDay,new Date(chinaNoonValue(date)).toISOString(),new Date(chinaNoonValue(addDays(date,1))).toISOString(),classification,{date:date,weekday:'周'+weekdayLabel(date),flowYear:facts.flowYear,term:facts.temporal.find(function(item){return item.key==='flowMonth'}).term,parent:{label:'流月',gz:monthNode.gz,term:monthNode.term},summary:outlook.summary,boundaryWarning:boundary?(boundary+'；交界前后两小时建议复核。'):''});
+      return periodNode(profile,'day','day:'+date,facts.flowDay,new Date(chinaNoonValue(date)).toISOString(),new Date(chinaNoonValue(addDays(date,1))).toISOString(),classification,{date:date,weekday:'周'+weekdayLabel(date),flowYear:facts.flowYear,term:facts.temporal.find(function(item){return item.key==='flowMonth'}).term,parent:{label:'流月',gz:monthNode.gz,term:monthNode.term},summary:outlook.summary,boundaryWarning:(boundary?(boundary+'；交界前后两小时建议复核。'):'')+(facts.timeUnknown?UNKNOWN_TIME_NOTE:'')});
     });
   }
-  function timelineFactsHash(node){return simpleHash(JSON.stringify([ENGINE_VERSION,OUTLOOK_REVISION,node.level,node.periodKey,node.gz,node.signals,node.strength,node.themes,node.evidence,node.startAt,node.endAt]))}
+  function timelineFactsHash(node){return simpleHash(JSON.stringify([ENGINE_VERSION,OUTLOOK_REVISION,node.level,node.periodKey,node.gz,node.signals,node.strength,node.themes,node.evidence,node.startAt,node.endAt,node.annualGrade,node.annualSummary]))}
   function buildTimelineAiPrompt(profile,node,children){
     if(!profile||!profile.bazi||!node)throw new Error('时间轴AI资料不完整');
     children=children||[];
-    var levelLabel={year:'流年',month:'流月',day:'流日'}[node.level]||'周期',bazi=profile.bazi,childText=children.slice(0,32).map(function(item){return item.periodKey+' '+item.gz+'：'+item.signals.join('、')+'；'+item.summary}).join('\n');
+    var levelLabel={year:'流年',month:'流月',day:'流日'}[node.level]||'周期',bazi=analysisBazi(profile.bazi),childText=children.slice(0,32).map(function(item){return item.periodKey+' '+item.gz+'：'+item.signals.join('、')+'；'+item.summary}).join('\n');
     return '你是传统子平命理时间轴助手。固定干支事实不可改写，命理线索与现实事实必须分开，不得宣称科学因果。\n'+
       '回答结构固定为：周期判断 -> 盘面依据 -> 反向信号与不确定处 -> 现实提醒。不要给总分，不要恐吓，不要承诺具体事件一定发生。\n'+
       '分析层级：'+levelLabel+'；周期：'+node.periodKey+'；起止：'+node.startAt+' 至 '+node.endAt+'。\n'+
-      '命主原局：'+[bazi.pillars.year,bazi.pillars.month,bazi.pillars.day,bazi.pillars.hour].join(' ')+'；日主 '+(bazi.dayStem||bazi.pillars.day[0])+'。\n'+
+      '命主原局：'+Object.values(bazi.pillars).join(' ')+(bazi.time.timeUnknown?'。'+UNKNOWN_TIME_NOTE:'')+'；日主 '+(bazi.dayStem||bazi.pillars.day[0])+'。\n'+
       '本地周期事实：'+node.gz+'；标记 '+node.signals.join('、')+'；强弱 '+node.strength+'；主题 '+(node.themes.join('、')||'未见突出主题')+'。\n'+
       '本地主判断（AI不得改写）：'+node.summary+'；易理行动方向 '+(node.primarySignal&&node.primarySignal.yiDirection||'宜守')+'。\n'+
       '本地核心依据：'+((node.topEvidence||node.evidence).join('；')||'未见突出合冲刑害破或喜忌触发')+'。\n'+
@@ -440,7 +501,7 @@
     return '你是传统子平命理日运记录助手。文风可以直接，但必须把本地干支事实与推断分开，不得改写四柱、大运、流年、流月、流日，不得宣称命理已证明现实事件的科学因果。\n'+
       '回答结构固定为：今日断语 -> 盘面依据 -> 反向信号与不确定处 -> 现实提醒。不要给总分，不要恐吓。\n'+
       '模式：'+(type==='forecast'?'事前日运详解':(type==='retroactive'?'补看日运':'事后日记复盘'))+'\n'+
-      '命主原局：'+facts.natal.map(function(item){return item.gz}).join(' ')+'；日主 '+facts.dayStem+'。\n'+
+      '命主原局：'+facts.natal.map(function(item){return item.gz}).join(' ')+(facts.timeUnknown?'。'+UNKNOWN_TIME_NOTE:'')+'；日主 '+facts.dayStem+'。\n'+
       '运势层级：'+levels+'。\n大运、流年、流月阶段背景：'+backgroundText+'。\n流日关系线索：'+relationText+'。\n'+
       '本地主判断（AI只解释，不得改写）：'+snapshot.outlook.summary+'\n核心依据：'+snapshot.outlook.topEvidence.join('；')+'\n边界：'+snapshot.outlook.limit+'\n'+
       (eventText?'用户明确选择发送的日记事件：\n'+eventText:'当前没有发送日记事件，只分析事前盘面。');
@@ -448,9 +509,20 @@
 
   return {
     version:ENGINE_VERSION,outlookRevision:OUTLOOK_REVISION,promptVersion:PROMPT_VERSION,timelinePromptVersion:TIMELINE_PROMPT_VERSION,dateKey:dateKey,addDays:addDays,effectiveDateKey:effectiveDateKey,
-    profileFingerprint:profileFingerprint,profileFromBaziRecord:profileFromBaziRecord,stemRelations:stemRelations,branchRelations:branchRelations,
+    profileFingerprint:profileFingerprint,profileId:profileId,profileFromBaziRecord:profileFromBaziRecord,stemRelations:stemRelations,branchRelations:branchRelations,
     relationBetween:relationBetween,flowMonthForDate:flowMonthForDate,majorLuckForYear:majorLuckForYear,buildDayFacts:buildDayFacts,
-    buildOutlook:buildOutlook,buildSnapshot:buildSnapshot,upgradeDayRecord:upgradeDayRecord,buildTimelineYears:buildTimelineYears,buildTimelineMonths:buildTimelineMonths,buildTimelineDays:buildTimelineDays,
+    buildOutlook:buildOutlook,buildSnapshot:buildSnapshot,upgradeDayRecord:upgradeDayRecord,timelineSelection:timelineSelection,buildTimelineYears:buildTimelineYears,buildTimelineMonths:buildTimelineMonths,buildTimelineDays:buildTimelineDays,
     timelineFactsHash:timelineFactsHash,buildTimelineAiPrompt:buildTimelineAiPrompt,eventContext:eventContext,buildAiPrompt:buildAiPrompt
   };
 });
+
+// The browser loads the same timeline code in a worker to keep decade switches responsive.
+if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope){
+  importScripts('qimen.js','birth-time.js?v=20261107.1','bazi-shensha.js?v=20261122.1','bazi-engine.js?v=luck-20261128.19');
+  self.onmessage=function(event){
+    var request=event.data;
+    try{
+      self.postMessage({result:self.DailyFortuneEngine.buildTimelineYears(request.profile,request.date,request.index)});
+    }catch(error){self.postMessage({error:error.message});}
+  };
+}
