@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>六爻问事 - 纳甲排盘</title>
-<link rel="stylesheet" href="premium-base.css?v=20261101.2">
+<link rel="stylesheet" href="premium-base.css?v=20261209.1">
 <style>
 :root{
   --paper:#f3ead9;--paper-light:#fffaf0;--ink:#29231d;--muted:#776b5d;
@@ -116,7 +116,7 @@ textarea{resize:vertical;line-height:1.65}.hint{font-size:12px;color:var(--muted
   body{background:#fff}.shell{width:100%;padding:0}.masthead,.home-tabs,#historyHome,.plate-tools,.summary-actions,.research-actions,.ai-actions,.review-actions{display:none!important}.grid,.grid.has-plate{display:block}.card{box-shadow:none;border:0;background:#fff;padding:0}#questionCard{margin-bottom:18px}.question-details{display:none}.plate{overflow:visible}.plate-head,.line-row,.standard .plate-head,.standard .line-row{min-width:0;grid-template-columns:50px minmax(150px,1.5fr) 82px 46px minmax(135px,1.2fr)}.pro-only{display:none!important}.result-card{animation:none}.ai-turn{break-inside:avoid}.research-box,.ai-box,.review-box{break-inside:avoid}
 }
 </style>
-<link rel="stylesheet" href="liuyao-premium.css?v=20261207.3">
+<link rel="stylesheet" href="liuyao-premium.css?v=20261209.1">
 <link rel="stylesheet" href="record-alpha-index.css?v=20261207.2">
 <link rel="stylesheet" href="module-nav.css?v=20261207.1">
 <script src="module-nav.js?v=20261207.1" defer></script>
@@ -281,7 +281,7 @@ textarea{resize:vertical;line-height:1.65}.hint{font-size:12px;color:var(--muted
 
 <dialog id="useGodLibrary" class="ug-library" aria-labelledby="useGodLibraryTitle">
   <div class="ug-library-inner">
-    <div class="ug-library-head"><h3 id="useGodLibraryTitle">用神对照库 · 手工选择参考表</h3><button type="button" class="ug-library-close" onclick="closeUseGodLibrary()" aria-label="关闭对照库">关闭</button></div>
+    <div class="ug-library-head"><h3 id="useGodLibraryTitle">用神对照库 · 手工选择参考表</h3><button type="button" class="ug-library-close" autofocus onclick="closeUseGodLibrary()" aria-label="关闭对照库">关闭</button></div>
     <input id="useGodLibrarySearch" class="ug-library-search" type="search" placeholder="搜：喝酒、工作、考试、老公、丢了钱包…" oninput="filterUseGodLibrary(this.value)" aria-label="搜索用神对照库">
     <div id="useGodLibraryList" class="ug-library-list"></div>
     <p class="reference-note">原神＝生用神者，忌神＝克用神者（《增删卜易·用神元神忌神仇神章》）。同类六亲多现时按两现章排序；用神不上卦取伏神。点「用这个」即按该类取用神并关闭。</p>
@@ -291,7 +291,7 @@ textarea{resize:vertical;line-height:1.65}.hint{font-size:12px;color:var(--muted
 <script src="qimen.js"></script>
 <script src="bazi-shensha.js?v=20261122.1"></script>
 <script src="bazi-engine.js?v=luck-20261128.19"></script>
-<script src="liuyao-engine.js?v=20261101.1"></script>
+<script src="liuyao-engine.js?v=20261209.1"></script>
 <script src="liuyao-usegod.js?v=20261207.1"></script>
 <script src="liuyao-verdict.js?v=20261102.1"></script>
 <script src="deepseek-client.js?v=20260817.1"></script>
@@ -749,8 +749,21 @@ function renderUseGodReference(filter){
   if(!rows.length)return '<p class="ug-library-empty">没有找到“'+esc(q)+'”。换个说法，或回到用神条用「回答几个问题」。</p>';
   return '<div class="reference-table-wrap"><table class="reference-table"><thead><tr><th>问题类型</th><th>用神</th><th>口语例子</th><th>说明与出处</th><th><span class="sr-only">操作</span></th></tr></thead><tbody>'+rows.map(function(row){return '<tr><td>'+esc(row.label)+'</td><td><b>'+esc(row.use)+'</b></td><td>'+esc(row.examples)+'</td><td>'+esc(row.plain)+(row.note?' '+esc(row.note):'')+'<br><small>'+esc(row.source)+'</small></td><td><button type="button" class="ug-pick" data-category="'+esc(row.id)+'" onclick="pickUseGodCategory(this.dataset.category)">用这个</button></td></tr>'}).join('')+'</tbody></table></div>'
 }
-function openUseGodLibrary(){var dialog=document.getElementById('useGodLibrary'),search=document.getElementById('useGodLibrarySearch');if(!dialog)return;search.value='';filterUseGodLibrary('');if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');try{search.focus()}catch(error){}}
-function closeUseGodLibrary(){var dialog=document.getElementById('useGodLibrary');if(!dialog)return;if(dialog.close)dialog.close();else dialog.removeAttribute('open')}
+var useGodLibraryTrigger=null;
+document.getElementById("useGodLibrary").addEventListener("close",restoreUseGodLibraryFocus);
+function restoreUseGodLibraryFocus(){
+  if(useGodLibraryTrigger?.isConnected&&useGodLibraryTrigger.getClientRects().length)useGodLibraryTrigger.focus({preventScroll:true});
+  useGodLibraryTrigger=null;
+}
+function openUseGodLibrary(){
+  var dialog=document.getElementById("useGodLibrary"),search=document.getElementById("useGodLibrarySearch");
+  if(dialog.open)return;
+  useGodLibraryTrigger=document.activeElement;
+  search.value="";filterUseGodLibrary("");
+  if(dialog.showModal)dialog.showModal();
+  else{dialog.setAttribute("open","");dialog.querySelector(".ug-library-close").focus({preventScroll:true})}
+}
+function closeUseGodLibrary(){var dialog=document.getElementById('useGodLibrary');if(!dialog)return;if(dialog.close)dialog.close();else{dialog.removeAttribute('open');restoreUseGodLibraryFocus()}}
 function filterUseGodLibrary(value){var list=document.getElementById('useGodLibraryList');if(list)list.innerHTML=renderUseGodReference(value)}
 function useGodCategoryTarget(id){
   var row=LiuyaoUseGod.categories.find(function(item){return item.id===id});if(!row)return null;
@@ -928,7 +941,7 @@ function renderVerdict(){
 function renderVerdictDetails(){
   var v=currentVerdict;if(!v)return '<p class="hint">先确定用神，才有规则初断的依据。</p>';
   var groups={root:'日月根基',move:'动变',state:'空破伏藏'};
-  return '<div class="vd-score"><h4>初断依据</h4><div class="reference-table-wrap"><table class="reference-table vd-table"><thead><tr><th>层次</th><th>依据</th><th>出处</th></tr></thead><tbody>'+v.items.map(function(i){return '<tr class="'+(i.weight>0?'support':(i.weight<0?'constraint':''))+'"><td>'+esc(groups[i.group]||i.group)+'</td><td>'+withVerdictTerms(i.text)+'</td><td><small>'+esc(i.source)+'</small></td></tr>'}).join('')+'</tbody></table></div>'+
+  return '<div class="vd-score"><h4>初断依据</h4><div class="reference-table-wrap"><table class="reference-table vd-table" role="table"><thead role="rowgroup"><tr role="row"><th id="vdGroup" scope="col" role="columnheader">层次</th><th id="vdReason" scope="col" role="columnheader">依据</th><th id="vdSource" scope="col" role="columnheader">出处</th></tr></thead><tbody role="rowgroup">'+v.items.map(function(i){return '<tr role="row" class="'+(i.weight>0?'support':(i.weight<0?'constraint':''))+'"><td role="cell" headers="vdGroup">'+esc(groups[i.group]||i.group)+'</td><td role="cell" headers="vdReason">'+withVerdictTerms(i.text)+'</td><td role="cell" headers="vdSource"><small>'+esc(i.source)+'</small></td></tr>'}).join('')+'</tbody></table></div>'+
     '<p class="vd-decision"><b>'+esc(v.label)+'</b> '+withVerdictTerms(v.ruleWhy)+'</p></div>'
 }
 function openWhyDetails(){var box=document.getElementById('whyDetails');if(!box)return;box.open=true;box.scrollIntoView({behavior:'smooth',block:'start'})}
@@ -977,7 +990,7 @@ function renderAiHistory(){
     if(turnKey&&currentKey&&turnKey!==currentKey)state='基于旧用神';
     else if(turn.kernelVersion&&turn.kernelVersion!==LiuyaoEngine.assessmentVersion)state='旧版规则解读';
     else if(turn.kernelVersion&&turn.useGodSnapshot){
-      try{var oldKernel=buildAiKernelContext(turn.useGodSnapshot),checked=validateLiuyaoAiAnswer(turn.answer,oldKernel);state=checked.valid?(checked.topicRefusal?'已拒绝换题':'证据编号已核对'):'旧答待重验'}catch(error){state='旧答待重验'}
+      try{var oldKernel=buildAiKernelContext(turn.useGodSnapshot),checked=validateLiuyaoAiAnswer(turn.answer,oldKernel);state=checked.canUseSafely?(checked.topicRefusal?'已拒绝换题':checked.warnings.length?'盘面已核对，部分行内引用待补':'证据编号已核对'):'旧答待重验'}catch(error){state='旧答待重验'}
     }
     return '<details class="ai-turn" open><summary>第'+(index+1)+'问 · '+esc(turn.question)+' · '+state+'</summary><div class="ai-answer">'+nl(turn.answer)+'</div></details>'
   }).join('');
@@ -1027,22 +1040,26 @@ async function analyzeWithAI(){
   (currentRecord.aiHistory||[]).filter(function(turn){
     if(turn.kernelVersion!==kernel.assessment.version)return false;
     if(useGodSnapshotKey(turn.useGodSnapshot)!==useGodKeyAtStart)return false;
-    try{var checked=validateLiuyaoAiAnswer(turn.answer,buildAiKernelContext(turn.useGodSnapshot));return checked.valid&&!checked.topicRefusal}catch(error){return false}
+    try{var checked=validateLiuyaoAiAnswer(turn.answer,buildAiKernelContext(turn.useGodSnapshot));return checked.canUseSafely&&!checked.topicRefusal}catch(error){return false}
   }).forEach(function(turn){messages.push({role:'user',content:turn.question});messages.push({role:'assistant',content:turn.answer})});
   messages.push({role:'user',content:'本卦原始问题：'+currentRecord.question+'\n本次问题：'+follow+'\n固定用神：'+kernel.fixedUseGod.lineLabel+' '+(kernel.fixedUseGod.hidden?'伏神 ':'')+kernel.fixedUseGod.relative+kernel.fixedUseGod.stemBranch+'。'+(kernel.fixedUseGod.confirmed?'用户已确认，不得改选。':'系统规则候选尚未人工确认，仍不得在本次回答中改选；请提示用户可在页面手动纠正。')+'\n规则内核与证据目录（JSON）：\n'+aiPlateContext(kernel)});
   try{
     var result=await DeepSeekClient.requestFinal({apiKey:key,messages:messages,maxTokens:16384,onRetry:function(){setStatus('aiStatus','思考已完成，正在获取最终解读')}});
     if(requestId!==aiRequestSeq||!currentRecord||currentRecord.id!==recordIdAtStart||useGodSnapshotKey(activeUseGod())!==useGodKeyAtStart)return;
     var answer=result.answer,validation=validateLiuyaoAiAnswer(answer,kernel);
-    if(!validation.valid){
-      setStatus('aiStatus','初稿未通过盘面校验，正在纠正');
-      var retryMessages=messages.concat([{role:'assistant',content:answer},{role:'user',content:'上面的草稿未通过本地校验：'+validation.errors.join('；')+'。请不要增加新事实，按 fixedUseGod 和 evidenceCatalog 重新完整回答。'}]);
-      result=await DeepSeekClient.requestFinal({apiKey:key,messages:retryMessages,maxTokens:16384,onRetry:function(){setStatus('aiStatus','正在获取纠正后的最终解读')}});
-      if(requestId!==aiRequestSeq||!currentRecord||currentRecord.id!==recordIdAtStart||useGodSnapshotKey(activeUseGod())!==useGodKeyAtStart)return;
-      answer=result.answer;validation=validateLiuyaoAiAnswer(answer,kernel);
+    if(!validation.canUseSafely||validation.warnings.length){
+      setStatus('aiStatus',validation.canUseSafely?'盘面已核对，正在补充行内引用':'初稿未通过盘面校验，正在纠正');
+      var retryMessages=messages.concat([{role:'assistant',content:answer},{role:'user',content:'请补正本地校验发现的问题：'+validation.errors.concat(validation.warnings).join('；')+'。按 fixedUseGod 和 evidenceCatalog 完整重答，不得增加新事实。'}]);
+      try{
+        var revised=await DeepSeekClient.requestFinal({apiKey:key,messages:retryMessages,maxTokens:16384,onRetry:function(){setStatus('aiStatus','正在获取纠正后的最终解读')}});
+        if(requestId!==aiRequestSeq||!currentRecord||currentRecord.id!==recordIdAtStart||useGodSnapshotKey(activeUseGod())!==useGodKeyAtStart)return;
+        var checked=validateLiuyaoAiAnswer(revised.answer,kernel);
+        if((checked.canUseSafely&&!checked.topicRefusal)||!validation.canUseSafely){answer=revised.answer;validation=checked}
+      }catch(error){if(!validation.canUseSafely)throw error}
     }
-    if(!validation.valid)throw new Error('AI 回答未通过盘面校验：'+validation.errors.join('；')+'。本次内容未保存');
-    currentRecord.aiHistory=currentRecord.aiHistory||[];currentRecord.aiHistory.push({question:follow,answer:answer.trim().replace(/\*\*/g,''),createdAt:new Date().toISOString(),kernelVersion:kernel.assessment.version,useGodSnapshot:kernel.fixedUseGod,evidenceRefs:validation.references});if(!persistCurrent('aiStatus'))keepAIStatus=true;currentPlateFocus='useGod';renderPlate();setStatus('useGodStatus',kernel.fixedUseGod.confirmed?'AI 已按已确认用神完成证据编号核对':'AI 已按高置信系统候选用神完成证据编号核对，仍可手动纠正');
+    if(requestId!==aiRequestSeq||!currentRecord||currentRecord.id!==recordIdAtStart||useGodSnapshotKey(activeUseGod())!==useGodKeyAtStart)return;
+    if(!validation.canUseSafely)throw new Error('AI 回答未通过盘面校验：'+validation.errors.join('；')+'。本次内容未保存');
+    currentRecord.aiHistory=currentRecord.aiHistory||[];currentRecord.aiHistory.push({question:follow,answer:answer.trim().replace(/\*\*/g,''),createdAt:new Date().toISOString(),kernelVersion:kernel.assessment.version,useGodSnapshot:kernel.fixedUseGod,evidenceRefs:validation.references});if(!persistCurrent('aiStatus'))keepAIStatus=true;currentPlateFocus='useGod';renderPlate();setStatus('useGodStatus',validation.warnings.length?'盘面已核对，部分行内引用待补。':kernel.fixedUseGod.confirmed?'AI 已按已确认用神完成证据编号核对':'AI 已按高置信系统候选用神完成证据编号核对，仍可手动纠正');
   }catch(error){if(requestId===aiRequestSeq){keepAIStatus=true;setStatus('aiStatus','AI 请求失败：'+error.message,true)}}
   finally{if(requestId===aiRequestSeq&&currentRecord&&currentRecord.id===recordIdAtStart&&useGodSnapshotKey(activeUseGod())===useGodKeyAtStart){button.disabled=false;button.textContent='AI 深入解读';if(!keepAIStatus)setStatus('aiStatus','')}}
 }

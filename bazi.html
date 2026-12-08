@@ -675,8 +675,6 @@ body{font-size:14px;line-height:1.65}
 ::selection{background:#d4e4d5;color:var(--ink)}
 input,textarea{caret-color:var(--gold)}
 :focus-visible{outline:2px solid var(--gold);outline-offset:4px}
-.skip-link{position:absolute;z-index:70;top:8px;left:-9999px;padding:10px 16px;background:var(--card);color:var(--ink);border:1px solid var(--gold);border-radius:6px}
-.skip-link:focus{left:16px}
 button:disabled{opacity:.5;cursor:wait}
 button,.back{transition:background-color 160ms ease,color 160ms ease,border-color 160ms ease,transform 120ms var(--motion-ease)}
 button:active:not(:focus-visible){transform:translateY(1px)}
@@ -957,8 +955,8 @@ body.keyboard-input .result-area,body.keyboard-input .editor-panel{animation:non
 @media(max-width:375px){
 }
 </style>
-<link rel="stylesheet" href="premium-base.css?v=20261101.2">
-<link rel="stylesheet" href="bazi-premium.css?v=20261122.1">
+<link rel="stylesheet" href="premium-base.css?v=20261209.1">
+<link rel="stylesheet" href="bazi-premium.css?v=20261209.1">
 <link rel="stylesheet" href="birth-date-input.css?v=20261122.2">
 <link rel="stylesheet" href="bazi-visuals.css?v=20261206.1">
 <link rel="stylesheet" href="record-alpha-index.css?v=20261207.2">
@@ -966,7 +964,6 @@ body.keyboard-input .result-area,body.keyboard-input .editor-panel{animation:non
 <script src="module-nav.js?v=20261207.1" defer></script>
 </head>
 <body>
-<a class="skip-link" href="#homeTabs">跳到排盘与记录</a>
 <main class="page">
   <header class="top">
     <div class="appbar">
@@ -1031,8 +1028,8 @@ body.keyboard-input .result-area,body.keyboard-input .editor-panel{animation:non
       </div>
     </div>
 
-    <div class="options">
-      <div class="time-basis birth-basis" role="radiogroup" aria-labelledby="timeBasisLabel">
+    <div class="options birth-time-options" role="group" aria-labelledby="timeBasisLabel">
+      <div class="time-basis birth-basis">
         <span id="timeBasisLabel" class="options-label">时间校对：</span>
         <span class="time-option"><label data-bz-plain><input id="useTrueSolar" type="radio" name="birthTimeBasis" checked onchange="refreshSolarPreview()"> 真太阳时</label><span id="trueSolarHelp"></span></span>
         <label><input id="useBeijingTime" type="radio" name="birthTimeBasis" onchange="refreshSolarPreview()"> 北京时间</label>
@@ -1084,7 +1081,7 @@ body.keyboard-input .result-area,body.keyboard-input .editor-panel{animation:non
 
 <script src="vendor/iztro/2.5.8/iztro.min.js"></script>
 <script src="birth-date-input.js?v=20261122.1"></script>
-<script src="shared-birth-profiles.js?v=20261207.1"></script>
+<script src="shared-birth-profiles.js?v=20261209.1"></script>
 <script src="record-alpha-index.js?v=20261207.1"></script>
 <script src="qimen.js"></script>
 <script src="birth-time.js?v=20261107.1"></script>
@@ -1094,7 +1091,7 @@ body.keyboard-input .result-area,body.keyboard-input .editor-panel{animation:non
 <script src="deepseek-client.js?v=20260817.1"></script>
 <script src="premium-base.js?v=20261101.2" defer></script>
 <script src="bazi-premium.js?v=20261108.6-standard-copy" defer></script>
-<script src="bazi-glossary.js?v=20261122.3" defer></script>
+<script src="bazi-glossary.js?v=20261209.1" defer></script>
 <script src="bazi-visuals.js?v=20261206.1" defer></script>
 <script>
 var currentBazi=null;
@@ -1104,7 +1101,7 @@ var aiCollapsed={};
 var luckSelection={luck:null,year:null,month:null};
 var selectedLuckOutlookCache=null;
 var currentLuckOutlookCache=null;
-var activeBaziRecordId=null;
+var activeBaziRecordId=null,baziBirthOrigin=null;
 var editingActiveRecord=false;
 var API_KEY_STORAGE='qimen_deepseek_api_key';
 var BAZI_RECORDS='bazi_records';
@@ -1645,6 +1642,7 @@ function buildBazi(){
   clearBaziAiPending();
   var editedRecordId=editingActiveRecord?activeBaziRecordId:null;
   currentBazi=nextBazi;
+  baziBirthOrigin=window.SharedBirthProfiles?.validatedOrigin(localStorage,{id:"preview",bazi:currentBazi},"bazi",baziBirthOrigin)||null;
   baziFormDirty=false;
   baziBirthDraftFromZiwei=false;
   if(!sameBirth){aiHistory=[];aiCollapsed={};resetLuckSelection()}
@@ -1668,7 +1666,7 @@ function confirmLeaveBazi(){
 }
 function clearBaziChart(){
   baziAiRequestSeq++;
-  currentBazi=null;activeBaziRecordId=null;editingActiveRecord=false;baziRecordSaveFailed=false;
+  currentBazi=null;activeBaziRecordId=null;baziBirthOrigin=null;editingActiveRecord=false;baziRecordSaveFailed=false;
   baziFollowEditingBirth=false;baziFollowEditedChart=null;
   aiHistory=[];aiCollapsed={};resetLuckSelection();
   document.getElementById('resultArea').innerHTML='';
@@ -1702,6 +1700,7 @@ function loadZiweiBirthProfile(sourceId){
     input:{...profile.solarDate,...profile.clock},calendarType:profile.calendarType,sourceDate:profile.sourceDate,
     enabled:profile.timeBasis==='trueSolar',daylightSaving:profile.useDaylightSaving,location:profile.location,timeUnknown:profile.timeUnknown,
   }});
+  baziBirthOrigin={sourceModule:"ziwei",sourceId:profile.sourceId};
   buildBazi();
 }
 function updateBaziSaveButton(){
@@ -2759,7 +2758,7 @@ function setHelpPopoverState(help,open){
   var popover=help.querySelector('.explain-help-popover');
   if(button)button.setAttribute('aria-expanded',open?'true':'false');
   if(popover)popover.setAttribute('aria-hidden',open?'false':'true');
-  document.body.classList.toggle('help-popover-open',!!document.querySelector('.explain-help.is-open'));
+  document.body.classList.toggle('help-popover-open',[...document.querySelectorAll('.explain-help.is-open')].some(function(box){return !box.closest?.('.birth-time-options')}));
 }
 function closeAllHelpPopovers(except){
   document.querySelectorAll('.explain-help.is-open').forEach(function(help){if(help!==except)setHelpPopoverState(help,false)});
@@ -2771,6 +2770,13 @@ function toggleHelpPopover(event,button){
   var open=!help.classList.contains('is-open');
   closeAllHelpPopovers(help);
   setHelpPopoverState(help,open);
+  if(open&&help.closest?.(".birth-time-options")&&window.matchMedia("(max-width: 760px)").matches){
+    var anchor=button.getBoundingClientRect(), pop=help.querySelector(".explain-help-popover");
+    var below=window.innerHeight-anchor.bottom>=anchor.top, space=(below?window.innerHeight-anchor.bottom:anchor.top)-14;
+    pop.style.setProperty("--birth-help-space",Math.max(52,space)+"px");
+    pop.classList.toggle("birth-help-above",!below);
+    pop.style.setProperty("--birth-help-edge",(below?anchor.bottom+6:window.innerHeight-anchor.top+6)+"px");
+  }
 }
 function closeHelpPopover(event,control){
   event.preventDefault();
@@ -2778,7 +2784,7 @@ function closeHelpPopover(event,control){
   var help=control.closest('.explain-help');
   var button=help&&help.querySelector('.explain-help-button');
   setHelpPopoverState(help,false);
-  if(button)button.focus({preventScroll:true});
+  if(button&&button.isConnected!==false&&(button.getClientRects?.().length??true))button.focus({preventScroll:true});
 }
 document.addEventListener('click',function(event){
   var open=document.querySelector('.explain-help.is-open');
@@ -4851,6 +4857,9 @@ function saveBaziRecord(updateOnly){
     item={id:now.toString(36),name:(currentBazi.person||'未命名')+' '+currentBazi.pillars.day+'日',createdAt:new Date(now).toLocaleString(),createdTs:now,updatedTs:now,bazi:currentBazi,aiHistory:aiHistory,luckSelection:cloneLuckSelection()};
     items.unshift(item);
   }
+  baziBirthOrigin=window.SharedBirthProfiles?.validatedOrigin(localStorage,item,"bazi",baziBirthOrigin)||null;
+  if(baziBirthOrigin)item.originBirthRef=baziBirthOrigin;
+  else delete item.originBirthRef;
   if(setBaziRecords(items)){
     activeBaziRecordId=item.id;
     baziRecordSaveFailed=false;
@@ -4929,7 +4938,7 @@ function editBaziRecord(id){
   var name=prompt('修改保存标题',item.name);
   if(!name||!name.trim())return;
   item.name=name.trim();
-  if(item.bazi&&!item.bazi.person)item.bazi.person=recordPersonFromTitle(item);
+  if(item.bazi&&(!item.bazi.person||item.bazi.person==="未命名"))item.bazi.person=recordPersonFromTitle(item);
   item.updatedTs=Date.now();
   if(setBaziRecords(items))renderHistory();
 }
@@ -4950,7 +4959,8 @@ function loadBaziRecord(id){
   baziAiRequestSeq++;
   clearBaziAiPending();
   currentBazi=item.bazi;
-  if(currentBazi)currentBazi.person=recordPersonFromTitle(item);
+  baziBirthOrigin=window.SharedBirthProfiles?.validatedOrigin(localStorage,item,"bazi",item.originBirthRef)||null;
+  if(currentBazi&&!currentBazi.person)currentBazi.person=recordPersonFromTitle(item);
   aiHistory=item.aiHistory||[];
   aiCollapsed={};
   activeBaziRecordId=id;
@@ -4996,7 +5006,7 @@ function importBaziRecords(input){
 }
 function recordPersonFromTitle(item){
   var person=item&&item.bazi&&item.bazi.person;
-  if(person&&person!=='测试')return person;
+  if(person&&person!=='测试'&&person!=='未命名')return person;
   var title=(item&&item.name||'').trim();
   title=title.replace(/\s*[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]日\s*$/,'').trim();
   return title||person||'';

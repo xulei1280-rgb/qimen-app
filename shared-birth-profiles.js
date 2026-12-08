@@ -77,14 +77,16 @@
     };
   }
 
-  function read(storage, module) {
+  function readRows(storage, module) {
     try {
       const raw = storage.getItem(keys[module]);
       const records = raw ? JSON.parse(raw) : [];
       if (!Array.isArray(records)) return [];
-      return records.map(record => project(record, module)).filter(Boolean);
+      return records.map(record => ({ record, profile: project(record, module) })).filter(row => row.profile);
     } catch (_) { return []; }
   }
+  function read(storage, module) { return readRows(storage, module).map(row => row.profile); }
+
   function fingerprint(profile) {
     if (!profile.person || !profile.complete || profile.timeUnknown || !profile.clock ||
         (profile.timeBasis === 'trueSolar' && !profile.location)) return '';
@@ -93,9 +95,68 @@
       profile.timeBasis, profile.useDaylightSaving, profile.timeBasis === 'trueSolar' ? profile.location.lng : null,
     ]);
   }
+  function legacyTitle(record) {
+    const title = string(record.name);
+    const day = record.bazi?.pillars?.day;
+    if (!/^[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]$/.test(day || "") || !title.endsWith(" " + day + "日")) return "";
+    const person = title.slice(0, -(day.length + 2)).trim();
+    return /^(?:未命名|测试)$/.test(person) ? "" : person;
+  }
+  function comparisonRow(row, allowLegacyTitle) {
+    const {record, profile} = row;
+    const bazi = profile.sourceModule === "bazi";
+    const raw = bazi ? record.bazi.time : record.localBirthData;
+    const basis = bazi ? raw.enabled === true || raw.enabled === false : ["beijing", "trueSolar"].includes(raw.timeBasis);
+    const daylight = bazi ? raw.daylightSaving : raw.useDaylightSaving;
+    const person = profile.person || (allowLegacyTitle && bazi ? legacyTitle(record) : "");
+    if (!person || !basis || profile.timeUnknown || !profile.clock || (daylight != null && typeof daylight !== "boolean")) return null;
+    const lng = profile.timeBasis === "trueSolar" ? profile.location?.lng : null;
+    if (lng === undefined) return null;
+    return { ...row, lng, key: JSON.stringify([person.normalize("NFC"), profile.gender, profile.solarDate, profile.clock, profile.timeBasis, daylight === true]),
+      usedTitle: !profile.person, correction: bazi ? raw.correction : record.natalSnapshot?.effective?.trueSolar?.correctionMinutes };
+  }
+  function sameSolarMinute(a, b) {
+    if (a.lng === b.lng) return true;
+    if (Math.round(a.lng * 10000) !== Math.round(b.lng * 10000)) return false;
+    const bazi = a.profile.sourceModule === "bazi" ? a : b, ziwei = bazi === a ? b : a;
+    if (!Number.isFinite(bazi.correction) || !Number.isFinite(ziwei.correction)) return false;
+    const delta = (ziwei.lng - bazi.lng) * 4;
+    const baziMinute = Math.round(bazi.correction), ziweiMinute = Math.floor(ziwei.correction);
+    // Ziwei persists the correction rounded to 0.01 minute. Keep the pair
+    // visible if that uncertainty could affect a minute or date boundary.
+    return Math.round(bazi.correction + delta) === baziMinute &&
+      [ziwei.correction, ziwei.correction - delta].every(value =>
+        Math.floor(value - .005) === ziweiMinute && Math.floor(value + .005) === ziweiMinute);
+  }
+  function sameIdentity(a, b) { return Boolean(a && b && a.key === b.key && sameSolarMinute(a, b)); }
+  function pointsTo(record, profile) {
+    const ref = record.originBirthRef;
+    return ref?.sourceModule === profile.sourceModule && ref.sourceId === profile.sourceId;
+  }
+  function validatedOrigin(storage, record, module, ref) {
+    const other = module === "bazi" ? "ziwei" : "bazi";
+    if (ref?.sourceModule !== other || typeof ref.sourceId !== "string") return null;
+    const profile = project(record, module);
+    const source = readRows(storage, other).find(row => row.profile.sourceId === ref.sourceId);
+    const candidate = profile && comparisonRow({record, profile}, false);
+    const original = source && comparisonRow(source, false);
+    return candidate && original && candidate.key === original.key && candidate.lng === original.lng
+      ? { sourceModule: other, sourceId: ref.sourceId } : null;
+  }
   function incoming(storage, target) {
-    const native = new Set(read(storage, target).map(fingerprint).filter(Boolean));
-    return read(storage, target === 'bazi' ? 'ziwei' : 'bazi').filter(profile => !native.has(fingerprint(profile)));
+    const native = readRows(storage, target), foreign = readRows(storage, target === "bazi" ? "ziwei" : "bazi");
+    const formal = new Set(native.map(row => fingerprint(row.profile)).filter(Boolean));
+    const localKeys = native.map(row => comparisonRow(row, true)).filter(Boolean);
+    const foreignKeys = foreign.map(row => comparisonRow(row, true)).filter(Boolean);
+    return foreign.filter(row => {
+      if (formal.has(fingerprint(row.profile))) return false;
+      const candidate = comparisonRow(row, true);
+      if (!candidate) return true;
+      const matches = localKeys.filter(local => sameIdentity(local, candidate));
+      if (matches.some(local => !local.usedTitle && !candidate.usedTitle &&
+        (pointsTo(local.record, row.profile) || pointsTo(row.record, local.profile)))) return false;
+      return matches.length !== 1 || foreignKeys.filter(other => sameIdentity(matches[0], other)).length !== 1;
+    }).map(row => row.profile);
   }
   function people(storage) {
     const seen = new Set();
@@ -145,7 +206,7 @@
     } catch (_) { return null; }
   }
 
-  const api = { read, incoming, people, project, fingerprint, personName, civilText, location,
+  const api = { read, incoming, people, project, fingerprint, personName, civilText, location, validatedOrigin,
     recentLocation, rememberLocation, storeDraft, consumeDraft };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.SharedBirthProfiles = api;

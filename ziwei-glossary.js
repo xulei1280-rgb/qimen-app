@@ -469,6 +469,14 @@
     function place(anchor) {
       pop.classList.toggle("zw-pop-sheet", mobile());
       pop.style.left = pop.style.top = "";
+      pop.classList.toggle("zw-pop-time", Boolean(mobile() && anchor?.closest("#zwTimeOptions")));
+      if (pop.classList.contains("zw-pop-time")) {
+        const rect = anchor.getBoundingClientRect(), vh = root.innerHeight;
+        const below = vh - rect.bottom >= rect.top;
+        pop.style.setProperty("--zw-time-space", Math.max(52, (below ? vh - rect.bottom : rect.top) - 14) + "px");
+        pop.classList.toggle("zw-pop-time-above", !below);
+        pop.style.setProperty("--zw-time-edge", (below ? rect.bottom + 6 : vh - rect.top + 6) + "px");
+      }
       if (mobile() || !anchor) return;
       const r = anchor.getBoundingClientRect();
       const w = pop.offsetWidth, h = pop.offsetHeight;
@@ -498,7 +506,7 @@
       if (pop.hidden) return;
       pop.hidden = true;
       pop.classList.remove("zw-pop-in");
-      if (trigger) { trigger.classList.remove("zw-term-on"); if (restore && trigger.isConnected) trigger.focus({ preventScroll: true }); }
+      if (trigger) { trigger.classList.remove("zw-term-on"); if (restore && trigger.isConnected && trigger.getClientRects().length) trigger.focus({ preventScroll: true }); }
       trigger = null;
     }
 
@@ -600,13 +608,13 @@
       const target = focusKey && dictBody.querySelector(`[data-term="${root.CSS && root.CSS.escape ? root.CSS.escape(focusKey) : focusKey}"]`);
       dictBody.scrollTop = 0;
       if (target) { if (motionOK()) target.classList.add("zw-dict-hit"); dictBody.scrollTop = target.offsetTop - dictBody.clientHeight / 4; target.querySelector("button").focus({ preventScroll: true }); }
-      else dictSearch.focus({ preventScroll: true });
+      else dlg.querySelector('.zw-dict-x').focus({ preventScroll: true });
     }
     function closeDict(restore) {
       if (dlg.hidden) return;
       dlg.hidden = true;
       html.classList.remove("zw-dict-lock");
-      if (restore !== false && dictReturn && dictReturn.isConnected) dictReturn.focus({ preventScroll: true });
+      if (restore !== false && dictReturn?.isConnected && dictReturn.getClientRects().length) dictReturn.focus({ preventScroll: true });
     }
     dictSearch.addEventListener("input", filterDict);
 

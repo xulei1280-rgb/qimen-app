@@ -20,8 +20,8 @@ module document only. Expand scope only when the named interface is missing.
 | --- | --- |
 | `bazi-engine.js` | Pillars, ten gods, strength, pattern/useful analysis, luck data |
 | `bazi.html` | Page markup/CSS, rendering, UI state, AI prompt/history, local records |
-| `check-bazi-page.js` | Page contracts and focused Bazi behavior checks |
-| `check-baselines.js` | 18 reference-chart regression checks |
+| `tests/check-bazi-page.js` | Page contracts and focused Bazi behavior checks |
+| `tests/check-baselines.js` | 18 reference-chart regression checks |
 
 ## Minimum Read Protocol
 
@@ -41,20 +41,20 @@ in the module document.
 Run the focused page check for every Bazi change:
 
 ```powershell
-node .\check-bazi-page.js
+node tests/run.js bazi
 ```
 
 Run the baseline suite when calculation output can change:
 
 ```powershell
-node .\check-baselines.js
+node tests/run.js shared
 ```
 
 Run syntax checks for modified JavaScript files:
 
 ```powershell
 node --check .\bazi-engine.js
-node --check .\check-bazi-page.js
+node --check tests/check-bazi-page.js
 ```
 
 ## Integration Contract

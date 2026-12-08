@@ -356,7 +356,10 @@ h1,h2,h3,.card-title h2,.card-title h3,.gua-name,.question-clamp,.blank strong,.
   .ug-library .reference-table td{border:0;padding:2px 0}
   .ug-library .reference-table td:first-child{font-weight:700}
   .ug-library .ug-pick{width:100%;margin-top:6px;min-height:42px}
-  .vd-table thead{display:none}.vd-table tr{display:grid;grid-template-columns:1fr auto;padding:6px 0;border-bottom:1px solid #eadfc8}.vd-table td{border:0!important;padding:2px 4px}.vd-table td:first-child{grid-column:1/-1;font-size:11px;color:var(--pm-muted)}.vd-table td:nth-child(4){grid-column:1/-1}
+  .vd-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .vd-table tr { display: grid; grid-template-columns: minmax(0,1fr); padding: 7px 6px; border-bottom: 1px solid #eadfc8; }
+  .vd-table td { border: 0 !important; padding: 2px 4px; overflow-wrap: anywhere; }
+  .vd-table td:first-child, .vd-table td:last-child { color: var(--pm-muted); font-size: 12px; }
 }
 @media print{.us-actions,.us-panel,.vd-foot button,.ai-box{display:none!important}.why-details,.review-box{border:0}.why-details>.why-body{display:block}}
 .ug-library .reference-table-wrap{overflow-x:auto}

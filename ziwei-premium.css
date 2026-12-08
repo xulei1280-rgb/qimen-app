@@ -532,9 +532,10 @@ html[data-theme="dark"] .zw .ai-header-tools .api-key-button:hover{background:#d
   html[data-density="clear"] .zw .zw-sheet-nav,html[data-density="clear"] .zw .zw-sheet-close{display:inline-grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;color:var(--zw-indigo-2);background:var(--zw-indigo-wash);font-size:20px;line-height:1}
   html[data-density="clear"] .zw .zw-sheet-head h2{text-align:center;font-size:16px}
   html[data-density="clear"] .zw .detail-grid{min-height:0}
-  .zw .horoscope-controls{grid-template-columns:1fr auto}
+  .zw .horoscope-controls{grid-template-columns:minmax(0,1fr) auto}
   .zw .zw-timeline{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}
-  .zw .zw-timeline li{flex:0 0 76px;scroll-snap-align:start}
+  .zw .zw-timeline li{flex:0 0 84px;scroll-snap-align:start}
+  .zw .zw-timeline li small{white-space:nowrap}
   .zw .ai-panel,.zw .records-panel{padding:1rem}
   .zw .zw-entry-summary strong{font-size:13.5px}
 }
@@ -909,3 +910,30 @@ html[data-theme="dark"] .zw .zw-dict-groups button[aria-current] i{color:inherit
 #zwRecentLocation{max-width:100%;margin:6px 0 0;white-space:normal;text-align:left}
 .zw-secondary-stars summary{cursor:pointer;font-weight:650}
 .zw-secondary-stars .detail-stars{margin-top:8px}
+
+.zw :is(.zw-luck,.horoscope-card,.zw-timeline-wrap) { min-width: 0; max-width: 100%; box-sizing: border-box; }
+@media (max-width: 760px) {
+  .zw .time-basis-field { min-inline-size: 0; }
+  .zw .time-basis-field > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .zw #zwTimeOptions, .zw:not(.zw-cast) #zwTimeOptions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 6px; min-width: 0; }
+  .zw #zwTimeOptions .zw-time-label { display: block; flex-basis: 100%; }
+  .zw #zwTimeOptions #zwBirthBasis { display: contents; }
+  .zw #zwTimeOptions #zwSolarOption { display: inline-flex; align-items: center; gap: 2px; order: -1; }
+  .zw #zwTimeOptions .zw-time-label { order: -2; }
+  .zw #zwTimeOptions label { font-size: 13px; white-space: nowrap; gap: 4px; padding-inline: 4px; }
+  .zw #zwTimeOptions label input { margin: 0; }
+  .zw #zwTimeOptions #zwSaveChoice { flex-basis: 100%; }
+  .zw #zwTimeOptions .zw-help { margin-left: 0; position: relative; flex: none; }
+  .zw #zwTimeOptions .zw-help::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; }
+}
+@media (max-width: 320px) {
+  .zw .horoscope-card { padding-inline: 12px; }
+  .zw .horoscope-controls { grid-template-columns: minmax(0,1fr); }
+  .zw #zwTimeOptions, .zw:not(.zw-cast) #zwTimeOptions { column-gap: 4px; }
+  .zw #zwTimeOptions label { font-size: 12px; gap: 3px; padding-inline: 2px; }
+}
+
+@media (max-width: 760px) {
+  .zw .zw-pop.zw-pop-sheet.zw-pop-time { top: var(--zw-time-edge, 8px) !important; bottom: auto; max-height: var(--zw-time-space, 40vh); }
+  .zw .zw-pop.zw-pop-sheet.zw-pop-time.zw-pop-time-above { top: auto !important; bottom: var(--zw-time-edge); }
+}

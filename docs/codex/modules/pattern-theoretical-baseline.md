@@ -10,7 +10,7 @@
 - 候选五档（偏低至顶级）：2,454／5,792／11,508／3,251／911。
 - 资格门槛后五档：2,454／5,792／11,973／2,854／843（10.26%／24.22%／50.06%／11.93%／3.52%）。
 - 直方图 SHA-256：`5d1f0f1ac65df54880dd0948dac3068adc1ed3f3049a5c8dd9de21919e811e47`。
-- 复现：在本分支执行 `node check-pattern-review.js --baseline`；不写文件，不改变工作区。
+- 复现：在本分支执行 `node tests/check-pattern-review.js --baseline`；不写文件，不改变工作区。
 - 下方 B1 和 v11 仅为历史；不得用它们解释 v13。新旧分布差异来自规则事实／资格／净结算改变，
   不表示现实命运改善或预测准确率提高。迁移与阈值敏感性见 [`pattern-review-audit-v1.md`](pattern-review-audit-v1.md)。
 

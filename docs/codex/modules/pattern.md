@@ -13,7 +13,7 @@ is `pattern-percentile-design.md`.
 Start with `bazi-engine.js`. Search only these anchors:
 
 ```powershell
-rg -n "analyzePattern|strength|pattern|useful|special|comboConflict|remedy" bazi-engine.js check-bazi-page.js
+rg -n "analyzePattern|strength|pattern|useful|special|comboConflict|remedy" bazi-engine.js tests/check-bazi-page.js
 ```
 
 ## Decision Boundary
@@ -131,8 +131,8 @@ rg -n "analyzePattern|strength|pattern|useful|special|comboConflict|remedy" bazi
 
 ```powershell
 node --check .\bazi-engine.js
-node .\check-bazi-page.js
-node .\check-baselines.js
+node tests/run.js bazi
+node tests/run.js shared
 ```
 
 ## Optimization Tracking

@@ -200,3 +200,12 @@ h1{
 @media (prefers-reduced-motion:reduce){
   .pm-reveal{opacity:1!important;transform:none!important}
 }
+
+@media (max-width: 760px) {
+  /* Keep text entry at the iOS focus-zoom threshold across module themes. */
+  :is(input:not([type]), input:is([type="text"],[type="search"],[type="password"],[type="email"],[type="number"],[type="tel"],[type="url"],[type="date"],[type="time"],[type="datetime-local"]), select, textarea) { font-size: 16px !important; min-width: 0; }
+  input:is([type="date"],[type="time"],[type="datetime-local"]) {
+    -webkit-appearance: none; appearance: none; display: block; box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%;
+  }
+  input:is([type="date"],[type="time"],[type="datetime-local"])::-webkit-date-and-time-value { min-width: 0; text-align: inherit; }
+}

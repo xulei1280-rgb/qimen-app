@@ -790,26 +790,41 @@
 
   function validateAiInterpretation(input){
     input=input||{};
-    var text=String(input.answer||''),kernel=input.kernel||{},plate=input.plate,errors=[];
+    var text=String(input.answer||''),kernel=input.kernel||{},plate=input.plate,errors=[],warnings=[];
     if(!kernel.fixedUseGod||!kernel.assessment||!Array.isArray(kernel.evidenceCatalog)||!plate||!Array.isArray(plate.lines))throw new Error('AI 校验需要固定用神、规则内核、证据目录和盘面');
     var evidenceById={},validIds=new Set();kernel.evidenceCatalog.forEach(function(item){validIds.add(item.id);evidenceById[item.id]=String(item.text||'')});
     var references=Array.from(new Set(Array.from(text.matchAll(/\[([A-Z]\d{2})\]/g)).map(function(match){return match[1]})));
     var refusal='一个卦只能问同一件事，请重新起卦',normalized=text.trim().replace(/\s+/g,'').replace(/[!！。]+$/,'');
-    if(normalized===refusal)return {valid:true,errors:[],references:[],topicRefusal:true};
+    if(normalized===refusal)return {valid:true,canUseSafely:true,errors:[],warnings:[],references:[],topicRefusal:true};
     if(text.indexOf(refusal)>=0)errors.push('换题拒答必须是唯一内容，不得夹带盘面断语');
-    var useGod=kernel.fixedUseGod;
+    var useGod=kernel.fixedUseGod, assessment=kernel.assessment;
     if(text.indexOf(useGod.lineLabel)<0||text.indexOf(useGod.relative)<0||text.indexOf(useGod.stemBranch)<0)errors.push('没有按冻结用神写明爻位、六亲和干支');
     if(text.indexOf(kernel.assessment.arbitration.label)<0)errors.push('没有采用内核的力量倾向');
-    if(references.indexOf('U01')<0||references.length<3)errors.push('有效内核证据引用不足');
+    if(references.indexOf('U01')<0||references.filter(function(id){return validIds.has(id)}).length<3)errors.push('有效内核证据引用不足');
     var invalid=references.filter(function(id){return !validIds.has(id)});
     if(invalid.length)errors.push('引用了不存在的证据 '+invalid.join('、'));
-    var factPattern=/用神|世爻|应爻|月建|日辰|本卦|变卦|初爻|二爻|三爻|四爻|五爻|上爻|兄弟|父母|子孙|妻财|官鬼|旬空|月破|日冲|回头生|回头克|回头冲|化进|化退|化长生|化帝旺|化墓|化绝|动墓|伏吟|反吟|六合|六冲|三合|独发|独静|随鬼入墓|化空|化破|真空|假空|出空|填实|明动|暗动|旺相静爻|静爻|动爻|日破|旺|相|休|囚|死/;
+    var factPattern=/用神|世爻|应爻|月建|日辰|本卦|变卦|初爻|二爻|三爻|四爻|五爻|上爻|旬空|月破|日冲|回头生|回头克|化进|化退|伏吟|反吟|六合|六冲|三合|独发|独静|明动|暗动|静爻|动爻/;
     var lineNames=['初爻','二爻','三爻','四爻','五爻','上爻'],relatives=['兄弟','父母','子孙','妻财','官鬼'],terms=['旬空','月破','日冲','回头生','回头克','回头冲','化进','化退','化长生','化帝旺','化墓','化绝','动墓','伏吟','反吟','卦变反吟','六合变六冲','六冲变六合','三合','独发','独静','随鬼入墓','化空','化破','真空','假空','六合','六冲','明动','暗动','旺相静爻','静爻','动爻','日破'];
     var shiLine=plate.lines.find(function(value){return value.shi}),yingLine=plate.lines.find(function(value){return value.ying}),focusLine=plate.lines.find(function(value){return value.label===useGod.lineLabel});
     var namedLines={'世爻':shiLine,'应爻':yingLine,'用神':focusLine};
     function namedItem(name){var value=namedLines[name];return value&&(name==='用神'&&useGod.hidden?value.hidden:value.original)}
+    // Only a complete, verbatim paragraph from the frozen assessment can be
+    // treated as a quotation. Additional text still goes through claim checks.
+    var nativeEvidence=new Map((assessment.evidence||[]).filter(function(row){return evidenceById[row.id]===row.text})
+      .map(function(row){return [row.text,row.id]}));
+    var paragraphs=text.split(/\n+/).map(function(part){return part.trim()}).filter(Boolean);
+    function quotedEvidence(paragraph){
+      var body=paragraph.replace(/^(?:>\s*|[-*•]\s+)/,"").replace(/^(?:\[[A-Z]\d{2}\]\s*)+/,"")
+        .replace(/(?:\s*\[[A-Z]\d{2}\])+\s*$/,"").trim();
+      return nativeEvidence.get(body)||nativeEvidence.get(body.replace(/。$/,""));
+    }
+    var prose=paragraphs.filter(function(part){
+      var quote=quotedEvidence(part);
+      if(quote&&!part.includes("["+quote+"]"))warnings.push("部分盘面事实缺少对应的行内证据编号");
+      return !quote;
+    }).join("\n");
     // 编号只能证明来源存在；主谓对应关系另与冻结盘面核对。
-    var compact=text.replace(/\*\*/g,'').replace(/[ \t]/g,'');
+    var compact=prose.replace(/\*\*/g,"").replace(/[ \t]/g,"");
     Array.from(compact.matchAll(/(世爻|应爻|用神)(?:为|是|位于|在|：|:)?(初爻|二爻|三爻|四爻|五爻|上爻)/g)).forEach(function(match){
       if(!namedLines[match[1]]||namedLines[match[1]].label!==match[2])errors.push(match[1]+'与爻位对应错误');
     });
@@ -839,25 +854,139 @@
       if(certainMatch&&!/(不能|无法|不应|不要|不得|并非|未必|不代表|不|没有)(?:说|认为|断言|据此)?$/.test(clause.slice(0,certainMatch.index)))errors.push('不得把传统条件解释为必然发生的现实结果');
       if(/(明天|后天|下周|下个月|\d{1,2}月\d{1,2}[日号]).{0,12}(会|将|必|能).{0,8}(成功|回款|到账|录取|复合|康复|发生)/.test(clause)&&!/(可能|或许|若|如果|待|观察|不能|无法|不确定|未必)/.test(clause))errors.push('具体应期不得写成无条件的现实预言');
     });
-    text.split(/\n+/).map(function(part){return part.trim()}).filter(Boolean).forEach(function(paragraph){
-      var plain=paragraph.replace(/^#{1,6}\s*/,'').replace(/^[-*•]\s*/,'');
-      if(/^[^：:]{1,16}[：:]?$/.test(plain)&&!factPattern.test(plain))return;
-      if(!factPattern.test(plain))return;
-      var ids=Array.from(plain.matchAll(/\[([A-Z]\d{2})\]/g)).map(function(match){return match[1]}),known=ids.filter(function(id){return validIds.has(id)});
-      if(!known.length){errors.push('含盘面事实的段落未附可核对证据编号');return}
-      var cited=known.map(function(id){return evidenceById[id]}).join('；');
-      lineNames.forEach(function(term){if(plain.indexOf(term)>=0&&cited.indexOf(term)<0)errors.push('爻位“'+term+'”与本段引用证据不匹配')});
-      relatives.forEach(function(term){if(plain.indexOf(term)>=0&&cited.indexOf(term)<0)errors.push('六亲“'+term+'”与本段引用证据不匹配')});
-      Array.from(plain.matchAll(/[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]/g)).map(function(match){return match[0]}).forEach(function(gz){if(cited.indexOf(gz)<0)errors.push('干支“'+gz+'”与本段引用证据不匹配')});
-      terms.forEach(function(term){if(plain.indexOf(term)>=0&&cited.indexOf(term)<0)errors.push('关系“'+term+'”与本段引用证据不匹配')});
+    var gzPattern=/[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]/g;
+    var timingTexts=[...(kernel.assessment.timingConditions||[]),...(kernel.assessment.voidDetails||[]).map(function(item){return item.timing}),
+      kernel.assessment.monthBreakTiming,...(kernel.ruleVerdict?.timing||[]),
+      ...kernel.evidenceCatalog.filter(function(item){return /^T\d{2}$/.test(item.id)}).map(function(item){return item.text})].filter(Boolean);
+    var branchDates=/([子丑寅卯辰巳午未申酉戌亥](?:[、或/][子丑寅卯辰巳午未申酉戌亥])*)(?=日|月)/g;
+    var timingBranches=new Set(timingTexts.flatMap(function(condition){
+      return Array.from(String(condition).matchAll(branchDates)).flatMap(function(match){return match[1].split(/[、或/]/)});
+    }));
+    var plateItems=plate.lines.flatMap(function(line){return [line.original,line.moving?line.changed:null,line.hidden].filter(Boolean)});
+    var knownGz=new Set([plate.calendar.monthGZ,plate.calendar.dayGZ,...plateItems.map(function(item){return item.stem+item.branch})]);
+    var catalog=Object.values(evidenceById).join("；"), tags=(plate.tags||[]).join("、");
+    var subjects=/初爻|二爻|三爻|四爻|五爻|上爻|世爻|应爻|用神/g;
+    var lineState=/^(?:的)?(?:伏神|伏藏|变爻|动而化|变为|化为|变出|本爻)/;
+    var future=/逢|待|若|如果|出月|出空|填实|冲空|逢合|应期|(?:直到|等到|至|到)(?=[甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥])/;
+    var claimTerms=terms.slice().sort(function(a,b){return b.length-a.length});
+    var termPattern=new RegExp(claimTerms.join("|"),"g");
+    var focus=assessment.focus;
+    var focusLabel=focus&&("用神"+focus.lineLabel+" "+focus.stem+focus.branch+focus.element);
+    var focusEvidence=[...nativeEvidence.keys()].filter(function(value){return focusLabel&&value.startsWith(focusLabel)});
+    var graveEvidence=[...nativeEvidence.keys()].filter(function(value){return value.includes("为用神动墓")});
+    function addVoidFact(facts,detail){
+      if(detail?.status==="真空")facts.push("真空");
+      if(detail?.status==="不为空")facts.push("假空");
+    }
+    function subjectFacts(line,item,mode){
+      if(!line||!item)return [];
+      var hidden=mode==="hidden", moving=!hidden&&line.moving, branch=item.branch;
+      var facts=mode==="original"?line.facts.slice():branchRelation(plate.calendar.monthBuild,branch,"月").concat(branchRelation(plate.calendar.dayBranch,branch,"日"));
+      if(plate.calendar.voidBranches.includes(branch))facts.push("旬空");
+      if(!hidden)facts.push(...line.changeFacts);
+      facts.push(moving?"动爻":"静爻",moving?"明动":"未发动");
+      var actor=assessment.actors?.find(function(row){return row.lineLabel===line.label&&Boolean(row.hidden)===hidden});
+      if(actor){
+        if(mode!=="changed"){
+          facts.push(...actor.facts,actor.actionState);
+          addVoidFact(facts,actor.voidStatus);
+        }
+        if(moving)facts.push(...actor.changeFacts);
+      }
+      if(focus?.lineLabel===line.label&&Boolean(focus.hidden)===hidden){
+        if(mode!=="changed"){
+          addVoidFact(facts,assessment.voidDetails?.find(function(detail){return detail.target==="用神"}));
+          if(focusEvidence.some(function(value){return value.includes("按暗动条件看待")}))facts.push("暗动");
+          if(focusEvidence.some(function(value){return value.includes("按日破条件看待")}))facts.push("日破");
+          if(graveEvidence.length)facts.push("动墓");
+        }
+        if(moving){
+          var stage=lifeStage(focus.element,line.changed.branch);
+          if(stage)facts.push("化"+stage);
+          if(plate.calendar.voidBranches.includes(line.changed.branch))facts.push("化空");
+          if(CLASH[plate.calendar.monthBuild]===line.changed.branch)facts.push("化破");
+        }
+      }
+      if(mode==="original"&&graveEvidence.some(function(value){return value.startsWith(line.label+" "+item.stem+item.branch+item.element+"为用神动墓")}))facts.push("动墓");
+      return facts;
+    }
+    var actorTerms=/^(?:动爻|静爻|旺相静爻|明动|暗动|日破)$/;
+    var otherActor=/(?:受|被|遭|得|靠|由|因|与|和|同|跟|对|见|遇|怕|畏|喜|忌|无|缺)(?:到|来自|其他|其余|别的|该|此|同类|[一二两三四五六]个)*$/;
+    var actorPredicate=/^(?:生|克|冲|合|扶|帮|制|助|来|支援|支持|作用|相互|之间|关系)/;
+    var topicTitle=/^(?:用神|世爻|应爻|动爻|静爻|伏神|变爻|日辰|月建)(?:(?:与|和|及|、)(?:用神|世爻|应爻|动爻|静爻|伏神|变爻|日辰|月建))*(?:关系|说明|分析|依据|对照|区别)[:：]?$/;
+    prose.split(/\n+/).forEach(function(paragraph){
+      var plain=paragraph.replace(/^#{1,6}\s*/,"").replace(/^[-*•]\s*/,"").replace(/\*\*/g,"");
+      var ids=Array.from(plain.matchAll(/\[([A-Z]\d{2})\]/g),function(match){return match[1]});
+      var cited=ids.map(function(id){return evidenceById[id]||""}).join("；");
+      var content=plain.replace(/\[[A-Z]\d{2}\]/g,"").replace(/[ \t]/g,"");
+      if(/^#{1,6}\s+/.test(paragraph)&&topicTitle.test(content))return;
+      var needsCitation=false,localTerms=new Set();
+      content.split(/[。！？!?；;，,]/).forEach(function(clause){
+        if(!clause)return;
+        var heading=/^(?:结论与倾向|固定用神|支持证据|反向证据|世应日月动变|可能应期条件|应期依据(?:是什么)?|不确定处|现实行动建议)[:：]?$/.test(clause);
+        if(heading)return;
+        for(var gzMatch of clause.matchAll(gzPattern)){
+          var gz=gzMatch[0], before=clause.slice(0,gzMatch.index), after=clause.slice(gzMatch.index+2);
+          var calendar=before.match(/(月建|日辰)(?:为|是|改为|[:：])?$/);
+          var isFuture=future.test(before)&&!calendar;
+          if(GZ60.indexOf(gz)<0||calendar&&gz!==(calendar[1]==="月建"?plate.calendar.monthGZ:plate.calendar.dayGZ)||
+             (!knownGz.has(gz)&&!(isFuture&&timingBranches.has(gz[1])))){
+            errors.push("干支“"+gz+"”与冻结盘面或应期条件不符");
+          }
+          if(isFuture&&/^(?:日|月)?(?:就会|便会|将会|会|必|一定).{0,12}(成功|成事|回款|到账|录取|复合|康复|发生)/.test(after))errors.push("具体应期不得写成无条件的现实预言");
+          needsCitation=true;localTerms.add(gz);
+        }
+        for(var branchMatch of clause.matchAll(branchDates)){
+          var beforeBranch=clause.slice(0,branchMatch.index);
+          if(!future.test(beforeBranch)||/[甲乙丙丁戊己庚辛壬癸]$/.test(beforeBranch))continue;
+          for(var branch of branchMatch[1].split(/[、或/]/)){
+            if(!timingBranches.has(branch))errors.push("应期地支“"+branch+"”无冻结依据");
+          }
+          needsCitation=true;
+        }
+        var calendarBranch=clause.match(/^(?:当前|目前|现在|本卦)?(月建|日辰)(?:为|是|改为|[:：])([子丑寅卯辰巳午未申酉戌亥])(?![年月日])/);
+        if(calendarBranch&&calendarBranch[2]!==(calendarBranch[1]==="月建"?plate.calendar.monthGZ:plate.calendar.dayGZ)[1])errors.push(calendarBranch[1]+"地支与冻结盘面不符");
+        var heads=Array.from(clause.matchAll(subjects));
+        heads.forEach(function(head,index){
+          var name=head[0], part=clause.slice(head.index+name.length,heads[index+1]?.index??clause.length);
+          if(!part)return;
+          var suffix=part.replace(/^(?:为|是|在|位于|[:：·])+/, "");
+          var line=namedLines[name]||plate.lines.find(function(row){return row.label===name});
+          var qualifier=suffix.match(lineState)?.[0]||"";
+          var mode=/伏/.test(qualifier)||name==="用神"&&useGod.hidden&&!qualifier?"hidden":/变|化/.test(qualifier)?"changed":"original";
+          var item=line&&(mode==="hidden"?line.hidden:mode==="changed"?(line.moving?line.changed:null):line.original);
+          var identity=suffix.slice(qualifier.length).match(/^(?:为|是|[:：·])?(兄弟|父母|子孙|妻财|官鬼)?([甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])?/);
+          if(qualifier&&!item||identity[1]&&identity[1]!==item?.relative||identity[2]&&identity[2]!==item?.stem+item?.branch)errors.push(name+"与原爻、变爻或伏神的身份不符");
+          if(identity[1])localTerms.add(identity[1]);
+          localTerms.add(name);needsCitation=true;
+          var facts=subjectFacts(line,item,mode);
+          for(var found of suffix.matchAll(termPattern)){
+            var term=found[0], prefix=suffix.slice(0,found.index);
+            if(/^(?:六合|六冲|三合|独发|独静|伏吟|反吟|卦变反吟|随鬼入墓)$/.test(term))continue;
+            if(actorTerms.test(term)&&otherActor.test(prefix)&&actorPredicate.test(suffix.slice(found.index+term.length)))continue;
+            var negated=/(?:非|不是|并非|没有|未|不|无)(?:为|属|是)?$/.test(prefix);
+            var conditional=future.test(prefix);
+            if(!conditional&&Boolean(facts.some(function(fact){return fact===term||fact.startsWith(term+"（")}))===negated)errors.push(name+"的“"+term+"”与冻结盘面不符");
+          }
+        });
+        var hex=clause.match(/(本卦|变卦)(?:为|是|[:：])([^，。；、]{1,5})$/);
+        if(hex){var name=(hex[1]==="本卦"?plate.primary:plate.changed);if(![name.name,name.fullName].includes(hex[2].replace(/卦$/,"")))errors.push(hex[1]+"与冻结盘面不符")}
+        for(var found of clause.matchAll(termPattern)){
+          var term=found[0];localTerms.add(term);needsCitation=true;
+          if(!heads.length&&!catalog.includes(term)&&!tags.includes(term)&&
+             !/(?:非|不是|并非|没有|未|不|无)(?:为|属|是)?$/.test(clause.slice(0,found.index)))errors.push("关系“"+term+"”在冻结盘面无依据");
+        }
+        if(factPattern.test(clause))needsCitation=true;
+      });
+      if(needsCitation&&(!ids.length||[...localTerms].some(function(term){return !cited.includes(term)})))warnings.push("部分盘面事实缺少对应的行内证据编号");
     });
     if(/[七八九十]爻/.test(text))errors.push('出现了盘面不存在的爻位');
     plate.lines.filter(function(line){return !line.moving}).forEach(function(line){
       var claim=new RegExp(line.label+'[^。；\\n]{0,12}(发动|为动爻)');
       var negative=new RegExp(line.label+'[^。；\\n]{0,12}(未发动|没有发动|不发动|并非动爻|为静爻)');
-      if(text.split(/[。；\n，,]/).some(function(clause){return claim.test(clause)&&!negative.test(clause)}))errors.push('把静爻'+line.label+'写成了动爻');
+      if(prose.split(/[。；\n，,]/).some(function(clause){return claim.test(clause)&&!negative.test(clause)}))errors.push('把静爻'+line.label+'写成了动爻');
     });
-    return {valid:errors.length===0,errors:Array.from(new Set(errors)),references:references};
+    return {valid:errors.length===0&&warnings.length===0,canUseSafely:errors.length===0,errors:Array.from(new Set(errors)),warnings:Array.from(new Set(warnings)),references:references};
   }
 
   var api={

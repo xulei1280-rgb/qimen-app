@@ -11,7 +11,7 @@ Calculation first in `bazi-engine.js`; rendering/state in `bazi.html` only when 
 
 ```powershell
 rg -n "luck|flowYear|flowMonth|solarTerm|monthPillar|getLuckData|luckStart" bazi-engine.js
-rg -n "luckSelection|selectedLuckContextText|renderLuck|switchLuckSelection|restoreLuckSelection" bazi.html check-bazi-page.js
+rg -n "luckSelection|selectedLuckContextText|renderLuck|switchLuckSelection|restoreLuckSelection" bazi.html tests/check-bazi-page.js
 ```
 
 ## Required Behavior
@@ -31,6 +31,6 @@ rg -n "luckSelection|selectedLuckContextText|renderLuck|switchLuckSelection|rest
 
 ```powershell
 node --check .\bazi-engine.js
-node .\check-bazi-page.js
-node .\check-baselines.js
+node tests/run.js bazi
+node tests/run.js shared
 ```

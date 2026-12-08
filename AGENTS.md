@@ -17,6 +17,13 @@ latest `main`.
 - Dedicated module worktrees remain isolated: they do not push or merge. Their
   coordinator reviews and integrates them into `main` before publishing.
 
+## Testing and release handoff
+
+- Run one local entry point from the repository root: `node tests/run.js <qimen|bazi|liuyao|ziwei|daily|shared|smoke>`. Choose the changed module. Use `shared` for common dependencies and `smoke` for cross-module changes. Add `--browser` when browser behavior needs checking. It uses the local preview and Playwright settings (`BASE_URL`, `PW_CHANNEL=msedge`, `PLAYWRIGHT_PATH`). A skipped check does not count as a pass.
+- Reuse acceptance results when the exact files being published have already passed the applicable checks. For a commit/push-only handoff, verify Git status, the staged paths, and the pushed commit. Where deployment verification is requested, check the deployment for that commit. Rerun only affected checks when a covered file has changed, the evidence cannot be tied to the staged contents, or the user explicitly requests a rerun.
+- Extend the tests for the affected module under `tests/`. Keep the two root compatibility commands for README. Routine work does not read or run `tests/archive/`. Open an archived script only when the task calls for historical validation or to repair its paths. Do not run the 3,300-year scan without explicit authorization.
+- Keep successful check output to one line. Inspect the relevant error and rerun the affected group only when needed.
+
 Before changing Bazi code, read `docs/codex/bazi-module-guide.md`, then read only
 the document for the module assigned to this worktree:
 

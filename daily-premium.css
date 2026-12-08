@@ -40,8 +40,6 @@
   white-space: nowrap;
 }
 .daily-page .utility-row button:hover { background: rgba(242,234,217,.13); }
-.daily-page .skip-link { position: fixed; top: 10px; left: 12px; z-index: 5; clip-path: inset(100%); padding: 8px 12px; color: var(--pm-on-ink); background: var(--daily-pine); border-radius: 8px; }
-.daily-page .skip-link:focus { clip-path: none; }
 
 .daily-page button, .daily-main :is(input, select, textarea) { font: inherit; color: inherit; }
 .daily-page button {
@@ -345,8 +343,8 @@
   .profile-name { font-size: 16px; }
   .daily-main #profileSelect { width: 120px; }
   .profile-create-form { grid-template-columns: minmax(0,1fr) auto; gap: 9px 10px; }
-  .daily-main .birth-date-controls { grid-template-columns: minmax(53px,1.2fr) repeat(4,minmax(0,1fr)); }
-  .daily-main .birth-date-controls :is(input,select) { padding-inline: 3px; font-size: 13px; }
+  .daily-main .birth-date-controls { grid-template-columns: minmax(76px,1.2fr) repeat(2,minmax(0,1fr)); }
+  .daily-main .birth-date-controls :is(input,select) { padding-inline: 4px; }
   .daily-main .birth-date-controls select {
     appearance: none;
     padding-right: 11px;
@@ -357,7 +355,7 @@
   }
   .date-rail { grid-template-columns: 34px minmax(111px,1fr) 34px minmax(65px,auto); gap: 3px; }
   .daily-main .date-rail button { padding-inline: 3px; }
-  .daily-main .date-rail input { padding-inline: 3px; font-size: 13px; }
+  .daily-main .date-rail input { padding-inline: 4px; }
   .snapshot-state { grid-column: 1 / -1; text-align: left; }
   .fortune-sheet { display: block; padding: 10px; }
   .fortune-copy { padding: 0; }
@@ -383,3 +381,22 @@
 @media (prefers-reduced-motion: reduce) {
   .daily-page *, .daily-page *::before, .daily-page *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
 }
+
+@media (max-width: 760px) {
+  .daily-basis-options { column-gap: 5px; }
+  .daily-basis-option { padding-inline: 4px; gap: 2px; }
+  .daily-basis-option label { gap: 4px; }
+  .daily-basis-option input { margin: 0; }
+  .daily-basis-option .daily-help { position: relative; }
+  .daily-basis-option .daily-help::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; }
+}
+@media (max-width: 320px) {
+  .daily-basis-option { padding-inline: 2px; }
+  .daily-basis-option label { font-size: 12px; gap: 2px; }
+  .date-rail { grid-template-columns: 34px minmax(0,1fr) 34px; }
+  .date-rail .today-button { grid-column: 1 / -1; justify-self: start; }
+}
+
+.daily-main #dailyTermDialog.daily-time-help {
+    position: fixed; inset: var(--daily-help-top, 8px) 0 auto; margin: 0 auto; max-height: var(--daily-help-space, 40vh);
+  }

@@ -9,7 +9,7 @@ Improve desktop/mobile layout and interaction without changing chart calculation
 Start with `bazi.html`. Locate only the component named in the request:
 
 ```powershell
-rg -n "@media|renderBazi|renderPillarTable|renderCoreCards|renderBasicInfo|renderStructure|renderProfessionalLuckPanel|renderHistory" bazi.html check-bazi-page.js
+rg -n "@media|renderBazi|renderPillarTable|renderCoreCards|renderBasicInfo|renderStructure|renderProfessionalLuckPanel|renderHistory" bazi.html tests/check-bazi-page.js
 ```
 
 ## Allowed Scope
@@ -28,7 +28,7 @@ rg -n "@media|renderBazi|renderPillarTable|renderCoreCards|renderBasicInfo|rende
 ## Required Checks
 
 ```powershell
-node .\check-bazi-page.js
+node tests/run.js bazi
 ```
 
 After a visible change, verify the affected desktop and mobile view in the browser.

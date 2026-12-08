@@ -392,7 +392,7 @@
     }
     function closeDict(restore = true) {
       dlg.hidden = true; doc.documentElement.classList.remove('bz-dict-lock');
-      if (restore && dictReturn?.isConnected) dictReturn.focus({ preventScroll: true });
+      if (restore && dictReturn?.isConnected && dictReturn.getClientRects().length) dictReturn.focus({ preventScroll: true });
     }
     const dictGroups = dlg.querySelector('.bz-dict-groups');
     const dictCount = dlg.querySelector('.bz-dict-count'), dictClear = dlg.querySelector('.bz-dict-clear');
@@ -450,7 +450,7 @@
       const target = key && [...dictBody.querySelectorAll('[data-term]')].find(n => n.dataset.term === key);
       dictBody.scrollTop = 0;
       if (target) { dictBody.scrollTop = target.offsetTop - dictBody.clientHeight / 4; target.querySelector('button').focus({ preventScroll: true }); }
-      else dictSearch.focus({ preventScroll: true });
+      else dlg.querySelector('.bz-dict-x').focus({ preventScroll: true });
     }
     function ask(key) {
       const line = chartLine(key, view); close(); closeDict(false);

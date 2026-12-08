@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, maximum-scale=3.0">
 <title>奇门遁甲 - 时家转盘排盘</title>
-<link rel="stylesheet" href="premium-base.css?v=20261101.2">
+<link rel="stylesheet" href="premium-base.css?v=20261209.1">
 <link rel="stylesheet" href="qimen-premium.css?v=20261207.4">
 <link rel="stylesheet" href="module-nav.css?v=20261207.1">
 <script src="module-nav.js?v=20261207.1" defer></script>
@@ -226,7 +226,7 @@
 <script src="bazi-shensha.js?v=20261122.1"></script>
 <script src="birth-time.js?v=20261107.1"></script>
 <script src="bazi-engine.js?v=luck-20261128.19"></script>
-<script src="shared-birth-profiles.js?v=20261207.1"></script>
+<script src="shared-birth-profiles.js?v=20261209.1"></script>
 <script src="qimen-birth-link.js?v=20261207.1"></script>
 <script src="china-locations.js?v=20261122.1"></script>
 <script src="deepseek-client.js?v=20260817.1"></script>
@@ -705,11 +705,12 @@ function presentQimenLocation(location){
   document.getElementById('longitude').value=location?String(location.lng):'';
   document.getElementById('eventLocationDisplay').textContent=location?.name||'请选择起局地点（省 / 市 / 县区）';
 }
-function setQimenLocationPanel(open){
+function setQimenLocationPanel(open, focusSearch=true){
   document.getElementById('eventLocationPanel').hidden=!open;
   document.getElementById('eventLocationDisplay').setAttribute('aria-expanded',String(open));
   if(open){
     renderQimenLocations();
+    if(!focusSearch)return;
     var search=document.getElementById('eventLocationSearch');
     search.focus({preventScroll:true});
     var bounds=search.getBoundingClientRect();
@@ -730,8 +731,14 @@ function changeQimenSolarMode(){
   refreshSolarPreview();
   markPlateDirty();
 }
+document.getElementById("eventLocationPanel")?.parentElement?.addEventListener("keydown",function(event){
+  if(event.key!=="Escape"||document.getElementById("eventLocationPanel").hidden)return;
+  event.preventDefault();setQimenLocationPanel(false);
+  document.getElementById("eventLocationDisplay").focus({preventScroll:true});
+});
 function toggleQimenLocationPanel(){
-  if(document.getElementById('useTrueSolar').checked)setQimenLocationPanel(document.getElementById('eventLocationPanel').hidden);
+  if(document.getElementById('useTrueSolar').checked)setQimenLocationPanel(document.getElementById('eventLocationPanel').hidden,false);
+  document.getElementById('eventLocationDisplay').focus({preventScroll:true});
 }
 function renderQimenLocations(kind){
   var birth=kind==='birth',prefix=birth?'qimenBaziLocation':'eventLocation';

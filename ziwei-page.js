@@ -948,9 +948,10 @@
     };
   }
 
+  let birthOrigin = null;
   function makeRecord(snapshot, existing = null, changed = false) {
     const now = new Date().toISOString();
-    return {
+    const record = {
       ...existing,
       schemaVersion: 1,
       id: existing?.id || randomId("ziwei"),
@@ -963,6 +964,10 @@
       updatedAt: now,
       lastOpenedAt: now,
     };
+    birthOrigin = window.SharedBirthProfiles?.validatedOrigin(localStorage, record, "ziwei", birthOrigin) || null;
+    if (birthOrigin) record.originBirthRef = birthOrigin;
+    else delete record.originBirthRef;
+    return record;
   }
 
   function createRecordIfNeeded() {
@@ -1450,16 +1455,19 @@
   }
 
   let recordIndex;
-  let birthFormIsChart;
+  const mobileBirthControls = window.matchMedia("(max-width: 760px)");
+  let birthFormLayout;
   function placeBirthControls(chart) {
-    if (birthFormIsChart === chart) return;
-    birthFormIsChart = chart;
+    const mobile = mobileBirthControls?.matches;
+    const layout = chart ? (mobile ? "mobile-edit" : "desktop-edit") : "home";
+    if (birthFormLayout === layout) return;
+    birthFormLayout = layout;
     const basis = $("zwBirthBasis");
     const option = $("zwSolarOption"), beijing = $("zwBeijingOption");
     const help = $("zwSolarHelp"), save = $("zwSaveChoice");
     if (chart) {
       basis.prepend(beijing);
-      $("zwTimeLegend").appendChild(help);
+      (mobile ? option : $("zwTimeLegend")).appendChild(help);
       $("zwBirthActions").prepend(save);
       elements.locationTrigger.insertBefore(elements.birthLocationCoord, elements.locationTrigger.lastElementChild);
     } else {
@@ -1471,6 +1479,8 @@
     elements.personLabel.placeholder = chart ? "例如：自己、家人" : "姓名或备注（选填）";
     renderBirthLocationLabel();
   }
+
+  mobileBirthControls?.addEventListener("change", () => placeBirthControls(Boolean(state.snapshot)));
 
   function showHomePanel(name, chart = Boolean(state.snapshot)) {
     const recorded = !chart && name === "records";
@@ -1572,6 +1582,7 @@
     $("useDaylightSaving").checked = profile.useDaylightSaving;
     selectLocation(profile.location, false);
     syncConditionalFields();
+    birthOrigin = { sourceModule: "bazi", sourceId: profile.sourceId };
     if (buildFromForm(false)) elements.chartPanel.focus({ preventScroll: true });
   }
 
@@ -1580,6 +1591,7 @@
     const record = state.records.find((item) => item.id === recordId);
     if (!record) return;
     state.currentRecordId = record.id;
+    birthOrigin = window.SharedBirthProfiles?.validatedOrigin(localStorage, record, "ziwei", record.originBirthRef) || null;
     state.snapshot = record.natalSnapshot;
     state.horoscope = record.currentHoroscope || null;
     state.selectedPalaceIndex = state.snapshot.natal.palaces.find((palace) => palace.name === "命宫")?.index ?? 0;
@@ -1617,9 +1629,11 @@
     if (aiBusy()) return;
     if (needsBirthDiscard() && !window.confirm("当前有未保存的命盘或出生资料修改。确定放弃这些未保存内容并新建命盘？已保存记录不会删除。")) return;
     resetBirthView();
+    $("zwHomeTabs").querySelector("[aria-selected=true], button")?.focus({ preventScroll: true });
   }
 
   function resetBirthView() {
+    birthOrigin = null;
     elements.birthForm.reset();
     birthDateInput.setDate("solar", { year: 1990, month: 1, day: 1 }, { hour: 12, minute: 0 });
     elements.targetDate.value = todayText();
@@ -1650,7 +1664,6 @@
     renderConversation();
     syncRecordControls();
     notifyView("reset");
-    elements.personLabel.focus();
   }
 
   elements.birthForm.addEventListener("submit", (event) => {
@@ -1703,7 +1716,14 @@
   elements.locationTrigger.addEventListener("click", () => {
     elements.locationPanel.hidden = !elements.locationPanel.hidden;
     elements.locationTrigger.setAttribute("aria-expanded", String(!elements.locationPanel.hidden));
-    if (!elements.locationPanel.hidden) elements.locationSearch.focus();
+    elements.locationTrigger.focus({ preventScroll: true });
+  });
+  elements.locationTrigger.parentElement?.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || elements.locationPanel.hidden) return;
+    event.preventDefault();
+    elements.locationPanel.hidden = true;
+    elements.locationTrigger.setAttribute("aria-expanded", "false");
+    elements.locationTrigger.focus({ preventScroll: true });
   });
   elements.locationSearch.addEventListener("input", renderLocations);
   elements.resetBirth.addEventListener("click", resetPage);

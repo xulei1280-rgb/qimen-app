@@ -483,3 +483,27 @@
 .bz-dict input:focus-visible{outline:0}
 @media(max-width:760px){.bz-dict-try{min-height:44px}}
 @media(prefers-reduced-motion:reduce){.bz-dict *{animation:none!important;transition:none!important}}
+
+@media (max-width: 760px) {
+  .birth-time-options { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; }
+  .birth-time-options .birth-basis { display: contents; }
+  .birth-time-options #timeBasisLabel, .birth-time-options .option-save { flex-basis: 100%; }
+  .birth-time-options label { font-size: 13px; white-space: nowrap; }
+  .birth-time-options .explain-help { margin-left: 1px; }
+  .birth-time-options .explain-help-button { position: relative; }
+  .birth-time-options .explain-help-button::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; }
+  .birth-time-options input { margin: 0; }
+}
+@media (max-width: 320px) {
+  .birth-time-options { column-gap: 4px; }
+  .birth-time-options label { gap: 3px; font-size: 12px; }
+}
+
+@media (max-width: 760px) {
+  .birth-time-options .explain-help-backdrop { display: none; }
+  .birth-time-options .explain-help.is-open .explain-help-popover {
+    position: fixed; top: var(--birth-help-edge, 8px); bottom: auto; left: 50%; right: auto;
+    max-height: var(--birth-help-space, 40vh); transform: translateX(-50%);
+  }
+  .birth-time-options .explain-help.is-open .birth-help-above { top: auto; bottom: var(--birth-help-edge); }
+}

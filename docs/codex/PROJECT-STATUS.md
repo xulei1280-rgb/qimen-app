@@ -16,18 +16,26 @@ Use a dedicated module worktree when work must happen in parallel.
 
 - Shared branch: `main`
 - 自用版八字年度引擎当前为 `luck-outlook-20261128.19`，轨 2 已收官。
-- 自用版八字双图资源版本为 `20261206.1`。第五阶段续修与奇门主起盘农历接入已完成，覆盖五模块顶栏、八字与紫微记录、六爻问事表单、日运自动同步及奇门公农历起盘，打赏版仍为 `2401191`。
+- 自用版八字双图资源版本为 `20261206.1`。第五至第七阶段精修已完成，覆盖五模块顶栏、八字与紫微记录互通去重、六爻问事与 AI 硬软校验、奇门公农历起盘、日运精修及全站手机端体验优化；测试已统一收口到 `tests/`（入口 `node tests/run.js <module> [--browser]`）；打赏版仍为 `2401191`。
 - 2026-11-07 基线确认：后续从 I 盘最新 `main` 开始。确认时为 `8753c85`，包含新格局喜用引擎和夏令时校正；此提交号是记录点，不锁定后续基线。
 - 本地已清理旧格局喜用备份及已合入的历史分支；有独有提交或未提交改动的旧分支仅保留资料，不作开发基线。下方历史交接提到的备份或分支不代表仍在原位置。
 - Project pages: Qimen homepage `index.html`; Bazi page `bazi.html`; Liuyao page `liuyao.html`; Ziwei page `ziwei.html`
 - Bazi calculation: `bazi-engine.js`
 - Liuyao calculation: `liuyao-engine.js`
 - Ziwei engine evaluation: `docs/codex/ziwei-engine-evaluation.md`; fixed fixtures: `docs/codex/fixtures/ziwei-evaluation.json`
-- Bazi validation: `check-bazi-page.js` and `check-baselines.js`
-- Liuyao validation: `check-liuyao-page.js`
+- Validation entry point: `node tests/run.js <qimen|bazi|liuyao|ziwei|daily|shared|smoke> [--browser]` (root compatibility shims: `check-baselines.js`, `check-bazi-shensha.cjs`)
 - Module rules: `AGENTS.md` and `docs/codex/modules/`
 
 ## Active Handoff
+
+### 第七阶段 · 手机端体验与全站九项精修 & `tests/` 收口 — 2026-12-09
+
+- 自用版完成九项手机端体验与跨模块精修（资源缓存版本 `20261209.1`），并一并收口 `tests/` 目录重构与模块协作文档（`AGENTS.md`、`docs/codex/*`、`tests/run.js`）：
+  - **六爻**：AI 盘面校验拆分为硬错误拦截＋软引用提醒，完整补全原爻／变爻／伏神／用神动静空破生旺墓绝与跨主体措辞判断、支持卦名可选尾字「卦」与冻结应期地支依据，消除合法回答误杀同时保留全部反幻觉硬闸；移动端「依据明细」三格改单列纵排；用神对照库打开聚焦关闭钮不弹软键盘。
+  - **八字↔紫微记录去重**：在保持公开 `project()`/`people()` 与隐私断言不变的前提下，新增 `incoming()` 历史兼容去重键（兼容旧记录缺 DST、东经 120° 以西负校正按八字 `Math.round` / 紫微 `Math.floor` 分别校分、旧标题安全识别）与双向 `originBirthRef` 溯源。
+  - **全站手机端与布局**：统一移除三页 `.skip-link`（`ziwei.html`/`bazi.html`/`daily.html`）；`premium-base.css` 下沉移动端文本与日期控件 `16px` 防缩放（保留双指缩放）及 iOS 原生日期时间收敛；紫微「大限与流年」外框与命盘齐宽、「十二大限」卡片内「流年」单行不折断；八字／紫微（首页＋修改态）／日运「时间校对」标签独占首行且 390/375px 三选项单行横排（320px 极窄屏温和折行）；日运建档窄屏改 3＋2 两行、时间轴异步重绘保留旧高度与点击项视口锚位；关闭六处词典／对照库／地点面板／空白建档的主动输入聚焦，保留缺地点报错回焦。
+- 验收与独立终审：Codex 实施并归档至 `I:\codex-temp\qimen-stage7-mobile-ux\`（白板 `cc3e31` / `c9aac8`），Antigravity 独立终审拦下 3 处代码缺陷＋1 处微瑕并复核补修全通签收（`c6a626` / `cf7361`）：全量 `node tests/run.js smoke --browser` 16/16 及补修后三项定向复验全绿，72 盘 × 11 状态对抗回检零误杀，31 组 390/375/320px 截图视觉复看通过，冻结核心引擎与打赏版 `2401191` 零改动。
+- 下一步：待用户用 iPhone Safari 实机手验软键盘、聚焦缩放与原生日期选择器；随后按用户节奏启动自用版全模块向打赏版（`I:\奇门打赏版@2401191`）的两步同步，以及长期计划中的首屏冷加载性能优化。
 
 ### 第六阶段 · 本机清理与日运发布 — 2026-12-08
 

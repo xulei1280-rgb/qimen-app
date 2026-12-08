@@ -10,7 +10,7 @@ with the latest chart analysis and selected luck state.
 Start with `bazi.html`. Search only these anchors:
 
 ```powershell
-rg -n "selectedLuckContextText|buildAiContextSnapshot|renderAiPanel|renderAiHistory|renderFactCheck|analyzeBazi|saveBaziRecord|loadBaziRecord" bazi.html check-bazi-page.js
+rg -n "selectedLuckContextText|buildAiContextSnapshot|renderAiPanel|renderAiHistory|renderFactCheck|analyzeBazi|saveBaziRecord|loadBaziRecord" bazi.html tests/check-bazi-page.js
 ```
 
 Relevant state: `aiHistory`, `luckSelection`, `currentBazi`.
@@ -33,8 +33,8 @@ Relevant state: `aiHistory`, `luckSelection`, `currentBazi`.
 ## Required Checks
 
 ```powershell
-node .\check-bazi-page.js
-node --check .\check-bazi-page.js
+node tests/run.js bazi
+node --check tests/check-bazi-page.js
 ```
 
-If `bazi-engine.js` was touched, also run `node .\check-baselines.js`.
+If `bazi-engine.js` was touched, also run `node tests/run.js shared`.
