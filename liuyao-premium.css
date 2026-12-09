@@ -402,3 +402,26 @@ h1,h2,h3,.card-title h2,.card-title h3,.gua-name,.question-clamp,.blank strong,.
 .ly-inline-term{display:inline;padding:0 1px;border:0;border-bottom:1px dotted currentColor;background:transparent;color:inherit;font:inherit;cursor:help}
 .ly-inline-term:focus-visible{outline:2px solid #8c591d;outline-offset:2px}
 .ly-verdict-reassure{margin:10px 0 0;padding:7px 10px;border-left:2px solid #d2b986;background:#f9f1e3;color:#6d543b;font-size:13px;line-height:1.55}
+
+.ai-box{display:grid;gap:10px}.ai-box h3,.ai-box .ai-actions{margin:0}
+.ai-box textarea{width:100%;min-height:56px;max-height:240px;resize:vertical}
+.ai-history-tools{display:flex;justify-content:flex-end;margin-top:6px}
+.ai-history-tools button,.ai-turn-meta button{min-height:32px;padding:3px 9px;font-size:12px}
+.ai-turn summary{list-style:none;display:grid;gap:4px;overflow-wrap:anywhere}.ai-turn summary::-webkit-details-marker{display:none}
+.ai-turn-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px}.ai-turn-meta time{font-weight:400;color:var(--pm-muted)}
+.ai-turn-toggle{margin-left:auto}.ai-turn-toggle::after{content:"展开 ▾"}.ai-turn[open] .ai-turn-toggle::after{content:"收起 ▴"}
+.ai-box #aiFollowup:not([hidden]){display:grid;gap:7px;padding:12px;border:1px solid var(--pm-line);border-radius:10px}
+.ai-box #btnAiFollowup{justify-self:end}.ai-elapsed{padding:8px 10px;color:var(--pm-muted);font-size:13px;font-variant-numeric:tabular-nums}
+
+.ai-turn-meta button[data-ly-delete]{flex:none;white-space:nowrap;line-height:1.2;border:1px solid #cb9d90;border-radius:999px;background:#fbefea;color:#972f24}
+.ai-turn-meta button[data-ly-delete]:hover:not(:disabled){background:#f4ded5;border-color:#ab5546}
+.ai-box .ai-elapsed:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:.35em;border:1px dashed #8ab49f;border-radius:10px;background:#f0f8f2;color:#1f644f}
+.ai-box .ai-elapsed::before{content:"";width:7px;height:7px;margin-right:3px;border-radius:50%;background:currentColor}
+@media(prefers-reduced-motion:no-preference){.ai-box .ai-elapsed::before{animation:ly-ai-pulse 1.2s ease-in-out infinite}}
+@keyframes ly-ai-pulse{50%{opacity:.38;transform:scale(.8)}}
+@media(max-width:360px){
+  .ai-box #aiHistory{min-width:0}
+  .ai-turn-meta{flex-wrap:nowrap;gap:4px;font-size:11px}
+  .ai-turn-meta > :not(time){flex-shrink:0;white-space:nowrap}
+  .ai-turn-meta time{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}

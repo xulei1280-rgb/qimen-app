@@ -400,3 +400,5 @@
 .daily-main #dailyTermDialog.daily-time-help {
     position: fixed; inset: var(--daily-help-top, 8px) 0 auto; margin: 0 auto; max-height: var(--daily-help-space, 40vh);
   }
+
+.daily-main .ai-pending:not([hidden]) { display: inline-flex; align-items: baseline; gap: .25em; padding: .45rem .65rem; font-size: 13px; font-variant-numeric: tabular-nums; }

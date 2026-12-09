@@ -229,7 +229,7 @@
 <script src="shared-birth-profiles.js?v=20261209.1"></script>
 <script src="qimen-birth-link.js?v=20261207.1"></script>
 <script src="china-locations.js?v=20261122.1"></script>
-<script src="deepseek-client.js?v=20260817.1"></script>
+<script src="deepseek-client.js?v=20261209.2"></script>
 <script src="premium-base.js?v=20261101.2" defer></script>
 <script src="qimen-premium.js?v=20261207.2" defer></script>
 <script src="vendor/iztro/2.5.8/iztro.min.js"></script>
@@ -1417,7 +1417,7 @@ function renderAIHistory(){
   for(var i=0;i<aiHistory.length;i++){
     h+='<details class="ai-turn" '+(aiCollapsed[i]?'':'open')+' ontoggle="rememberAiFold(this,'+i+')">'+
       '<summary class="ai-turn-question"><b>第'+(i+1)+'问</b><span class="ai-turn-time">'+esc(aiHistory[i].t)+'</span><button type="button" class="ai-turn-delete" title="删除这一问" aria-label="删除第'+(i+1)+'问" onclick="event.preventDefault();event.stopPropagation();deleteAiTurn('+i+')">删除</button><span class="ai-turn-toggle"></span><strong>'+esc(aiHistory[i].q)+'</strong></summary>'+
-      '<div class="ai-turn-answer">'+br(aiHistory[i].a)+'</div></details>';
+      '<div class="ai-turn-answer">'+br(globalThis.DeepSeekClient?.publicText?.(aiHistory[i].a)??aiHistory[i].a)+'</div></details>';
   }
   var pending=qimenAiPendingRequest>0?' disabled':'';
   return h+'<div class="followups">'+

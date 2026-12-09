@@ -5,7 +5,7 @@ const crypto = require('crypto');
 const vm = require('vm');
 
 const html = fs.readFileSync('bazi.html', 'utf8');
-assert(html.includes('src="deepseek-client.js?v=20260817.1"') && html.includes('DeepSeekClient.requestFinal({apiKey:key,messages:messages,maxTokens:16384'), 'Bazi AI should use the shared DeepSeek final-answer fallback');
+assert(html.includes('src="deepseek-client.js?v=20261209.2"') && html.includes('DeepSeekClient.requestFinal({apiKey:key,messages:messages,maxTokens:16384'), 'Bazi AI should use the shared DeepSeek final-answer fallback');
 assert(!html.includes("model:'deepseek-chat'"), 'Bazi AI should not use the retired non-thinking model alias');
 require('./check-module-nav.cjs')(html, 'bazi.html');
 assert(!/id="baziRecordImport"|on(?:click|change)="(?:exportBaziRecords|importBaziRecords)\(/.test(html), 'record backup remains callable without page controls');

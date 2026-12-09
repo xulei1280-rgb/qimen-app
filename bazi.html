@@ -1088,7 +1088,7 @@ body.keyboard-input .result-area,body.keyboard-input .editor-panel{animation:non
 <script src="china-locations.js?v=20261122.1"></script>
 <script src="bazi-shensha.js?v=20261122.1"></script>
 <script src="bazi-engine.js?v=luck-20261128.19"></script>
-<script src="deepseek-client.js?v=20260817.1"></script>
+<script src="deepseek-client.js?v=20261209.2"></script>
 <script src="premium-base.js?v=20261101.2" defer></script>
 <script src="bazi-premium.js?v=20261108.6-standard-copy" defer></script>
 <script src="bazi-glossary.js?v=20261209.1" defer></script>
@@ -4341,7 +4341,7 @@ function renderFactCheck(answer){
 function renderAiHistoryHtml(){
   if(!aiHistory.length)return '';
   return aiHistory.map(function(x,i){
-    return '<details class="ai-turn" '+(aiCollapsed[i]?'':'open')+' ontoggle="rememberBaziAiFold(this,'+i+')"><summary class="ai-turn-question"><b>第'+(i+1)+'问</b><span>'+esc(x.t)+'</span><span class="turn-toggle"></span><button type="button" class="turn-delete" onclick="event.preventDefault();event.stopPropagation();deleteBaziAiTurn('+i+')">删除</button><strong>'+esc(x.q)+'</strong></summary>'+renderFactCheck(x.a)+'<div class="ai-turn-answer">'+esc(x.a)+'</div></details>';
+    return '<details class="ai-turn" '+(aiCollapsed[i]?'':'open')+' ontoggle="rememberBaziAiFold(this,'+i+')"><summary class="ai-turn-question"><b>第'+(i+1)+'问</b><span>'+esc(x.t)+'</span><span class="turn-toggle"></span><button type="button" class="turn-delete" onclick="event.preventDefault();event.stopPropagation();deleteBaziAiTurn('+i+')">删除</button><strong>'+esc(x.q)+'</strong></summary>'+renderFactCheck(x.a)+'<div class="ai-turn-answer">'+esc(globalThis.DeepSeekClient?.publicText?.(x.a)??x.a)+'</div></details>';
   }).join('');
 }
 function rememberBaziAiFold(node,index){

@@ -1098,7 +1098,7 @@
   </style>
   <link rel="stylesheet" href="premium-base.css?v=20261209.1">
   <link rel="stylesheet" href="record-alpha-index.css?v=20261207.2">
-  <link rel="stylesheet" href="ziwei-premium.css?v=20261209.1">
+  <link rel="stylesheet" href="ziwei-premium.css?v=20261209.2">
   <link rel="stylesheet" href="birth-date-input.css?v=20261122.2">
   <link rel="stylesheet" href="module-nav.css?v=20261207.1">
   <script src="module-nav.js?v=20261207.1" defer></script>
@@ -1324,7 +1324,6 @@
             <div class="ai-header-tools"><button class="button api-key-button" id="openApiKey" type="button" aria-haspopup="dialog" aria-controls="apiKeyDialog">设置 API Key</button></div>
           </div>
 
-          <div class="conversation" id="conversation" aria-live="polite"></div>
           <form class="ai-form" id="aiForm">
             <div class="zw-ai-settings" id="aiSettings" role="group" aria-label="解读类型与方式">
               <div class="ai-mode-row">
@@ -1339,9 +1338,9 @@
                   <option value="yearly">指定流年</option>
                 </select></label>
                 <label class="field"><span>解读方式</span><select id="aiStyle" aria-describedby="aiModeHelp"><option value="brief" selected>简断</option><option value="detail">详断</option><option value="conclusion">只看结论</option><option value="palaces">逐宫细断</option><option value="timing">运限重点</option></select></label>
-                <p id="aiModeHelp" style="grid-column:1/-1">方向决定看什么，方式决定展开程度；可以合参多个领域，不限制为一事一问，也不重新排盘。“运限重点”需先查看目标运限，不推断未提供的月份或具体日期。</p>
+                <p id="aiModeHelp" style="grid-column:1/-1">方向决定看什么，方式决定展开程度。运限重点需先查看目标运限。</p>
               </div>
-              <p class="privacy-note">发送内容：匿名本命盘、当前问题、已有对话，以及已经选择时的冻结运限。不发送姓名、出生地点、经纬度、原始出生日期时间。你在问题里主动填写的信息仍会发送。</p>
+              <p class="privacy-note">发送匿名盘面、已选运限与对话。问题中主动填写的信息会随问题发送。</p>
             </div>
             <div class="ai-presets" aria-labelledby="aiPresetLabel">
               <span id="aiPresetLabel">预设问法 · 点击后仍可修改</span>
@@ -1353,6 +1352,10 @@
               <button class="button primary" id="askAi" type="submit">发送问题</button>
             </div>
           </form>
+          <div class="ziwei-ai-tools"><button class="button secondary" id="collapseAllZiweiAi" type="button" hidden>一键收起</button></div>
+          <div class="conversation" id="conversation"></div>
+          <div id="ziweiAiPending" class="ai-elapsed" hidden><span data-ai-phase role="status" aria-live="polite"></span><span aria-live="off"> · 已用 <time>00:00</time></span></div>
+          <div id="aiFollowup" class="ziwei-ai-followup" hidden><label for="aiFollowupQuestion">继续追问</label><textarea id="aiFollowupQuestion" rows="2" maxlength="3000" placeholder="围绕这张命盘继续问"></textarea><button class="button primary" id="btnAiFollowup" type="button">继续问</button></div>
         </section>
 
         <section class="panel records-panel" id="zwRecordsPanel" data-zw-panel="records" aria-labelledby="records-title">
@@ -1409,11 +1412,11 @@
   <script src="birth-date-input.js?v=20261122.1"></script>
   <script src="birth-time.js?v=20261107.1"></script>
   <script src="ziwei-engine.js?v=20261107.1"></script>
-  <script src="deepseek-client.js?v=20260817.1"></script>
+  <script src="deepseek-client.js?v=20261209.2"></script>
   <script src="china-locations.js?v=20261122.1"></script>
   <script src="shared-birth-profiles.js?v=20261209.1"></script>
   <script src="record-alpha-index.js?v=20261207.1"></script>
-  <script src="ziwei-page.js?v=20261209.1"></script>
+  <script src="ziwei-page.js?v=20261209.2"></script>
   <script src="premium-base.js?v=20261101.2"></script>
   <script src="ziwei-premium.js?v=20261207.1"></script>
   <script src="ziwei-glossary.js?v=20261209.1"></script>

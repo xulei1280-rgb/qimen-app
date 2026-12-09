@@ -145,7 +145,6 @@ html[data-theme="dark"] .zw .button.primary{color:#141a3c;background:linear-grad
 .zw .save-choice input{width:auto;min-height:0}
 .zw .save-choice small{font-size:12px;color:var(--zw-muted)}
 .zw .zw-entry-summary>.button-row{margin:0;flex-wrap:wrap;flex-shrink:0}
-@media(max-width:600px){.zw .zw-entry-summary{align-items:flex-start;flex-direction:column}.zw .zw-entry-summary>.button-row{width:100%}}
 .zw #birthForm>.location-field,.zw #birthForm>.button-row,.zw #birthForm>.input-state{grid-column:1/-1}
 .zw #birthForm>.button-row{margin-top:.2rem}
 .zw #birthForm .button.primary{flex:0 1 260px;min-height:46px}
@@ -555,7 +554,6 @@ html[data-theme="dark"] .zw .ai-header-tools .api-key-button:hover{background:#d
   html[data-density="clear"] .zw .detail-card{max-height:48vh}
 }
 @media (max-width:420px){
-  .zw .zw-entry-summary{align-items:flex-start}
   .zw #birthForm{grid-template-columns:repeat(2,minmax(0,1fr))}
   .zw .horoscope-summary{grid-template-columns:1fr 1fr}
   .zw .theme-control{margin-left:0}
@@ -659,18 +657,9 @@ html[data-theme="dark"] .zw .zw-plain-head h2,html[data-theme="dark"] .zw .zw-pl
 html[data-theme="dark"] .zw .turn-answer strong{color:#e3d2a6}
 .zw .ai-answer-num{display:flex;gap:.55rem;margin:.4rem 0;line-height:1.75}
 .zw .ai-answer-num b{flex:none;display:grid;place-items:center;width:1.4rem;height:1.4rem;margin-top:.2rem;border-radius:50%;color:#fff;background:var(--zw-indigo-2);font-size:12px}
-.zw .ai-basis{margin-top:1rem;padding:.55rem .75rem;border-radius:10px;background:var(--zw-card-2);box-shadow:inset 0 0 0 1px var(--zw-indigo-line);font-family:var(--pm-sans)}
-.zw .ai-basis summary{cursor:pointer;color:var(--zw-muted);font-size:13px}
-.zw .ai-basis summary small{display:inline;margin-left:.4rem;color:var(--zw-muted)}
-.zw .ai-basis-map{margin:.5rem 0;font-size:13px}
-.zw .ai-basis-line{padding:.15rem 0}
-.zw .ai-basis-list{margin:.4rem 0 0;padding:0;list-style:none}
-.zw .ai-basis-list li{display:grid;grid-template-columns:auto 1fr;gap:.1rem .5rem;padding:.35rem 0;border-top:1px dashed var(--zw-indigo-line);font-size:12.5px}
-.zw .ai-basis-list li small{grid-column:2;margin:0;color:var(--zw-muted);font-size:12px;line-height:1.55}
 /* 提示条：右侧 × 关闭，自动收起（ziwei-premium.js）；AI 格式不全标记 */
 .zw .notice{padding-right:2.2rem;cursor:pointer}
 .zw .notice::after{content:"×";position:absolute;top:50%;right:.7rem;transform:translateY(-50%);color:var(--zw-muted);font-size:17px;line-height:1}
-.zw .ai-format-note{display:inline-block;margin:.1rem 0 .5rem!important;padding:.15rem .6rem;border-radius:999px;color:var(--zw-quan);background:var(--zw-gold-soft);font-family:var(--pm-sans);font-size:12px;line-height:1.6!important}
 
 /* 紫微新手词典 · 新结构原型（取值全部来自 ziwei-premium.css 现有 --zw-* token 与控件：靛青为主、金为辅、银白星光） */
 .zw .zw-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -937,3 +926,24 @@ html[data-theme="dark"] .zw .zw-dict-groups button[aria-current] i{color:inherit
   .zw .zw-pop.zw-pop-sheet.zw-pop-time { top: var(--zw-time-edge, 8px) !important; bottom: auto; max-height: var(--zw-time-space, 40vh); }
   .zw .zw-pop.zw-pop-sheet.zw-pop-time.zw-pop-time-above { top: auto !important; bottom: var(--zw-time-edge); }
 }
+
+@media(max-width:600px){
+  .zw .zw-entry-summary{flex-direction:column;align-items:center;text-align:center;gap:.75rem}
+  .zw .zw-entry-summary>div:first-child{width:100%;min-width:0;overflow-wrap:anywhere}
+  .zw .zw-entry-summary>.button-row{width:100%;justify-content:center;gap:.6rem}
+  .zw .zw-entry.zw-collapsed{padding:.9rem 1rem}
+}
+.zw .ziwei-ai-tools{display:flex;justify-content:flex-end;margin-top:.6rem}
+.zw .ziwei-ai-followup:not([hidden]){display:grid;gap:.45rem;margin-top:.75rem;padding:.75rem;border:1px solid var(--zw-indigo-line);border-radius:10px}
+.zw .ziwei-ai-followup button{justify-self:end}
+.zw .ai-panel textarea{min-height:54px;max-height:240px;width:100%}
+.zw .ai-panel .turn-heading{flex-wrap:wrap;gap:.45rem}
+.zw .ai-panel .turn-heading time{font-size:12px;color:var(--zw-muted);font-variant-numeric:tabular-nums}
+.zw .ai-panel .ai-elapsed{padding:.55rem .75rem;color:var(--zw-muted);font-size:13px;font-variant-numeric:tabular-nums}
+
+.zw .ai-actions .button.primary{flex:0 0 auto;margin-left:auto}
+.zw .zw-entry-summary .zw-term{white-space:nowrap}
+.zw .ai-panel .ai-elapsed:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:.35em;border:1px dashed #a6acd3;border-radius:10px;background:#f0f2fb;color:var(--zw-indigo-2)}
+.zw .ai-panel .ai-elapsed::before{content:"";width:7px;height:7px;margin-right:3px;border-radius:50%;background:currentColor}
+@media(prefers-reduced-motion:no-preference){.zw .ai-panel .ai-elapsed::before{animation:zw-ai-pulse 1.2s ease-in-out infinite}}
+@keyframes zw-ai-pulse{50%{opacity:.38;transform:scale(.8)}}

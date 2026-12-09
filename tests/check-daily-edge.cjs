@@ -445,6 +445,7 @@ async function birthForm(page) {
           await keyAndBackup(page,ids,snapshot);
         }
         if (width!==390) await timelinePreview(page,width);
+        if(width===390)await dailyAiUx(page,ids["日运普通样本"]);
         if (width===1440) await legacyAliases(page);
         if (width===320) await birthForm(page);
         verify();
@@ -453,3 +454,46 @@ async function birthForm(page) {
     }
   } finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1});
+
+async function dailyAiUx(page,profile){
+  await page.evaluate(async id=>{
+    await switchProfile(id);await switchDailyView("today");await loadDay("2026-12-07");
+    activeDay.ai=[];
+    if(activeDay.entries.length)activeDay.entries[0].includeInAi=true;
+    await saveActiveDay();
+    localStorage.setItem(API_KEY_STORAGE,"offline-mock");localStorage.setItem(PRIVACY_ACK_STORAGE,"1");localStorage.setItem(TIMELINE_PRIVACY_ACK_STORAGE,"1");
+    window.__dailyCalls=[];window.__dailyRelease=null;
+    window.fetch=(url,options)=>{window.__dailyCalls.push(JSON.parse(options.body));return new Promise(resolve=>{window.__dailyRelease=resolve})};
+  },profile);
+  const dir=process.env.STAGE8_SCREENSHOT_DIR;
+  const finish=answer=>page.evaluate(value=>window.__dailyRelease(new Response(JSON.stringify({choices:[{message:{content:value},finish_reason:"stop"}]}),{status:200})),answer);
+  async function pending(locator,name,calls){
+    await locator.waitFor({timeout:6000});
+    await page.waitForFunction(n=>window.__dailyCalls.length===n,calls,{timeout:6000});
+    await page.evaluate(()=>{dailyAiRequest.startedAt-=3000});
+    await page.waitForFunction(()=>Array.from(document.querySelectorAll(".ai-pending:not([hidden]) time")).some(time=>time.textContent!=="00:00"),undefined,{timeout:6000});
+    if(dir)await locator.locator("..").screenshot({path:path.join(dir,"daily-"+name+"-timer.png"),animations:"disabled"});
+  }
+  await page.locator("#generateAiButton").click();
+  await pending(page.locator("#dailyAiPending"),"today",1);
+  await finish("今天先检查安排。");
+  await page.locator("#dailyAiPending").waitFor({state:"hidden"});
+  assert.match(await page.locator("#aiHistory").innerText(),/先检查安排/);
+  await page.locator("#timelineTab").click();
+  const year=page.locator("#timelineTree > .timeline-node > .timeline-toggle").first();
+  await year.click();
+  const period=page.locator("#timelineTree [data-daily-ai]").first();
+  await period.click();
+  await pending(page.locator("#timelineTree [data-daily-clock]:visible"),"period",2);
+  await finish("周期观察：先落实准备事项。");
+  await page.waitForFunction(()=>!dailyAiRequest&&document.getElementById("timelineTree").getAttribute("aria-busy")==="false");
+  await page.locator("#timelineTree .timeline-node.month > button").first().click();
+  await page.locator("#timelineTree .timeline-day > button").first().click();
+  const dayButton=page.locator("#timelineTree .timeline-day-detail [data-daily-ai]");
+  await dayButton.evaluate(button=>{button.click();button.click()});
+  await pending(page.locator("#timelineTree [data-daily-clock]:visible"),"day",3);
+  await page.locator("#todayTab").click();
+  await finish("过期的单日解读");
+  assert.equal(await page.evaluate(()=>dailyAiRequest),null);
+  assert(!JSON.stringify(await page.evaluate(()=>storeAll("days"))).includes("过期的单日解读"));
+}

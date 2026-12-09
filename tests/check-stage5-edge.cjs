@@ -1095,6 +1095,43 @@ async function dailySyncFlow(browser) {
   } finally { await ctx.close(); }
 }
 
+async function liuyaoAiUx(page,width) {
+  await page.locator("#question").fill("地球上有没有外星人？");
+  await page.evaluate(()=>finishCast("manual",[7,8,7,8,7,8],collectMeta()));
+  const box=page.locator("#aiBox"),clock=page.locator("#liuyaoAiPending");
+  assert.equal(await page.evaluate(()=>LiuyaoUseGod.classify(currentRecord).target.category),"existence");
+  assert.doesNotMatch(await page.locator("#verdictCard").innerText(),/把这件事办成/);
+  const dir=process.env.STAGE8_SCREENSHOT_DIR;
+  const shot=(locator,name)=>dir?locator.screenshot({path:path.join(dir,"liuyao-"+width+"-"+name+".png"),animations:"disabled"}):Promise.resolve();
+  await shot(page.locator("#verdictCard"),"existence");await shot(box,"first");
+  await page.evaluate(()=>{
+    localStorage.setItem("qimen_deepseek_api_key","offline-mock");
+    window.__lyCalls=[];window.__lyRelease=null;
+    window.fetch=(url,options)=>{window.__lyCalls.push(JSON.parse(options.body));return new Promise(resolve=>{window.__lyRelease=resolve})};
+    window.__oldPlate=document.getElementById("plateRows");
+  });
+  const finish=answer=>page.evaluate(value=>window.__lyRelease(new Response(JSON.stringify({choices:[{message:{content:value},finish_reason:"stop"}]}),{status:200})),answer);
+  await page.locator("#btnAI").click();
+  await page.waitForFunction(()=>window.__lyCalls.length===1&&document.querySelector("#liuyaoAiPending time").textContent!=="00:00");
+  await shot(box,"timer");
+  await finish("**依卦象偏有。**【U01】");
+  await clock.waitFor({state:"hidden"});
+  assert.equal(await page.locator(".ai-turn").count(),1);
+  assert.equal(await page.evaluate(()=>__oldPlate===document.getElementById("plateRows")&&currentPlateFocus==="useGod"),true);
+  assert.doesNotMatch(await page.locator("#aiHistory").innerText(),/U01|\*\*/);
+  await box.getByRole("button",{name:"一键收起"}).click();
+  assert.equal(await page.locator(".ai-turn[open]").count(),0);
+  await shot(box,"collapsed");
+  await page.locator("#aiFollowupQuestion").fill("现实中应该观察什么？");
+  await shot(box,"followup");
+  await page.locator("#aiFollowupQuestion").press("Control+Enter");
+  await page.waitForFunction(()=>window.__lyCalls.length===2);
+  await page.evaluate(()=>openRecord(currentRecord.id));
+  await clock.waitFor({state:"hidden"});
+  await finish("晚到的解读");
+  assert.equal(await page.locator(".ai-turn").count(),1);
+}
+
 async function stage7Mobile(browser) {
   for (const width of [390,375,320]) {
     const context=await browser.newContext({viewport:{width,height:850},hasTouch:true,isMobile:true,reducedMotion:"reduce",timezoneId:"Asia/Shanghai"});
@@ -1230,6 +1267,7 @@ async function run() {
         await qimenSolarFlow(page,width);
         console.log(`PASS Edge ${width} 奇门旧地点、双入口、定位代次与历史快照`);
         await liuyaoFlow(context,page,width);
+        await liuyaoAiUx(page,width);
         console.log(`PASS Edge ${width} 六爻起卦、旧盘、术语、A–Z`);
         assert.deepEqual(errors,[]);
       } finally { await context.close(); }

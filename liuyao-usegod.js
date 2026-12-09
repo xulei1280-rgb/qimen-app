@@ -34,6 +34,7 @@
     {id:'item',label:'得到某物',use:'妻财',target:rel('妻财'),plain:'想得到的一般物品属于“使用之财物、什物、器皿”，取妻财。',source:SRC.yong,examples:'快递、礼物、手机、首饰、买到某样东西'},
     {id:'house',label:'房屋 · 车辆 · 衣物',use:'父母',target:rel('父母'),plain:'房屋、车船、衣服是“庇护我身者”，取父母。',source:SRC.yong+'“宅舍、屋宇、舟车、衣服……一切庇护我身者”',examples:'买房、租房、搬家、买车、驾照'},
     {id:'document',label:'考试 · 文书 · 合同 · 消息',use:'父母',target:rel('父母'),plain:'考试文章、合同证件、票据和音信都取父母。',source:SRC.yong+'“章奏、文书、文章、文契”；《黄金策》“父动卦中，当有鱼书之寄”',examples:'考试、成绩、合同、签证、证书、车票、回消息',note:'问能否录取、上榜，另参官鬼（功名）。'},
+    {id:'existence',label:'未知事物 · 传闻真伪',use:'应爻',target:role('ying'),plain:'世爻代表求测人，应爻观察所问对象的显隐虚实。',source:SRC.yong,examples:'外星人、中国龙、鬼怪、传闻真伪'},
     {id:'job',label:'工作 · 求职 · 官运',use:'官鬼',target:rel('官鬼'),plain:'功名、职位、官府都取官鬼；子孙克官，是忌神。',source:SRC.yong+'“占功名、官府……皆以官鬼爻为用神”',examples:'工作、offer、面试、升职、跳槽、转正、编制'},
     {id:'lawsuit',label:'官司 · 纠纷',use:'世爻（对方看应爻）',target:role('shi',{counter:'ying'}),plain:'官司输赢看世应：世为自己，应为对头；官鬼为问官。',source:SRC.lawsuit,examples:'官司、起诉、仲裁、纠纷'},
     {id:'weatherRain',label:'天气 · 下雨',use:'父母',target:rel('父母'),plain:'占雨以父母为用神。',source:SRC.tianshi+'“父母为雨神”',examples:'下雨、下雪、会不会淋雨'},
@@ -203,7 +204,7 @@
   function selfAffinity(target,asker){if(target.kind==='relative'&&!target.affinity&&(!asker||asker.mode!=='other')&&/^(food|money|item|house)$/.test(target.category))target.affinity='shi'}
   function roleName(value){return value==='shi'?'世爻':(value==='ying'?'应爻':value)}
   // 问题文字里出现这些“想得到的东西/天时/官司”时，以问题内容为准，不被问事类型的默认用神覆盖。
-  var TEXT_WINS={food:1,money:1,item:1,house:1,rain:1,sun:1,lawsuit:1,pregnancy:1};
+  var TEXT_WINS={existence:1,food:1,money:1,item:1,house:1,rain:1,sun:1,lawsuit:1,pregnancy:1};
   var TYPE_LABELS={career:'事业工作',wealth:'财运交易',love:'感情关系',cooperation:'合作谈判',travel:'出行迁动',lost:'寻找失物',other:'其他具体事项'};
   var TYPE_HINTS={career:/工作|offer|职位|岗位|升职|晋升|求职|入职|录用|跳槽|转正|面试|事业|上班|升迁|官运|考核|编制|裁员|辞职|领导|老板|公司|单位/i,wealth:null,love:/感情|对象|另一半|喜欢|暗恋|复合|桃花|姻缘|婚姻|结婚|脱单|男朋友|女朋友|男友|女友|老公|老婆|恋爱|表白/,cooperation:/合作|谈判|合伙|项目|签约|客户|甲方|乙方/,travel:/出行|出差|旅行|旅游|出门|行程|航班|飞机|高铁|火车|自驾|出国|回家|到家|回国/};
   // 选类型前的小提示：问题内容明显属于另一类时，建议改选的问事类型。
@@ -252,7 +253,14 @@
     if(other){var weak=other[1]||other[0];return finish('other',role('ying'),'问题主要问另一方，所以先用应爻来观察对方。（句中“'+weak+'”）',weak)}
     var travel=q.match(W.travel);if(travel)return finish('travel',role('shi'),BY_ID.travel.plain+'（句中“'+travel[0]+'”）',travel[0]);
     var self=q.match(W.self);if(self)return finish('self',role('shi'),BY_ID.self.plain+'（句中“'+self[0]+'”）',self[0]);
-    return {status:'none',reason:'对照库没有找到能确定用神的关键词。',guideStart:'topic'};
+    var existenceCue=/有没有|存不存在|是否存在|存在不|存在[吗么]|真的有|(?:是不是)?真的[吗么]|是不是真的|真假|真伪|是否属实/;
+    var existenceObject=/外星(?:人|生命|文明)|中国龙|(?:传说中的|神话中的)龙|(?:地球上|世上|世界上|宇宙中|火星上|海底)(?:有没有|存不存在|真的有|是否存在)?龙(?=吗|么|存在|是真的|是不是真的|[？?！!。]?$)|(?:有没有|存不存在|是否存在|真的有)龙(?:吗|存在|[？?！!。]?$)|地外(?:生命|文明)|灵魂|轮回|前世|来世|麒麟|美人鱼|水怪|野人|史前文明|超能力|特异功能|凤凰|独角兽|鬼(?:怪|魂|神)?|幽灵|神仙|不明飞行物|UFO|传说|传闻|传言|谣言|流言|怪兽|异次元|平行宇宙|未知(?:事物|生物)|(?:这个说法|网上传的)(?:是不是真的|真假|真伪|是否属实)|某事的?(?:真假|真伪)|(?:这件事|此事)(?:的)?(?:真假|真伪|是否属实)/i;
+    var routine=/存在感|有没有(?:什么|别的|其他|新的|更好|更大)?(?:办法|机会|可能|病|对象|雨|钱|时间)|消息|通知|猫|宠物/;
+    if(existenceCue.test(q)&&existenceObject.test(q)&&!routine.test(q)){
+      var existence=finish("existence",role("ying"),BY_ID.existence.plain);
+      existence.objectCat="existence";return existence;
+    }
+    return {status:"none",reason:"对照库没有找到能确定用神的关键词。",guideStart:"topic"};
   }
 
   /* ---------- 引导问答：不需要术语，2–3 步 ---------- */
@@ -261,6 +269,7 @@
     topic:{title:'你问的主要是哪一类？',options:[
       {id:'self',label:'我自己的状态、顺不顺、吉凶',done:g('自身吉凶',role('shi'),'self','问自身状态与吉凶，以世爻代表自己。')},
       {id:'get',label:'能不能得到某样东西（钱、吃的喝的、物品…）',next:'thing'},
+      {id:'existence',label:'未知事物或传闻真伪',done:g('未知事物 · 传闻真伪',role('ying'),'existence','世为问者，以应爻观察所测对象。')},
       {id:'person',label:'某个人的情况、态度或消息',next:'relation'},
       {id:'job',label:'工作、职位、升职、offer',done:g('工作',rel('官鬼'),'job','问工作职位取官鬼。')},
       {id:'doc',label:'考试、合同、证件、文书',done:g('文书',rel('父母'),'document','问考试文书取父母。')},
@@ -331,7 +340,7 @@
     input=input||{};
     var lines=(input.lines||[]).map(function(line){return line.label+'：'+line.relative+line.stemBranch+(line.shi?'（世）':line.ying?'（应）':'')+(line.hidden?'；伏神 '+line.hidden:'')}).join('\n');
     var table=CATEGORIES.map(function(item){return item.label+' → '+item.use}).join('；');
-    var system='你是纳甲六爻的用神助手，只判断“这个问题应取哪一类用神”，不判断吉凶、不预测结果。依据《增删卜易·用神章》《卜筮正宗》：'+table+'。只输出一个 JSON 对象，不要任何其他文字：{"kind":"relative"或"role","value":"父母|兄弟|官鬼|妻财|子孙（kind=relative）或 shi|ying（kind=role）","reason":"不超过80字、给初学者看的中文理由"}。';
+    var system='你是纳甲六爻的用神助手，只判断“这个问题应取哪一类用神”，不判断吉凶、不预测结果。非常规奇闻或传说照常按世应给出用神建议。依据《增删卜易·用神章》《卜筮正宗》：'+table+'。只输出一个 JSON 对象，不要任何其他文字：{"kind":"relative"或"role","value":"父母|兄弟|官鬼|妻财|子孙（kind=relative）或 shi|ying（kind=role）","reason":"不超过80字、给初学者看的中文理由"}。';
     var user='问题：'+String(input.question||'')+'\n问事类型：'+String(input.questionType||'')+'\n求测人：'+String(input.asker||'')+'\n本卦六爻（上爻在前）：\n'+lines;
     return [{role:'system',content:system},{role:'user',content:user}];
   }
@@ -352,7 +361,7 @@
     if(reason.length<4)errors.push('缺少理由');
     if(reason.length>160)reason=reason.slice(0,160)+'…';
     if(errors.length)return {valid:false,errors:errors};
-    var target={kind:kind,value:value,reason:reason,category:'ai',categoryLabel:'AI 建议',source:'AI 建议（DeepSeek），需人工采纳'};
+    var target={kind:kind,value:value,reason:reason,category:'ai',categoryLabel:'AI 建议',source:'AI 建议，需人工采纳'};
     if(kind==='relative'){target.yuan=YUAN[value];target.ji=JI[value]}
     return {valid:true,target:target,errors:[]};
   }

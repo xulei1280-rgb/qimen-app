@@ -1,12 +1,14 @@
 // Isolated browser storage; never reads the user's existing records or calls AI.
 const assert = require('node:assert/strict');
+const path = require('node:path');
+async function shot(locator,name){if(process.env.STAGE8_SCREENSHOT_DIR)await locator.screenshot({path:path.join(process.env.STAGE8_SCREENSHOT_DIR,name+'.png'),animations:'disabled'})}
 const {chromium, launchOptions, url} = require('./check-playwright-env.cjs');
 (async () => {
   const browser = await chromium.launch(launchOptions);
   try {
     const page = await browser.newPage({viewport:{width:1440,height:1000}});
     const errors=[]; page.on('pageerror',e=>errors.push(e.message));
-    await page.route('**/api.deepseek.com/**',r=>r.abort());
+    await page.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
     await page.goto(process.argv[2] || url('ziwei.html'));
     await page.evaluate(() => {
       const snapshot=ZiweiEngine.buildNatal({calendarType:'solar',date:'1993-07-14',time:'08:20',gender:'male',timeBasis:'beijing'});
@@ -34,9 +36,10 @@ const {chromium, launchOptions, url} = require('./check-playwright-env.cjs');
       await page.locator('#aiMode').selectOption(direction);
       const questions=await page.locator('#aiPresetQuestions button').allTextContents();
       assert.equal(questions.length,6);
-      for(const question of questions){assert.ok(!usedPresets.has(question));usedPresets.add(question)}
+      assert(questions.every(text=>text.length<=12));
       await page.locator('#aiPresetQuestions button').nth(5).click();
-      assert.equal(await page.locator('#aiQuestion').inputValue(),(await page.locator('#aiPresetQuestions button').nth(5).innerText())+'。');
+      const draft=await page.locator('#aiQuestion').inputValue();
+      assert(draft.length>questions[5].length&&!usedPresets.has(draft));usedPresets.add(draft);
     }
     assert.equal(await page.locator('#aiSettings').evaluate(e=>e.tagName),'DIV');
     assert.equal(await page.locator('#apiKey').isVisible(),false);
@@ -85,7 +88,71 @@ const {chromium, launchOptions, url} = require('./check-playwright-env.cjs');
     await page.locator('#openApiKey').click();assert.ok(await page.locator('#apiKeyDialog').isVisible());
     assert.ok(await page.locator('#apiKeyDialog').evaluate(e=>e.getBoundingClientRect().width<=innerWidth));
     await page.locator('#closeApiKey').click();
+    await geometryAndAi(page);
     assert.deepEqual(errors,[]);
     console.log('PASS AI UI: keyboard fold/unfold, rerender state, cancel/delete/persist, quota rollback, removed import/export, mobile; no AI request.');
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+async function geometryAndAi(page){
+  const summary=page.locator('#entrySummary');
+  for(const width of [320,375,390,430,600,601,1280]){
+    await page.setViewportSize({width,height:900});
+    for(const count of [2,3]){
+      await page.locator('#entrySave').evaluate((node,count)=>{node.hidden=count===2},count);
+      const layout=await summary.evaluate(el=>{
+        const box=el.getBoundingClientRect(),controls=Array.from(el.querySelectorAll('.button-row button')).filter(node=>node.getClientRects().length);
+        const byRow=new Map();for(const btn of controls){const b=btn.getBoundingClientRect();const y=Math.round(b.top);byRow.set(y,[...(byRow.get(y)||[]),b])}
+        return {count:controls.length,direction:getComputedStyle(el).flexDirection, offsets:[...byRow.values()].map(row=>Math.abs((row[0].left+row.at(-1).right-box.left-box.right)/2)),fits:controls.every(node=>node.getBoundingClientRect().right<=innerWidth)};
+      });
+      assert.equal(layout.count,count);assert(layout.fits);
+      if(width<=600)assert(layout.direction==='column'&&layout.offsets.every(offset=>offset<=1));
+      else assert.equal(layout.direction,'row');
+      if(width===375||width===601){
+        const term=summary.locator('.zw-term').getByText('北京时间',{exact:true});
+        assert.equal(await term.evaluate(el=>getComputedStyle(el).whiteSpace),'nowrap');
+      }
+      await shot(summary,'ziwei-birth-'+width+'-'+count+'buttons');
+    }
+  }
+  await page.locator('#entrySave').evaluate(node=>{node.hidden=true});
+  await page.setViewportSize({width:390,height:900});
+  const panel=page.locator('#aiPanel');
+  await shot(panel,'ziwei-ai-first');
+  await page.evaluate(()=>{
+    window.stage8Ai=[];window.stage8Release=null;
+    window.fetch=(url,options)=>{const data=JSON.parse(options.body);window.stage8Ai.push(data);return new Promise(resolve=>{window.stage8Release=resolve})};
+  });
+  const finish=answer=>page.evaluate(value=>window.stage8Release(new Response(JSON.stringify({choices:[{message:{content:value},finish_reason:'stop'}]}),{status:200})),answer);
+  await page.locator('#aiQuestion').fill('近期应该优先做什么？');
+  const ask=page.locator('#askAi');
+  const buttonWidth=(await ask.boundingBox()).width;
+  await ask.click();
+  await page.waitForFunction(()=>window.stage8Ai.length===1&&document.querySelector('#ziweiAiPending time').textContent!=='00:00');
+  assert(await page.locator('#btnAiFollowup').isDisabled());
+  assert(Math.abs((await ask.boundingBox()).width-buttonWidth)<=1,'pending state must keep the primary button width');
+  const timer=page.locator('#ziweiAiPending');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  assert.deepEqual(await timer.evaluate(el=>[getComputedStyle(el).borderTopStyle,getComputedStyle(el,'::before').animationName]),['dashed','zw-ai-pulse']);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  assert.equal(await timer.evaluate(el=>getComputedStyle(el,'::before').animationName),'none');
+  await shot(panel,'ziwei-ai-timer');
+  await finish('可以先梳理工作分工。');
+  await page.locator('#ziweiAiPending').waitFor({state:'hidden'});
+  assert.equal(await page.locator('details[data-turn-id]').count(),2);
+  assert(await panel.locator('details[data-turn-id][open]').getByText('可以先梳理工作分工。',{exact:true}).isVisible());
+  await shot(panel,'ziwei-ai-expanded');
+  await page.locator('#collapseAllZiweiAi').click();
+  assert.equal(await page.locator('details[data-turn-id][open]').count(),0);
+  await shot(panel,'ziwei-ai-collapsed');
+  await page.locator('#aiFollowupQuestion').fill('还有什么要问清楚？');
+  await shot(panel,'ziwei-ai-followup');
+  await page.locator('#aiFollowupQuestion').press('Control+Enter');
+  await page.waitForFunction(()=>window.stage8Ai.length===2);
+  await finish('【Z99】错误引用。');
+  await page.waitForFunction(()=>window.stage8Ai.length===3);
+  await finish('不妨先确认双方的时间安排。');
+  await page.locator('#ziweiAiPending').waitFor({state:'hidden'});
+  assert.equal(await page.locator('details[data-turn-id]').count(),3);
+  assert(!/Z99|ai-basis/.test(await page.locator('#conversation').innerHTML()));
+}

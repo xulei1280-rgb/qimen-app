@@ -8,7 +8,7 @@ function mockResponse(body, ok = true, status = 200, statusText = "OK") {
 }
 
 async function run() {
-  assert.strictEqual(client.MODEL, "deepseek-v4-flash");
+  assert.strictEqual(client.MODEL, "deepseek-flash");
   const directCalls = [];
   const direct = await client.requestFinal({
     apiKey: "sk-test",
@@ -57,8 +57,10 @@ async function run() {
   await assert.rejects(() => client.requestFinal({
     apiKey: "sk-test",
     fetchImpl: async () => mockResponse({ error: { message: "invalid key" } }, false, 401, "Unauthorized"),
-  }), /DeepSeek 请求失败：invalid key/);
+  }), /AI 请求失败：invalid key/);
 
+  assert.equal(client.publicText("DeepSeek-V4.1-Flash / deepseek-flash / DeepSeek-V4.x"),"AI / AI / AI");
+  assert.equal(client.publicText("DeepSeek 4.0 flash / DEEPSEEK 4.1 FLASH / DeepSeek 4.1-Pro / 4.1"),"AI / AI / AI / 4.1");
   console.log("deepseek client checks ok: final answer fallback and API errors");
 }
 

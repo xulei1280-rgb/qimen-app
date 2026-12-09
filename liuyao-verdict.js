@@ -173,6 +173,9 @@
       mixed:lead+p.act+'成与不成的依据都有，规则难下定论。',
       timing:lead+p.act+'眼下还没落实，关键看应期。'
     }[tendency];
+    if(input.category==='existence'){
+      answer={favorable:'依本卦看，所测对象实象较清楚，卦象偏有、偏真。',obstructed:'卦象偏有、偏真，但有遮蔽，眼下还看不清。',strained:'依本卦难见实形，需有新的生扶条件才好再看。',unfavorable:'依本卦看，所测对象难见实形，卦象偏无、偏虚。',mixed:'卦中虚实信号都有，眼下尚难分辨。',timing:'实象暂未显露，待空破等条件变化后再看。'}[tendency];
+    }
     answer=answer.replace(/^([^\s])/,function(c){return c});
     // 关键理由：根基一句 + 最重的两条动变
     var rootItems=items.filter(function(i){return i.group==='root'&&i.weight!==0});

@@ -6,19 +6,23 @@
   "use strict";
 
   var API_URL = "https://api.deepseek.com/v1/chat/completions";
-  var MODEL = "deepseek-v4-flash";
+  var MODEL = "deepseek-flash";
+
+  function publicText(value) {
+    return String(value ?? "").replace(/\bdeepseek[-\s]+(?:v?\d+(?:\.[a-z\d]+)?(?:[-\s]+(?:flash|pro|vision|exp|preview))*(?:[-.][a-z\d]+)*|flash(?:[-.][a-z\d]+)*|reasoner|chat)\b/gi, "AI");
+  }
 
   function extractAnswer(body) {
     var choice = body && body.choices && body.choices[0];
     var answer = choice && choice.message && typeof choice.message.content === "string" ? choice.message.content.trim() : "";
     if (answer) return answer;
     var reason = choice && choice.finish_reason;
-    if (reason === "length") throw new Error("DeepSeek 输出额度已用尽，未生成最终回答，请缩短问题后重试。");
-    if (reason === "content_filter") throw new Error("DeepSeek 因内容过滤没有返回回答，请调整问题后重试。");
-    if (reason === "insufficient_system_resource") throw new Error("DeepSeek 当前推理资源不足，请稍后重试。");
-    if (reason === "tool_calls") throw new Error("DeepSeek 返回了当前页面不支持的工具调用，请重试。");
-    if (choice && choice.message && choice.message.reasoning_content) throw new Error("DeepSeek 只返回了思考过程，没有生成最终回答，请重试。");
-    throw new Error("DeepSeek 返回了空回答，请重试。");
+    if (reason === "length") throw new Error("AI 输出额度已用尽，未生成最终回答，请缩短问题后重试。");
+    if (reason === "content_filter") throw new Error("AI 因内容过滤没有返回回答，请调整问题后重试。");
+    if (reason === "insufficient_system_resource") throw new Error("AI 当前推理资源不足，请稍后重试。");
+    if (reason === "tool_calls") throw new Error("AI 返回了当前页面不支持的工具调用，请重试。");
+    if (choice && choice.message && choice.message.reasoning_content) throw new Error("AI 只返回了思考过程，没有生成最终回答，请重试。");
+    throw new Error("AI 返回了空回答，请重试。");
   }
 
   function canRetryWithoutThinking(body) {
@@ -38,7 +42,7 @@
     var data = await response.json().catch(function () { return {}; });
     if (!response.ok) {
       var message = data && data.error && data.error.message || (response.status + " " + (response.statusText || "")).trim();
-      throw new Error("DeepSeek 请求失败：" + message);
+      throw new Error("AI 请求失败：" + publicText(message));
     }
     return data;
   }
@@ -47,7 +51,7 @@
     options = options || {};
     var fetchImpl = options.fetchImpl || (typeof fetch === "function" && fetch);
     if (!fetchImpl) throw new Error("当前浏览器不支持网络请求。");
-    if (!String(options.apiKey || "").trim()) throw new Error("请先填写 DeepSeek API Key。");
+    if (!String(options.apiKey || "").trim()) throw new Error("请先填写 API Key。");
     var maxTokens = Number(options.maxTokens) || 16384;
     var first = await post(fetchImpl, String(options.apiKey).trim(), options.messages || [], maxTokens, true);
     try {
@@ -60,5 +64,5 @@
     }
   }
 
-  return Object.freeze({ API_URL: API_URL, MODEL: MODEL, extractAnswer: extractAnswer, requestFinal: requestFinal });
+  return Object.freeze({ API_URL: API_URL, MODEL: MODEL, extractAnswer: extractAnswer, requestFinal: requestFinal, publicText: publicText });
 });

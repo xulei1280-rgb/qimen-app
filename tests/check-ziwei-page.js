@@ -307,13 +307,15 @@ function runPageContracts() {
   const premiumCss = fs.readFileSync(path.join(ROOT, "ziwei-premium.css"), "utf8");
   const centerRule = html.match(/\.center-content\s*\{([^}]*)\}/)?.[1];
   assert(centerRule && !/min-height:\s*100%/.test(centerRule), "中心格仍存在循环百分比最小高度");
-  assert(html.includes('ziwei-premium.css?v=20261209.1'), "紫微样式缺少本地预览缓存版本");
+  assert(html.includes('ziwei-premium.css?v=20261209.2'), "紫微样式缺少本地预览缓存版本");
+  assert(/\.zw \.ai-actions \.button\.primary\s*\{\s*flex:\s*0 0 auto;\s*margin-left:\s*auto/.test(premiumCss), 'AI 请求按钮在状态清空时应保留宽度');
+  assert(/\.zw \.zw-entry-summary \.zw-term\s*\{\s*white-space:\s*nowrap/.test(premiumCss), '出生资料时间术语应禁止断字');
   const mobileClear = premiumCss.slice(premiumCss.indexOf('@media (max-width:760px)'));
   assert(/html\[data-density="clear"\] \.zw \.chart-grid\{--palace-row:112px/.test(mobileClear), "手机简洁宫格高度错误");
   assert(mobileClear.includes('.palace-layer-support .minor-stars-key{display:flex;flex-wrap:wrap;gap:0 .25rem;max-height:2.7em;overflow:hidden}'), "手机简洁关键辅煞显示规则缺失");
   assert(mobileClear.includes('.palace-layer-major .star-badge[class*="brightness-"]{display:inline;') && mobileClear.includes('font-size:9px;line-height:1;vertical-align:super;'), "手机简洁主星亮度小字缺失");
   assert(html.includes('src="vendor/iztro/2.5.8/iztro.min.js"'), "页面未使用本地 iztro");
-  assert(html.includes('src="birth-time.js?v=20261107.1"') && html.includes('src="ziwei-engine.js?v=20261107.1"') && html.includes('src="ziwei-page.js?v=20261209.1"'), "紫微改动脚本缺少本地预览缓存版本");
+  assert(html.includes('src="birth-time.js?v=20261107.1"') && html.includes('src="ziwei-engine.js?v=20261107.1"') && html.includes('src="ziwei-page.js?v=20261209.2"'), "紫微改动脚本缺少本地预览缓存版本");
   assert((html.match(/id="recordList"/g) || []).length === 1 && html.includes('id="zwHomeTabs"'), "首页与排盘后须共用一份记录 DOM");
   assert(/value="trueSolar" checked/.test(html) && /id="emptyState" hidden/.test(html) && html.includes('id="zwBirthTimeUnknown"'), "首页真太阳时或未知时辰入口缺失");
   assert(html.includes('>紫微排盘</button>') && html.includes('class="zw-entry-guide"') && premiumCss.includes('.zw:not(.zw-cast) :is(#zwHomeTabs,#entryCard,#zwHomeRecords){max-width:1048px') && premiumCss.includes('.zw:not(.zw-cast) #zwHomeTabs button.active{color:var(--zw-indigo);background:transparent;'), "首页布局或底线页签透明底样式缺失");
@@ -323,7 +325,7 @@ function runPageContracts() {
   assert(html.includes("[hidden] { display: none !important; }"), "缺少 hidden 样式修复");
   assert(html.includes("@media (prefers-reduced-motion: reduce)"), "缺少减少动态效果支持");
   require('./check-module-nav.cjs')(html, 'ziwei.html');
-  assert(html.includes('src="deepseek-client.js?v=20260817.1"') && pageSource.includes("window.DeepSeekClient.requestFinal"), "紫微 AI 未使用共享最终回答兜底");
+  assert(html.includes('src="deepseek-client.js?v=20261209.2"') && pageSource.includes("window.DeepSeekClient.requestFinal"), "紫微 AI 未使用共享最终回答兜底");
   assert(pageSource.includes("const AI_MODEL = window.DeepSeekClient.MODEL"), "紫微 AI 模型未使用共享配置");
   assert(pageSource.includes('const STORAGE_KEY = "ziwei_records_v1"'), "记录存储键错误");
   assert(html.includes('id="autoSaveBuild"') && html.includes('id="newBirth"') && html.includes('id="entrySave"'), "缺少自动保存、新建或手动保存命盘入口");
@@ -340,7 +342,7 @@ function runPageContracts() {
   assert(html.includes('id="openApiKey"') && html.includes('<dialog id="apiKeyDialog"') && !html.includes('<details class="zw-ai-settings"') && !html.includes('id="aiModeSummary"'), "AI 设置仍折叠或缺少右上角 Key 设置弹窗");
   assert(pageSource.includes('elements.aiQuestion.value = questions[') && !pageSource.includes('button.addEventListener("click", () => askAi'), "AI 预设问法应只填充输入框而不自动发送");
   assert(pageSource.includes('elements.aiMode.addEventListener("change", renderAiPresetQuestions)') && !pageSource.includes('elements.aiMode.addEventListener("change", buildFromForm'), "切换 AI 模式不应重新排盘");
-  assert(pageSource.includes("data-evidence-palace") && pageSource.includes("selectPalace(palaceIndex)"), "AI 证据不能定位回命盘宫位");
+  assert(!pageSource.includes("data-evidence-palace") && pageSource.includes("cleanZiweiAnswer(turn.answer)"), "AI 回答不再显示证据跳转，旧上下文仍清理");
   assert(html.includes(".relation-svg") && pageSource.includes("relationSvg(relations)"), "三方四正线缺失");
   assert(html.includes("--jade: #18765f") && html.includes("--blue: #2f67a5") && html.includes("--red: #b74340"), "明亮主题语义色缺失");
   assert(!/id="theme(?:Light|Dark)"|data-theme-choice=|class="segmented-control theme-control"/.test(html) && !/themeLight|themeDark|applyTheme/.test(pageSource), "主题切换控件或事件路径仍存在");
@@ -436,7 +438,7 @@ function runPageContracts() {
   const messages = pageTest.buildAiMessages("测试问题", [{ question: "上一问", answer: "上一答 [D01]" }], snapshot, horoscopeForAi, soulIndex, "comprehensive");
   assert(messages.some((message) => message.content === "上一问") && messages.some((message) => message.content.includes("上一答")), "连续对话上下文缺失");
   assert(messages.some((message) => message.content.includes("历史回答仅用于保持对话语义") && !message.content.includes("[D01]")), "历史运限证据编号污染当前冻结盘");
-  assert(["## 一句话总结", "## 重点关注", "## 顺的地方", "## 要留意的", "## 建议怎么做", "## 依据"].every((h) => messages[0].content.includes(h)) && messages[0].content.includes("前五段正文里不得出现任何证据编号") && messages[0].content.includes("括号里用几个字解释"), "AI 白话五段 + 依据结构约束缺失");
+  assert(!messages[0].content.includes("## 依据") && messages[0].content.includes("括号里用几个字解释"), "回答可简短，仍清楚解释术语");
   assert(messages[0].content.includes("整张命盘") && messages[0].content.includes("不得套用六爻的一事一问"), "AI 被错误限制为单一主题");
   assert(messages[0].content.includes("六组对宫轴") && messages.some((message) => message.content.includes('"decadalStemMethod":"use natal palace heavenly stem; no direction-based re-layout"')), "AI 没有收到对宫轴或大限宫干规则");
   assert(messages[0].content.includes("不得混入中州派"), "AI 门派隔离约束缺失");
@@ -472,7 +474,7 @@ function runPageContracts() {
     const context = JSON.parse(messages[1].content.split("\n").slice(1).join("\n"));
     assert(context.readingStyle.id === style && context.analysisMode.id === "career", "解读方向与方式未独立发送");
     assert(messages.at(-1).content.includes(pageTest.aiStyleLabel(style)), "解读方式未影响最终请求");
-    assert(messages[0].content.includes("六个标题") && messages[0].content.includes("不限制用户同时询问多个生活领域"), "解读方式破坏证据结构或全盘合参边界");
+    assert(!messages[0].content.includes("六个标题") && messages[0].content.includes("不限制用户同时询问多个生活领域"), "解读方式破坏证据结构或全盘合参边界");
   }
   const presetQuestions = pageTest.aiPresetQuestions(snapshot, horoscopeForAi, soulIndex, "comprehensive");
   const directions = ["comprehensive", "natal", "career", "wealth", "relationship", "wellbeing", "decadal", "yearly"];
@@ -498,59 +500,24 @@ function runPageContracts() {
   assert(!natalMessages.at(-1).content.includes("运限只用于说明当下") && natalMessages.at(-1).content.includes("不要推断未提供的运限"), "纯本命分析模式仍含有相互矛盾的运限说明");
   const natalPresets = pageTest.aiPresetQuestions(snapshot, null, soulIndex, "natal");
   assert(natalPresets.length === 6 && !natalPresets.some((question) => question.includes("当前大限") || question.includes("当前流年")), "纯本命预设问题仍强制要求运限");
-  const validAnswer = [
-    "## 一句话总结", "今年重心在工作与家里。", "## 重点关注", "今年事业被推到台前。", "## 顺的地方", "外面的人脉帮得上忙。", "## 要留意的", "家里的事容易操心。", "## 建议怎么做", "先稳住节奏。这是传统解读，需要结合现实验证。",
-    "## 依据", "- 一句话总结：[P01] [N01]", "- 重点关注：[D01] [Y01] [D02] [Y02]", "- 顺的地方：[P02] [P03]", "- 要留意的：[P04] [P05]", "- 建议怎么做：[R01]",
-  ].join("\n");
-  const validAnswerCheck = pageTest.validateAiAnswer(validAnswer, evidence);
-  assert(validAnswerCheck.valid, `合格 AI 回答未通过结构与证据校验：${validAnswerCheck.errors.join("；")}`);
-  const validNatalAnswer = [
-    "## 一句话总结", "本命主线清楚。", "## 重点关注", "未提供运限，只看本命。", "## 顺的地方", "有贵人。", "## 要留意的", "容易操心。", "## 建议怎么做", "多沟通。这是传统解读，需要结合现实验证。",
-    "## 依据", "- 一句话总结：[P01] [P02]", "- 重点关注：[N01]", "- 顺的地方：[P03] [P04]", "- 要留意的：[P05] [P06]", "- 建议怎么做：[R01]",
-  ].join("\n");
-  const validNatalAnswerCheck = pageTest.validateAiAnswer(validNatalAnswer, natalEvidence);
-  assert(validNatalAnswerCheck.valid, `纯本命回答被错误要求引用运限：${validNatalAnswerCheck.errors.join("；")}`);
-  const invalidAnswer = validAnswer.replace("[Y01]", "[Z99]");
-  assert(!pageTest.validateAiAnswer(invalidAnswer, evidence).valid && pageTest.validateAiAnswer(invalidAnswer, evidence).errors.some((error) => error.includes("不存在的证据")), "虚构证据编号未被拦截");
-  const answerMarkup = pageTest.renderAiAnswer(validAnswer, evidence.references);
-  assert(answerMarkup.includes("<h3>一句话总结</h3>") && answerMarkup.includes('data-evidence-palace=') && answerMarkup.includes('<details class="ai-basis">'), "AI 结构化回答或可点击证据渲染失败");
-  // 2026-11-02 白话渲染：正文不出现编号，加粗正常，旧格式回答也折叠编号
-  const bodyOf = (markup) => markup.split('<details class="ai-basis">')[0];
-  assert(!/\[[A-Z]\d{2}\]/.test(bodyOf(answerMarkup)) && answerMarkup.includes("依据（点开核对）"), "新格式回答正文仍有证据编号");
-  const oldAnswer = ["## 总论", "这张盘的主线是命迁轴 [P01] [P07]（[R10]）；官禄表达 [P05]。", "## 关键结构", "1. **命迁轴：空宫借迁移。** 成立依据：命宫无主星 [P01]；迁移宫天同 [P07]。", "- **要点**：家宅 [D01][Y01]"].join("\n");
-  const oldMarkup = pageTest.renderAiAnswer(oldAnswer, evidence.references);
-  assert(!/\[[A-Z]\d{2}\]/.test(bodyOf(oldMarkup)) && !bodyOf(oldMarkup).includes("**") && oldMarkup.includes("<strong>命迁轴：空宫借迁移。</strong>") && oldMarkup.includes("<h3>总论</h3>"), "旧格式回答未清理行内编号或加粗");
-  assert(["P01", "P07", "R10", "P05", "D01", "Y01"].every((id) => oldMarkup.split('<details class="ai-basis">')[1].includes(`[${id}]`)) && !bodyOf(oldMarkup).includes("（）"), "旧格式编号未收进依据");
-  const p01 = evidence.references.find((r) => r.id === "P01");
-  assert(p01.fact && oldMarkup.includes(p01.fact.slice(0, 20).replace(/&/g, "&amp;")), "依据未列出证据原文");
-  const inlineAnswer = validAnswer.replace("今年重心在工作与家里。", "今年重心在工作与家里 [P09]。");
-  assert(pageTest.validateAiAnswer(inlineAnswer, evidence).valid && !bodyOf(pageTest.renderAiAnswer(inlineAnswer, evidence.references)).includes("[P09]"), "正文夹带编号时应被渲染清理");
-  const oneSided = validAnswer.replace("- 要留意的：[P04] [P05]", "- 要留意的：");
-  assert(!pageTest.validateAiAnswer(oneSided, evidence).valid, "缺少要留意的依据未被拦截");
-  const noLuck = validAnswer.replace("- 重点关注：[D01] [Y01] [D02] [Y02]", "- 重点关注：[P06]");
-  assert(!pageTest.validateAiAnswer(noLuck, evidence).hard, "大限/流年依据写在别处时不应被硬性拒绝");
-  // 2026-11-02 真实 DeepSeek 失败形态：重点关注只引流年、正文夹编号、【】括号、### 标题、多出一节 → 只算格式问题，可显示
-  const realLike = [
-    "### 一句话总结", "这几年重心在工作和家里【P05】。", "### 重点关注", "今年事业被推到台前（流年命宫在官禄宫）［Y01］【Y02】。", "**顺的地方**", "外面人脉帮得上忙 [P07]。",
-    "### 要留意的：", "家里的事容易操心 [P04]。", "### 建议怎么做", "先稳住节奏。", "### 补充说明", "以上为传统解读。",
-    "### 依据", "- 一句话总结：P05、N01", "- 重点关注：【Y01】【Y02】", "- 顺的地方：[P07]", "- 要留意的：[P04] [D02]", "- 建议怎么做：[R01]",
-  ].join("\n");
-  const realCheck = pageTest.validateAiAnswer(realLike, evidence);
-  assert(!realCheck.hard && realCheck.valid, `真实格式偏差被拒绝：${realCheck.errors.join("；")}`);
-  const normalized = pageTest.normalizeAiAnswer(realLike);
-  assert(/^## 顺的地方$/m.test(normalized) && /^## 要留意的$/m.test(normalized) && normalized.includes("[N01]") && normalized.includes("[Y02]") && !/[【】［］]/.test(normalized), "格式规范化失败");
-  const realMarkup = pageTest.renderAiAnswer(normalized, evidence.references);
-  assert(!/\[[A-Z]\d{2}\]|【|】/.test(bodyOf(realMarkup)) && realMarkup.includes("<h3>补充说明</h3>"), "真实格式回答渲染后仍有编号");
-  const sparse = ["## 一句话总结", "今年重心在工作 [Y01]。", "## 要留意的", "家里 [P04]。"].join("\n");
-  const sparseCheck = pageTest.validateAiAnswer(sparse, evidence);
-  assert(!sparseCheck.valid && !sparseCheck.hard && sparseCheck.softErrors.length, "格式不全的回答应显示并标记，而不是拒绝");
-  assert(pageTest.validateAiAnswer(realLike.replace("[P07]", "[P99]"), evidence).hard, "虚构证据编号必须硬性拒绝");
-  assert(pageTest.validateAiAnswer("## 一句话总结\n没有任何依据。", evidence).hard, "完全没有依据编号必须硬性拒绝");
-  assert(messages[0].content.includes("## 依据\n- 一句话总结：[P01] [N01]\n- 重点关注："), "提示词缺少依据行的字面示例");
+  for(const answer of ["先观察近况，再核对条件。","## 一句话总结\n可按本命看。","简答 【P01】。"]){
+    assert(pageTest.validateAiAnswer(answer,evidence).valid,"无编号、无固定结构的简答都能通过");
+  }
+  for(const bad of ["[Z99]","【Z99】","［Z99］","   ","## 一句话总结\n## 依据\n[P01]"]){
+    assert(pageTest.validateAiAnswer(bad,evidence).hard,"虚假编号和无正文仍须拒绝: "+bad);
+  }
+  for(const basis of ["## 依据","### 依据","**依据**"]){
+    const old="## 总论\n**命迁轴** [P01]（【R10】） <script>\n"+basis+"\n- OLD_ONLY P01\n#### 保持隐藏\n## 补充说明\n后续内容 ［Y01］";
+    const markup=pageTest.renderAiAnswer(old);
+    assert(markup.includes("<strong>命迁轴</strong>")&&markup.includes("&lt;script&gt;")&&markup.includes("后续内容"),"旧格式保留正文并安全转义");
+    assert(!/OLD_ONLY|保持隐藏|[P]01|\[Y01\]|ai-basis/.test(markup),"旧编号和依据节已清理");
+    const followup=pageTest.buildAiMessages("继续",[{question:"先前",answer:old}],snapshot,horoscopeForAi,soulIndex,"comprehensive");
+    assert(followup.some(message=>message.content.includes("后续内容")&&!message.content.includes("OLD_ONLY")),"历史上下文已使用和显示一致的清理规则");
+  }
   const premiumSrc = fs.readFileSync(path.join(ROOT, "ziwei-premium.js"), "utf8");
   assert(premiumSrc.includes("observer.takeRecords()") && /contains\("error"\) \? 7000 : 4200/.test(premiumSrc) && premiumSrc.includes('addEventListener("click", hide)'), "提示条不会自动收起或无法关闭");
   const pageSrc = fs.readFileSync(PAGE_PATH, "utf8");
-  assert(pageSrc.includes("turn.formatWarning = validation.softErrors") && pageSrc.includes("未完全按格式/依据不全，仅供参考") && pageSrc.includes("if (validation.hard) throw"), "格式不全回答未标记显示或硬性校验缺失");
+  assert(!pageSrc.includes("ai-format-note") && !pageSrc.includes("turn.model") && pageSrc.includes("if (validation.hard) throw"), "去掉格式黄条与模型名，保留硬拦截");
   const soulRelations = pageTest.palaceRelations(snapshot.natal.palaces, soulIndex);
   assert([soulRelations.target.name, soulRelations.opposite.name, soulRelations.wealth.name, soulRelations.career.name].sort().join("|") === ["命宫", "迁移", "财帛", "官禄"].sort().join("|"), "命财官迁关系错误");
   assert(pageTest.starTypeClass({ type: "tough" }) === "star-tough" && pageTest.starTypeClass({ type: "soft" }) === "star-soft", "星曜类别颜色映射错误");
