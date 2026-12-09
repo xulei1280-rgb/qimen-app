@@ -28,6 +28,15 @@ Use a dedicated module worktree when work must happen in parallel.
 
 ## Active Handoff
 
+### 第八阶段续修 · 紫微首屏防闪旧页定点修复 — 2026-12-10
+
+- 自用版完成方案 B 紫微首屏 Pre-JS FOUC 定点清理（`ziwei-premium.css?v=20261209.3`，仅改 `ziwei.html`、`ziwei-premium.css` 与两项紫微测试，不触碰排盘引擎与其他模块，未引入任何 Service Worker 或长效缓存）：
+  - `ziwei.html` 与 `ziwei-premium.css` 从原始 HTML 默认隐藏 `.zw-natal`/`.zw-luck`（补 `zw-off` 及 `.zw:not(.zw-cast)` 隐藏规则），消除慢网下旧「大限与流年 / 十二大限」先露后消问题；
+  - 出生资料原始 HTML 直接对齐首页态（默认 `1990-01-01 12:00`、`真太阳时 ?` 在前、`排盘后保存` 入校时行、`#birthLocationCoord` 隐藏外移、提示语对齐）并预置顶栏 `.pm-eyebrow` 与 `.zw .sub` 最小高度（含 `<=400px` 折行兜底），消除脚本加载前后的排版跳变；
+  - `<head>` 内联样式前为 4 个首屏核心样式补 `<link rel="preload" as="style">`，并删除已被覆盖的旧 `#050812` 深色 `body` 背景声明。
+- 验收与独立终审：Codex 实施并归档 4 张加载前后对比图至 `I:\codex-temp\qimen-stage8b-ziwei-fouc\`（白板 `c813b6`）；Antigravity 独立复跑 `node tests/run.js ziwei --browser`（3/3 PASS，含阻断 `*.js` 的 390/1280px 首屏零跳变断言与排盘→修改→新建回迁验证）与 `node tests/check-stage5-edge.cjs`（35/35 PASS），并经独立看图复核确认 390px 首屏 0px 跳变、1280px 仅 2px、零暗底闪烁，复用通过验收集提交推送 `origin/main`。
+- 下一步：手机端刷新确认紫微首屏不再闪旧页；后续速度优化已锁定**不引入 Service Worker / 手机长效缓存**（避免更新难刷新），只从大底库按需懒加载与页面瘦身方向推进；打赏版同步（`I:\奇门打赏版@2401191`）按用户节奏另行启动。
+
 ### 第八阶段 · 全站 AI 体验统一、模型升级与六爻校验根治 — 2026-12-09
 
 - 自用版完成第八阶段 5 项 AI 与排版升级（资源缓存版本 `20261209.2`）：

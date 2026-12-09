@@ -80,6 +80,7 @@ body.zw{overflow-x:clip}
 html[data-theme="dark"] .zw .panel{box-shadow:0 22px 48px -30px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.04)}
 .zw .content-stack{display:grid;gap:1.1rem;min-width:0}
 .zw .zw-off{display:none!important}
+.zw:not(.zw-cast) [data-zw-panel="natal"],.zw:not(.zw-cast) [data-zw-panel="luck"]{display:none}
 
 /* ---------- 题头：靛青星夜 ---------- */
 .zw .top{padding-bottom:30px;margin-bottom:22px}
@@ -93,7 +94,7 @@ html[data-theme="dark"] .zw .panel{box-shadow:0 22px 48px -30px rgba(0,0,0,.7),i
 .zw .top h1{margin:0;font-size:46px;background:linear-gradient(180deg,#f7f8fd 0%,#d9dff2 58%,#cfae6e 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
 .zw .pm-eyebrow{color:#cdd4e8}
 .zw .pm-seal{background:linear-gradient(145deg,#3d4790,#262d64);color:#f1dcab;box-shadow:inset 0 0 0 1px rgba(216,180,108,.45),0 6px 14px -8px rgba(20,26,70,.9)}
-.zw .sub{display:flex;align-items:center;gap:.6rem;color:rgba(238,241,250,.62);font-size:14px}
+.zw .sub{display:flex;min-height:30px;align-items:center;gap:.6rem;color:rgba(238,241,250,.62);font-size:14px}
 .zw .zw-info-btn{display:inline-grid;place-items:center;width:26px;height:26px;padding:0;border:1px solid rgba(205,212,232,.3);border-radius:50%;color:#e7ebf7;background:rgba(238,241,250,.06);font-size:14px;line-height:1}
 .zw .zw-info-btn:hover,.zw .zw-info-btn[aria-expanded="true"]{border-color:#d8b46c;color:#f1dcab}
 .zw .zw-info{position:relative;z-index:2;max-width:640px;margin-top:14px;padding:14px 16px;border:1px solid rgba(205,212,232,.16);border-radius:12px;background:rgba(10,14,36,.6);backdrop-filter:blur(6px)}
@@ -769,6 +770,8 @@ html[data-theme="dark"] .zw .zw-dict-groups button[aria-current] i{color:inherit
 @media(max-width:760px){.zw .zw-dict-try{min-height:44px}}
 @media(prefers-reduced-motion:reduce){.zw .zw-dict *{animation:none!important;transition:none!important}}
 @media(max-width:420px){.zw .page-intro .sub:has(>.zw-dict-btn){gap:2px}}
+/* Reserve room where the dictionary button can wrap the subtitle onto two lines. */
+@media(max-width:400px){.zw .page-intro .sub{min-height:max(30px,2lh)}}
 
 /* Mobile detailed chart gesture hint; preserve the existing Ziwei palette. */
 .zw-pinch-hint{display:none}

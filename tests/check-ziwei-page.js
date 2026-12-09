@@ -307,7 +307,24 @@ function runPageContracts() {
   const premiumCss = fs.readFileSync(path.join(ROOT, "ziwei-premium.css"), "utf8");
   const centerRule = html.match(/\.center-content\s*\{([^}]*)\}/)?.[1];
   assert(centerRule && !/min-height:\s*100%/.test(centerRule), "中心格仍存在循环百分比最小高度");
-  assert(html.includes('ziwei-premium.css?v=20261209.2'), "紫微样式缺少本地预览缓存版本");
+  const styleOrder = ["premium-base.css?v=20261209.1", "record-alpha-index.css?v=20261207.2", "ziwei-premium.css?v=20261209.3", "birth-date-input.css?v=20261122.2", "module-nav.css?v=20261207.1"];
+  const head = html.slice(0, html.indexOf("</head>"));
+  const styleMarkup = head.slice(head.indexOf("<title>"), head.indexOf("<style>"));
+  assert(JSON.stringify(Array.from(styleMarkup.matchAll(/<link rel="preload" as="style" href="([^"]+)">/g), match => match[1])) === JSON.stringify(styleOrder.filter(href => !href.startsWith("record-alpha-index"))), "首屏核心样式须在内联样式前预加载并匹配实际版本");
+  assert(JSON.stringify(Array.from(head.matchAll(/<link rel="stylesheet" href="([^"]+)">/g), match => match[1])) === JSON.stringify(styleOrder), "正式样式版本或级联顺序错误");
+  assert(!head.includes("#050812"), "首屏样式保留了被覆盖的旧暗底");
+  for (const panel of ["natal", "luck"]) {
+    assert(html.includes('class="zw-'+panel+' zw-off" data-zw-panel="'+panel+'"') && premiumCss.includes('.zw:not(.zw-cast) [data-zw-panel="'+panel+'"]'), "未排盘时须从原始 HTML 隐藏 "+panel);
+  }
+  assert(/id="personLabel"[^>]*placeholder="姓名或备注（选填）"/.test(html) && /id="birthYear"[^>]*value="1990"/.test(html), "原始姓名提示或出生年份未对齐首页");
+  for (const [control, value, label] of [["Month", 1, "1月"], ["Day", 1, "1日"], ["Hour", 12, "12时"], ["Minute", 0, "00分"]]) {
+    const options = html.match(new RegExp('<select[^>]+id="birth'+control+'"[^>]*>(.*?)</select>'))?.[1];
+    assert(options === '<option value="'+value+'" selected>'+label+'</option>', "原始日期控件未预填 "+control);
+  }
+  const timeOptions = html.match(/id="zwTimeOptions">([\s\S]*?)<\/fieldset>/)?.[1] || "";
+  assert(/<legend id="zwTimeLegend">时间校对<\/legend>/.test(html) && /id="zwSolarOption"[\s\S]*?id="zwSolarHelp"[\s\S]*?<\/span>\s*<label id="zwBeijingOption"[\s\S]*?id="zwSaveChoice"/.test(timeOptions), "原始时间校对控件顺序未对齐首页");
+  assert(/id="birthLocationDisplay" class="zw-location-placeholder">请选择出生地（省 \/ 市 \/ 县区）<\/strong>[\s\S]*?<\/button>\s*<small id="birthLocationCoord" hidden>/.test(html), "原始出生地点提示或坐标控件位置错误");
+  assert(/class="pm-eyebrow" aria-hidden="true"><span class="pm-seal">紫<\/span><span>星曜 · 四化 · 运限<\/span><\/div>\s*<h1 id="page-title"/.test(html) && /\.zw \.sub\{[^}]*min-height:30px/.test(premiumCss), "页头欠缺原始眉题或字幕的最小高度");
   assert(/\.zw \.ai-actions \.button\.primary\s*\{\s*flex:\s*0 0 auto;\s*margin-left:\s*auto/.test(premiumCss), 'AI 请求按钮在状态清空时应保留宽度');
   assert(/\.zw \.zw-entry-summary \.zw-term\s*\{\s*white-space:\s*nowrap/.test(premiumCss), '出生资料时间术语应禁止断字');
   const mobileClear = premiumCss.slice(premiumCss.indexOf('@media (max-width:760px)'));

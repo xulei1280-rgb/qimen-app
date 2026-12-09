@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>紫微斗数 · 本地原型</title>
+  <link rel="preload" as="style" href="premium-base.css?v=20261209.1">
+  <link rel="preload" as="style" href="ziwei-premium.css?v=20261209.3">
+  <link rel="preload" as="style" href="birth-date-input.css?v=20261122.2">
+  <link rel="preload" as="style" href="module-nav.css?v=20261207.1">
   <script>
     (() => {
       const read = (key, allowed, fallback) => {
@@ -100,10 +104,6 @@
       min-width: 300px;
       min-height: 100vh;
       color: var(--text);
-      background:
-        radial-gradient(circle at 15% 15%, rgba(91, 63, 160, 0.18), transparent 30rem),
-        radial-gradient(circle at 82% 8%, rgba(207, 167, 90, 0.11), transparent 27rem),
-        linear-gradient(145deg, #050812 0%, var(--ink-soft) 47%, #050814 100%);
       font-family: "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
       line-height: 1.55;
     }
@@ -1098,7 +1098,7 @@
   </style>
   <link rel="stylesheet" href="premium-base.css?v=20261209.1">
   <link rel="stylesheet" href="record-alpha-index.css?v=20261207.2">
-  <link rel="stylesheet" href="ziwei-premium.css?v=20261209.2">
+  <link rel="stylesheet" href="ziwei-premium.css?v=20261209.3">
   <link rel="stylesheet" href="birth-date-input.css?v=20261122.2">
   <link rel="stylesheet" href="module-nav.css?v=20261207.1">
   <script src="module-nav.js?v=20261207.1" defer></script>
@@ -1118,6 +1118,7 @@
       </div>
       <div class="page-intro">
         <div>
+          <div class="pm-eyebrow" aria-hidden="true"><span class="pm-seal">紫</span><span>星曜 · 四化 · 运限</span></div>
           <h1 id="page-title">紫微斗数</h1>
           <div class="sub">十二宫 · 四化飞星 · 大限流年
             <button class="zw-info-btn" id="zwInfoBtn" type="button" aria-expanded="false" aria-controls="zwInfo" aria-label="关于本页规则">ⓘ</button>
@@ -1150,7 +1151,7 @@
         </div>
         <div class="zw-entry-layout">
         <form id="birthForm" novalidate>
-          <label class="field name-field"><span class="zw-edit-copy">姓名或本地标记（可选）</span><span class="zw-home-copy">命主姓名</span><input class="chart-input" id="personLabel" name="personLabel" autocomplete="off" maxlength="40" placeholder="例如：自己、家人"></label>
+          <label class="field name-field"><span class="zw-edit-copy">姓名或本地标记（可选）</span><span class="zw-home-copy">命主姓名</span><input class="chart-input" id="personLabel" name="personLabel" autocomplete="off" maxlength="40" placeholder="姓名或备注（选填）"></label>
           <fieldset class="zw-gender-field">
             <legend>性别</legend>
             <div class="radio-row">
@@ -1170,11 +1171,11 @@
               <span class="birth-leap" id="birthLeapLabel" hidden><input class="chart-input" id="birthLeap" type="checkbox"><label for="birthLeap">闰月</label></span>
             </div>
             <div class="birth-date-controls">
-              <input class="chart-input" id="birthYear" type="number" min="1" max="9999" inputmode="numeric" aria-label="出生年份" required>
-              <select class="chart-input" id="birthMonth" aria-label="出生月份"></select>
-              <select class="chart-input" id="birthDay" aria-label="出生日期"></select>
-              <select class="chart-input" id="birthHour" aria-label="出生小时"></select>
-              <select class="chart-input" id="birthMinute" aria-label="出生分钟"></select>
+              <input class="chart-input" id="birthYear" type="number" min="1" max="9999" inputmode="numeric" aria-label="出生年份" value="1990" required>
+              <select class="chart-input" id="birthMonth" aria-label="出生月份"><option value="1" selected>1月</option></select>
+              <select class="chart-input" id="birthDay" aria-label="出生日期"><option value="1" selected>1日</option></select>
+              <select class="chart-input" id="birthHour" aria-label="出生小时"><option value="12" selected>12时</option></select>
+              <select class="chart-input" id="birthMinute" aria-label="出生分钟"><option value="0" selected>00分</option></select>
             </div>
             <div class="birth-date-error" id="birthDateError" role="alert"></div>
             <label class="zw-unknown-label"><input id="zwBirthTimeUnknown" type="checkbox"> 不知道具体出生时间（时辰未知）</label>
@@ -1186,12 +1187,15 @@
           </div>
 
             <fieldset class="time-basis-field">
-              <legend id="zwTimeLegend">时间校对 <button id="zwSolarHelp" type="button" class="zw-help zw-help-inline" data-zw-term="真太阳时" aria-label="真太阳时是什么意思">?</button></legend>
+              <legend id="zwTimeLegend">时间校对</legend>
               <div class="radio-row" id="zwTimeOptions">
                 <span class="zw-home-copy zw-time-label" aria-hidden="true">时间校对：</span>
-                <div class="birth-basis" id="zwBirthBasis"><label id="zwBeijingOption"><input class="chart-input" type="radio" name="timeBasis" value="beijing"> 北京时间</label>
-                <span class="zw-solar-option" id="zwSolarOption"><label><input class="chart-input" type="radio" name="timeBasis" value="trueSolar" checked> 真太阳时</label></span></div>
+                <div class="birth-basis" id="zwBirthBasis">
+                  <span class="zw-solar-option" id="zwSolarOption"><label><input class="chart-input" type="radio" name="timeBasis" value="trueSolar" checked> 真太阳时</label><button id="zwSolarHelp" type="button" class="zw-help zw-help-inline" data-zw-term="真太阳时" aria-label="真太阳时是什么意思">?</button></span>
+                  <label id="zwBeijingOption"><input class="chart-input" type="radio" name="timeBasis" value="beijing"> 北京时间</label>
+                </div>
                 <span class="birth-dst"><label><input class="chart-input" id="useDaylightSaving" type="checkbox"> 夏令时</label><button type="button" class="zw-help zw-help-inline" data-zw-term="夏令时" aria-label="夏令时适用时间说明">?</button></span>
+                <label class="save-choice" id="zwSaveChoice"><input id="autoSaveBuild" type="checkbox" checked> 排盘后保存 <small>修改已保存命盘会更新原记录</small></label>
               </div>
             </fieldset>
             <div class="solar-preview" id="daylightSavingPreview" role="status" aria-live="polite" hidden></div>
@@ -1201,10 +1205,10 @@
               <p class="zw-birth-basis-note">真太阳时按出生地校正钟表时间。不确定出生地时，可选北京时间。</p>
               <button class="location-trigger" id="locationTrigger" type="button" aria-expanded="false" aria-controls="locationPanel">
                 <span class="zw-edit-copy">出生地点</span>
-                <strong id="birthLocationDisplay">尚未选择</strong>
-                <small id="birthLocationCoord">开启真太阳时后必须选择地点</small>
+                <strong id="birthLocationDisplay" class="zw-location-placeholder">请选择出生地（省 / 市 / 县区）</strong>
                 <span class="zw-home-copy zw-location-edit">编辑</span>
               </button>
+              <small id="birthLocationCoord" hidden>开启真太阳时后必须选择地点</small>
               <div class="location-panel" id="locationPanel" hidden>
                 <label class="field"><span>搜索出生地</span><input id="locationSearch" type="search" autocomplete="off" placeholder="例如：长汀、温县、师宗"></label>
                 <div class="location-list" id="locationList" role="listbox" aria-label="出生地点"></div>
@@ -1212,11 +1216,10 @@
               </div>
               <input class="chart-input" id="longitude" type="hidden" value="">
               <button type="button" id="zwRecentLocation" class="button" hidden></button>
-              <div class="solar-preview" id="solarPreview" role="status" aria-live="polite">请选择出生地点后预览真太阳时。</div>
+              <div class="solar-preview" id="solarPreview" role="status" aria-live="polite">请选择出生地点后预览真太阳时。地点数据只保存在本机。</div>
               <p class="privacy-note">地名表采用县区中心附近坐标，不代表具体出生地址。当前算法使用经度和日期均时差，纬度仅用于地点核对，不参与修正。</p>
             </div>
           <div class="button-row" id="zwBirthActions">
-            <label class="save-choice" id="zwSaveChoice"><input id="autoSaveBuild" type="checkbox" checked> 排盘后保存 <small>修改已保存命盘会更新原记录</small></label>
             <button class="button primary" type="submit" id="zwBuildBirth">排出命盘</button>
             <button class="button" id="saveBirth" type="button" hidden>保存命盘</button>
             <button class="button" id="resetBirth" type="button">新建命盘</button>
@@ -1252,7 +1255,7 @@
     </div>
 
     <div class="content-stack">
-      <div class="zw-natal" data-zw-panel="natal">
+      <div class="zw-natal zw-off" data-zw-panel="natal">
         <section class="zw-plain" id="zwPlain" hidden aria-labelledby="zwPlainTitle" aria-live="polite"></section>
         <section class="panel chart-panel" id="chartPanel" hidden aria-labelledby="chart-title" tabindex="-1">
           <div class="chart-toolbar">
@@ -1298,7 +1301,7 @@
         </div>
       </div>
 
-      <div class="zw-luck" data-zw-panel="luck">
+      <div class="zw-luck zw-off" data-zw-panel="luck">
         <section class="panel horoscope-card" aria-labelledby="horoscope-title">
           <h2 id="horoscope-title">大限与流年</h2>
           <div class="horoscope-controls">

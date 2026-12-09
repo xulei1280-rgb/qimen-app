@@ -6,6 +6,7 @@ const {chromium, launchOptions, url} = require('./check-playwright-env.cjs');
 (async () => {
   const browser = await chromium.launch(launchOptions);
   try {
+    await firstPaintAndBirthFlow(browser);
     const page = await browser.newPage({viewport:{width:1440,height:1000}});
     const errors=[]; page.on('pageerror',e=>errors.push(e.message));
     await page.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
@@ -93,6 +94,86 @@ const {chromium, launchOptions, url} = require('./check-playwright-env.cjs');
     console.log('PASS AI UI: keyboard fold/unfold, rerender state, cancel/delete/persist, quota rollback, removed import/export, mobile; no AI request.');
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+async function firstPaintAndBirthFlow(browser) {
+  const screenshotDir = process.env.ZIWEI_FOUC_SCREENSHOT_DIR;
+  const pageUrl = process.argv[2] || url("ziwei.html");
+  const viewportIds = ["#page-title", ".zw .sub", "#entryCard", "#birthYear", "#zwTimeOptions", "#locationTrigger"];
+  const defaultValues = ["1990", "1", "1", "12", "0"];
+  for (const width of [390, 1280]) {
+    const page = await browser.newPage({viewport:{width,height:900},reducedMotion:"reduce"});
+    try {
+      const errors = [];
+      page.on("pageerror", error => errors.push(error.message));
+      await page.route("**/*", route => new URL(route.request().url()).origin === new URL(pageUrl).origin ? route.continue() : route.abort());
+      const scriptUrl = url => /\.js$/i.test(url.pathname);
+      const blocked = new Set();
+      await page.route(scriptUrl, route => {
+        blocked.add(route.request().url());
+        return route.abort();
+      });
+      const layout = () => page.locator(viewportIds.join(",")).evaluateAll(elements => elements.map(el => {
+        const {x,y,width,height} = el.getBoundingClientRect();
+        return [x,y,width,height];
+      }));
+      const assertHome = async () => {
+        for (const selector of [".zw-natal", ".zw-luck", "#birthLocationCoord"]) {
+          assert.equal(await page.locator(selector).isVisible(), false, selector);
+        }
+        assert.equal(await page.locator("#zwBirthBasis > :first-child").getAttribute("id"), "zwSolarOption");
+        assert.equal(await page.locator("#zwSolarOption + #zwBeijingOption").count(), 1);
+        assert(await page.locator("#zwSolarOption #zwSolarHelp").isVisible());
+        assert(await page.locator("#zwSolarOption input").isChecked());
+        assert(await page.locator("#zwTimeOptions > #zwSaveChoice:last-child").isVisible());
+        assert.equal(await page.locator("#locationTrigger + #birthLocationCoord").count(), 1);
+        assert.equal(await page.locator("#birthLocationDisplay").innerText(), "请选择出生地（省 / 市 / 县区）");
+        assert.equal(await page.locator("#personLabel").getAttribute("placeholder"), "姓名或备注（选填）");
+        assert.deepEqual(await page.locator("#birthYear,#birthMonth,#birthDay,#birthHour,#birthMinute").evaluateAll(inputs => inputs.map(input => input.value)), defaultValues);
+        const eyebrow = page.locator(".page-intro .pm-eyebrow");
+        assert.equal(await eyebrow.count(), 1);
+        assert(await eyebrow.isVisible());
+      };
+      await page.goto(pageUrl);
+      const declaredScripts = await page.locator("script[src]").evaluateAll(scripts => scripts.map(script => script.src));
+      assert(declaredScripts.length > 0 && declaredScripts.every(src => blocked.has(src)), "every external script, including versioned URLs, must be blocked");
+      assert.equal(await page.evaluate(() => typeof window.ZiweiEngine), "undefined");
+      await assertHome();
+      await page.evaluate(() => document.fonts.ready);
+      const before = await layout();
+      if (screenshotDir) await page.screenshot({path:path.join(screenshotDir,"ziwei-prejs-"+width+".png"),fullPage:true,animations:"disabled"});
+
+      await page.unroute(scriptUrl);
+      await page.reload();
+      await page.locator("#zwDictBtn").waitFor({state:"visible"});
+      assert((await page.locator("#birthMonth option").count()) > 1);
+      await assertHome();
+      await page.evaluate(() => document.fonts.ready);
+      const after = await layout();
+      const maxShift = Math.max(...after.flatMap((rect,i) => rect.map((value,j) => Math.abs(value-before[i][j]))));
+      assert(maxShift <= 2, width+"px first-paint geometry shifted "+maxShift+"px: "+JSON.stringify({before,after}));
+      if (screenshotDir) await page.screenshot({path:path.join(screenshotDir,"ziwei-postjs-"+width+".png"),fullPage:true,animations:"disabled"});
+
+      await page.locator("#zwBeijingOption input").check();
+      await page.locator("#zwBuildBirth").click();
+      await page.locator("#chartPanel").waitFor({state:"visible"});
+      assert.equal(await page.locator(".zw-luck").isVisible(), false);
+      await page.locator("#zwTabs [data-zw-tab=luck]").click();
+      await page.locator(".zw-luck").waitFor({state:"visible"});
+      assert.equal(await page.locator(".zw-natal").isVisible(), false);
+      await page.locator("#zwTabs [data-zw-tab=natal]").click();
+      await page.locator("#entryEdit").click();
+      assert.equal(await page.locator("#zwBirthBasis > :first-child").getAttribute("id"), "zwBeijingOption");
+      assert(await page.locator((width<=760?"#zwSolarOption":"#zwTimeLegend")+" #zwSolarHelp").isVisible());
+      assert(await page.locator("#zwBirthActions > #zwSaveChoice").isVisible());
+      assert.equal(await page.locator("#locationTrigger > #birthLocationCoord").count(), 1);
+      await page.locator("#resetBirth").click();
+      await page.locator("#zwHomeTabs").waitFor({state:"visible"});
+      await assertHome();
+      assert.deepEqual(errors,[]);
+      console.log("PASS Ziwei pre-JS and birth flow at "+width+"px, maximum initial layout shift "+maxShift+" CSS px");
+    } finally { await page.close(); }
+  }
+}
 
 async function geometryAndAi(page){
   const summary=page.locator('#entrySummary');
