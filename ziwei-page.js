@@ -49,7 +49,7 @@
     return AI_STYLE_GUIDES[normalizeAiStyle(value)][0];
   }
   const REQUIRED_AI_SECTIONS = Object.freeze(["一句话总结", "重点关注", "顺的地方", "要留意的", "建议怎么做", "依据"]);
-  const LOCATIONS = window.ChinaLocations.locations;
+  let locationRequest = 0;
   const SYSTEM_PROMPT = [
     "你是紫微斗数盘面解读助手。你只能解释用户提供的冻结盘面，以及用户已经选择时才提供的冻结运限；不能自行安星、修改宫位、推算未提供的字段或补造证据。",
     "本盘固定 iztro default（以《紫微斗数全书》为基础）的四化、亮度与安星规则；不得混入中州派或其他门派表格。",
@@ -308,6 +308,7 @@
   }
 
   function selectLocation(location, markDirty = true) {
+    locationRequest++;
     state.selectedLocation = location ? {
       name: String(location.name || "自定义地点"),
       lng: Number(location.lng),
@@ -321,7 +322,6 @@
       window.SharedBirthProfiles.rememberLocation(localStorage, state.selectedLocation);
     }
     renderRecentLocation();
-    renderLocations();
     refreshSolarPreview();
     if (markDirty) markBirthDirty();
   }
@@ -337,7 +337,7 @@
   function renderRecentLocation() {
     const button = $("zwRecentLocation");
     if (!button || !window.SharedBirthProfiles) return;
-    const recent = state.selectedLocation ? null : window.SharedBirthProfiles.recentLocation(localStorage, LOCATIONS);
+    const recent = state.selectedLocation ? null : window.SharedBirthProfiles.recentLocation(localStorage);
     button.hidden = !recent;
     button.textContent = recent ? `使用上次地点：${recent.name}` : "";
   }
@@ -352,16 +352,41 @@
     }
   }
 
-  function renderLocations() {
-    const query = elements.locationSearch.value.trim().toLowerCase();
-    const matches = window.ChinaLocations.search(query);
-    elements.locationList.innerHTML = matches.length ? matches.map((location) => {
-      const selected = state.selectedLocation?.name === location.name && Number(state.selectedLocation?.lng) === location.lng;
-      return `<button class="location-option" type="button" role="option" aria-current="${selected}" data-location-name="${escapeHtml(location.name)}"><strong>${escapeHtml(location.name)}</strong><span>${escapeHtml(locationCoordText(location))}</span></button>`;
-    }).join("") : '<div class="privacy-note">没有匹配地点，请输入省、市或县区名重新搜索。</div>';
-    elements.locationList.querySelectorAll("[data-location-name]").forEach((button) => {
-      button.addEventListener("click", () => selectLocation(LOCATIONS.find((location) => location.name === button.dataset.locationName)));
-    });
+  async function renderLocations() {
+    if (elements.locationPanel.hidden) return;
+    const request = ++locationRequest;
+    let data = window.ChinaLocations;
+    if (!data) {
+      elements.locationList.textContent = "正在准备出生地搜索…";
+      try { data = await window.AssetLoader.load("locations"); }
+      catch (_) {
+        if (request === locationRequest && !elements.locationPanel.hidden) elements.locationList.textContent = "出生地搜索暂不可用，请重新打开或搜索。";
+        return;
+      }
+    }
+    if (request !== locationRequest || elements.locationPanel.hidden) return;
+    const matches = data.search(elements.locationSearch.value);
+    elements.locationList.replaceChildren();
+    if (!matches.length) {
+      const empty = document.createElement("div");
+      empty.className = "privacy-note";
+      empty.textContent = "没有匹配地点，请输入省、市或县区名重新搜索。";
+      elements.locationList.append(empty);
+    }
+    for (const location of matches) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "location-option";
+      button.setAttribute("role", "option");
+      button.setAttribute("aria-current", String(state.selectedLocation?.name === location.name && Number(state.selectedLocation?.lng) === location.lng));
+      button.dataset.locationName = location.name;
+      const title = document.createElement("strong"), coords = document.createElement("span");
+      title.textContent = location.name;
+      coords.textContent = locationCoordText(location);
+      button.append(title, coords);
+      button.addEventListener("click", () => selectLocation(location));
+      elements.locationList.append(button);
+    }
   }
 
   function normalizeStoredLocation(data) {
@@ -458,6 +483,7 @@
   }
 
   function markBirthDirty() {
+    locationRequest++;
     stopZiweiAi();
     syncConditionalFields();
     state.dirtyBirth = true;
@@ -1437,6 +1463,7 @@
   mobileBirthControls?.addEventListener("change", () => placeBirthControls(Boolean(state.snapshot)));
 
   function showHomePanel(name, chart = Boolean(state.snapshot)) {
+    locationRequest++;
     const recorded = !chart && name === "records";
     const tabs = $("zwHomeTabs"), saved = $("zwHomeRecords"), panel = $("zwRecordsPanel");
     if (!tabs || !saved || !panel) return;
@@ -1453,7 +1480,15 @@
     }
     const parent = chart ? elements.lowerSection : saved;
     if (panel.parentNode !== parent) parent.appendChild(panel);
-    if (recorded) renderRecords();
+    if (recorded) { renderRecords(); loadZiweiRecordIndex(); }
+  }
+
+  function loadZiweiRecordIndex() {
+    if (window.RecordAlphaIndex) return;
+    window.AssetLoader?.load("records").then(() => {
+      const resultRecords = $("zwTabs")?.querySelector('[data-zw-tab="records"][aria-selected="true"]');
+      if (!$("zwHomeRecords").hidden || state.snapshot && resultRecords) renderRecords();
+    }).catch(() => {});
   }
 
   function renderRecords() {
@@ -1639,9 +1674,31 @@
     next.focus();
   });
   $("zwBirthTimeUnknown").addEventListener("change", () => { syncUnknownTime(); markBirthDirty(); });
-  $("zwRecentLocation").addEventListener("click", () => {
-    const recent = window.SharedBirthProfiles?.recentLocation(localStorage, LOCATIONS);
+  const recentLocationButton = $("zwRecentLocation");
+  recentLocationButton.addEventListener("click", async () => {
+    const request = ++locationRequest;
+    let data = window.ChinaLocations;
+    if (!data) {
+      recentLocationButton.textContent = "正在核对上次地点…";
+      try { data = await window.AssetLoader.load("locations"); }
+      catch (_) {
+        if (request === locationRequest) { renderRecentLocation(); setStatus("出生地暂不可用，请重试。", "error"); }
+        return;
+      }
+    }
+    if (request !== locationRequest || state.selectedLocation) return;
+    const recent = window.SharedBirthProfiles?.recentLocation(localStorage, data.locations);
     if (recent) { selectLocation(recent); elements.locationTrigger.focus(); }
+    else { renderRecentLocation(); setStatus("上次地点已失效，请重新搜索。", "error"); }
+  });
+  const homeRecordsTab = $("zwHomeSaved"), resultRecordsTab = $("zwTabs")?.querySelector('[data-zw-tab="records"]');
+  for (const tab of [homeRecordsTab, resultRecordsTab]) {
+    tab?.addEventListener("pointerdown", loadZiweiRecordIndex);
+    tab?.addEventListener("focus", loadZiweiRecordIndex);
+  }
+  resultRecordsTab?.addEventListener("click", () => {
+    if (window.RecordAlphaIndex) renderRecords();
+    else loadZiweiRecordIndex();
   });
   $("zwToBazi").addEventListener("click", event => {
     event.preventDefault();
@@ -1671,17 +1728,21 @@
   elements.birthForm.querySelectorAll('input[type="radio"]').forEach((input) => input.addEventListener("change", () => { if (input.name !== "calendarType") markBirthDirty(); }));
   elements.locationTrigger.addEventListener("click", () => {
     elements.locationPanel.hidden = !elements.locationPanel.hidden;
+    locationRequest++;
+    if (!elements.locationPanel.hidden) renderLocations();
     elements.locationTrigger.setAttribute("aria-expanded", String(!elements.locationPanel.hidden));
     elements.locationTrigger.focus({ preventScroll: true });
   });
   elements.locationTrigger.parentElement?.addEventListener("keydown", event => {
     if (event.key !== "Escape" || elements.locationPanel.hidden) return;
     event.preventDefault();
+    locationRequest++;
     elements.locationPanel.hidden = true;
     elements.locationTrigger.setAttribute("aria-expanded", "false");
     elements.locationTrigger.focus({ preventScroll: true });
   });
   elements.locationSearch.addEventListener("input", renderLocations);
+  for (const element of [elements.locationTrigger, elements.locationSearch, recentLocationButton]) window.AssetLoader?.intent(element, "locations");
   elements.resetBirth.addEventListener("click", resetPage);
   $("newBirth").addEventListener("click", resetPage);
   $("saveBirth").addEventListener("click", saveCurrentChart);
@@ -1752,7 +1813,6 @@
   birthDateInput.setDate("solar", { year: 1990, month: 1, day: 1 }, { hour: 12, minute: 0 });
   elements.targetDate.value = todayText();
   try { elements.apiKey.value = localStorage.getItem(API_KEY_STORAGE) || ""; } catch (_) { /* shown on save */ }
-  renderLocations();
   syncConditionalFields();
   syncUnknownTime();
   renderRecentLocation();
@@ -1764,7 +1824,7 @@
     API_KEY_STORAGE,
     DENSITY_STORAGE_KEY,
     AI_MODEL,
-    LOCATIONS,
+    get LOCATIONS() { return window.ChinaLocations?.locations || []; },
     anonymousNatal,
     normalizeAiMode,
     normalizeAiStyle,

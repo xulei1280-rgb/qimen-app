@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, maximum-scale=3.0">
 <title>奇门遁甲 - 时家转盘排盘</title>
-<link rel="stylesheet" href="premium-base.css?v=20261209.1">
-<link rel="stylesheet" href="qimen-premium.css?v=20261207.4">
-<link rel="stylesheet" href="module-nav.css?v=20261207.1">
-<script src="module-nav.js?v=20261207.1" defer></script>
+<link rel="preload" as="style" href="assets/dist/qimen.bundle.css?v=20261210.2">
+
+<link rel="stylesheet" href="assets/dist/qimen.bundle.css?v=20261210.2">
+
 </head>
 <body>
 <main class="page qm-page">
@@ -23,6 +23,7 @@
     </nav>
     </div>
     <div class="page-intro"><div>
+      <div class="pm-eyebrow" aria-hidden="true"><span class="pm-seal">遁</span><span>九宫 · 八门 · 九星 · 八神</span></div>
       <h1>奇门遁甲</h1>
       <div class="sub subtitle">时家转盘 · 拆补法　选好时间起盘，点宫位看详情</div>
     </div>
@@ -93,7 +94,7 @@
           <details class="bazi-link" id="qimenBaziLink">
             <summary>问事人八字（可选）<span id="qimenBaziLinkLabel">未关联，纯奇门分析</span></summary>
             <div class="bazi-link-tools">
-              <select id="qimenBaziRecord" aria-label="选择已保存人物档案" onchange="selectQimenBaziRecord(this.value)"></select>
+              <select id="qimenBaziRecord" aria-label="选择已保存人物档案" onchange="selectQimenBaziRecord(this.value)"><option value="">不关联八字（纯奇门）</option></select>
               <button type="button" onclick="toggleQimenBaziForm()">新建八字</button>
               <button type="button" onclick="clearQimenLinkedBazi()">清除关联</button>
             </div>
@@ -222,18 +223,32 @@
   </div>
 </main>
 
-<script src="qimen.js?v=20261115-jieqi2"></script>
-<script src="bazi-shensha.js?v=20261122.1"></script>
-<script src="birth-time.js?v=20261107.1"></script>
-<script src="bazi-engine.js?v=luck-20261128.19"></script>
-<script src="shared-birth-profiles.js?v=20261209.1"></script>
-<script src="qimen-birth-link.js?v=20261207.1"></script>
-<script src="china-locations.js?v=20261122.1"></script>
-<script src="deepseek-client.js?v=20261209.2"></script>
-<script src="premium-base.js?v=20261101.2" defer></script>
+<script>
+(() => {
+  const now = new Date(), pad = value => String(value).padStart(2, "0");
+  const year = document.getElementById("year");
+  year.value ||= now.getFullYear();
+  if (year.dataset) year.dataset.datePrimed = "true";
+  const controls = ["month","day","hour","minute"];
+  const values = [now.getMonth()+1,now.getDate(),now.getHours(),now.getMinutes()];
+  const lengths = [12,new Date(now.getFullYear(),now.getMonth()+1,0).getDate(),24,60];
+  const units = ["","","",""];
+  controls.forEach((id, index) => {
+    const select = document.getElementById(id);
+    if (!select?.options || select.options.length) return;
+    for (let offset=0;offset<lengths[index];offset++) {
+      const value = offset+(index<2 ? 1 : 0);
+      select.add(new Option((index<2 ? value : pad(value))+units[index],value));
+    }
+    select.value = values[index];
+  });
+})();
+</script>
+<script src="assets/dist/shared-boot.bundle.js?v=20261210.2"></script>
+<script src="qimen.js"></script>
+<script src="solar-pillars.js?v=20261210.2"></script>
+<script src="assets/dist/shared-ui.bundle.js?v=20261210.2" defer></script>
 <script src="qimen-premium.js?v=20261207.2" defer></script>
-<script src="vendor/iztro/2.5.8/iztro.min.js"></script>
-<script src="birth-date-input.js?v=20261122.1"></script>
 <script>
 var currentCal='solar',selectedPalace=null,plateData=null;
 var aiHistory=[];
@@ -250,6 +265,7 @@ var LONGITUDE_STORAGE='qimen_longitude';
 var LOCATION_STORAGE='qimen_location';
 var qimenLocation=null,qimenBirthLocation=null;
 var qimenRememberedLocation=null,qimenHistoricalLocation=false,qimenLocationRequest=0;
+var qimenCalendarRequest=0,qimenBaziRequest=0,qimenPlaceSearch=[0,0];
 var BAZI_RECORDS_STORAGE='bazi_records';
 var plateInputFingerprint='';
 var qimenAiRequestSeq=0;
@@ -326,7 +342,9 @@ function qimenLinkedBirth(link){
     timeUnknown:b.time?.timeUnknown===true};
 }
 function qimenYearLife(data,type){
-  return QimenBirthLink.analyze(data,qimenLinkedBirth(data.linkedBazi),type,qimenBirthCalendar());
+  var birth=qimenLinkedBirth(data?.linkedBazi);
+  if(!birth)return {sky:[],text:''};
+  return QimenBirthLink.analyze(data,birth,type,qimenBirthCalendar());
 }
 function qimenBaziLinkText(link){
   var birth=qimenLinkedBirth(link);
@@ -354,6 +372,7 @@ function renderQimenBaziLink(){
 }
 function selectQimenBaziRecord(id){
   if(!id){clearQimenLinkedBazi();return}
+  if(!window.QimenBirthLink||!window.BaziEngine)return waitForQimenBazi(function(){return selectQimenBaziRecord(id)});
   var birth=SharedBirthProfiles.people(localStorage).find(function(item){return qimenProfileKey(item.sourceModule,item.sourceId)===id});
   if(!birth){alert('找不到该人物档案，请重新选择。');renderQimenBaziLink();return}
   var bazi=null;
@@ -369,20 +388,41 @@ function selectQimenBaziRecord(id){
   qimenLinkedBazi={sourceModule:birth.sourceModule,sourceId:birth.sourceId,linkedAt:new Date().toISOString(),birth:birth,bazi:bazi};
   renderQimenBaziLink();markPlateDirty();
 }
+function cancelQimenBaziAction(){
+  qimenBaziRequest++;
+  var summary=document.getElementById('qimenBaziSummary'),error=document.getElementById('qimenCalError');
+  if(summary?.textContent==='正在准备八字关联…')renderQimenBaziLink();
+  if(error?.textContent==='正在准备历史盘所需资源…')qimenCalError('');
+}
+function waitForQimenBazi(continueAction){
+  var request=++qimenBaziRequest,summary=document.getElementById('qimenBaziSummary');
+  summary.textContent='正在准备八字关联…';
+  return AssetLoader.load('qimenBazi').then(function(){
+    if(request===qimenBaziRequest)return continueAction();
+  },function(){
+    if(request!==qimenBaziRequest)return;
+    renderQimenBaziLink();
+    summary.textContent='八字关联暂不可用，请重试。';
+  });
+}
 function clearQimenLinkedBazi(){
+  cancelQimenBaziAction();
   qimenLinkedBazi=null;renderQimenBaziLink();markPlateDirty();
 }
 function toggleQimenBaziForm(){
   var form=document.getElementById('qimenBaziForm');
   if(!form)return;
   form.hidden=!form.hidden;
-  if(!form.hidden)renderQimenLocations('birth');
+  qimenPlaceSearch[1]++;
+  cancelQimenBaziAction();
+  if(form.hidden)renderQimenBaziLink();
+  else renderQimenLocations('birth');
 }
 function createQimenBaziProfile(event){
-  event.preventDefault();
-  if(typeof BaziEngine==='undefined'||!BaziEngine.createBaziProfile){alert('八字计算接口未加载，请刷新页面后重试。');return}
+  event?.preventDefault();
   var date=document.getElementById('qimenBaziDate').value,time=document.getElementById('qimenBaziTime').value,match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(date),clock=/^(\d{2}):(\d{2})$/.exec(time);
   if(!match||!clock||(document.getElementById('qimenBaziTrueSolar').checked&&!qimenBirthLocation)){alert('请填写有效的出生日期、时间；真太阳时须选择出生地。');return}
+  if(!window.QimenBirthLink||!window.BaziEngine)return waitForQimenBazi(createQimenBaziProfile);
   var bazi=BaziEngine.createBaziProfile({person:document.getElementById('qimenBaziName').value.trim(),gender:document.getElementById('qimenBaziGender').value,input:{year:Number(match[1]),month:Number(match[2]),day:Number(match[3]),hour:Number(clock[1]),minute:Number(clock[2])},location:qimenBirthLocation,useTrueSolar:document.getElementById('qimenBaziTrueSolar').checked});
   var records=getRecords(BAZI_RECORDS_STORAGE),now=Date.now(),record={id:now.toString(36),name:(bazi.person||'未命名')+' '+bazi.pillars.day+'日',createdAt:new Date(now).toLocaleString(),createdTs:now,updatedTs:now,bazi:bazi,aiHistory:[],luckSelection:null};
   records.unshift(record);if(!setRecords(BAZI_RECORDS_STORAGE,records))return;
@@ -409,10 +449,27 @@ var QIMEN_LUNAR_DAYS='初一 初二 初三 初四 初五 初六 初七 初八 �
 var QIMEN_LUNAR_RANGE='农历换算支持公历 1900-01-31 至 2100-02-08。';
 
 (function init(){
+  if(typeof paiPan!=='function'||typeof SharedBirthProfiles==='undefined')return;
   var m=document.getElementById('month'),h=document.getElementById('hour');
-  for(var i=1;i<=12;i++) m.appendChild(new Option(i,i));
-  for(var i=0;i<=23;i++) h.appendChild(new Option(String(i).padStart(2,'0'),i));
-  for(var i=0;i<60;i++) document.getElementById('minute').appendChild(new Option(String(i).padStart(2,'0'),i));
+  var minute=document.getElementById('minute');
+  if(!m.options.length)for(var i=1;i<=12;i++) m.appendChild(new Option(i,i));
+  if(!h.options.length)for(var i=0;i<=23;i++) h.appendChild(new Option(String(i).padStart(2,'0'),i));
+  if(!minute.options.length)for(var i=0;i<60;i++) minute.appendChild(new Option(String(i).padStart(2,'0'),i));
+  if(window.AssetLoader){
+    AssetLoader.intent(document.getElementById('tabLunar'),'lunar');
+    var link=document.getElementById('qimenBaziLink');
+    AssetLoader.intent(link.querySelector('summary'),'qimenBazi');
+    AssetLoader.intent(document.getElementById('qimenBaziRecord'),'qimenBazi');
+    link.addEventListener('toggle',function(){
+      if(link.open)AssetLoader.load('qimenBazi').catch(function(){});
+      else {cancelQimenBaziAction();renderQimenBaziLink()}
+    });
+    document.addEventListener('input',function(event){
+      if(event.target.matches('input,select,textarea')&&event.target.id!=='qimenBaziRecord')cancelQimenBaziAction();
+    });
+    ['eventLocationDisplay','eventLocationSearch','qimenBaziLocationSearch','qimenGeolocate'].forEach(function(id){AssetLoader.intent(document.getElementById(id),'locations')});
+    document.addEventListener('DOMContentLoaded',function(){AssetLoader.warm('lunar')},{once:true});
+  }
   function updateDateFields(){updateDayOptions();refreshQimenCalendar();markPlateDirty()}
   document.getElementById('year').addEventListener('input',updateDateFields);
   ['month','qimenLunarLeap'].forEach(function(id){document.getElementById(id).addEventListener('change',updateDateFields)});
@@ -421,7 +478,8 @@ var QIMEN_LUNAR_RANGE='农历换算支持公历 1900-01-31 至 2100-02-08。';
   loadAiMode();
   loadSolarSettings();
   renderQimenBaziLink();
-  useCurrentTime();
+  if(document.getElementById('year').dataset.datePrimed){updateDayOptions();setControlTitles();refreshQimenCalendar()}
+  else useCurrentTime();
   buildBoard();
 })();
 
@@ -547,8 +605,23 @@ function refreshQimenCalendar(){
   }
   refreshSolarPreview();
 }
+async function prepareQimenLunar(){
+  var request=++qimenCalendarRequest;
+  qimenCalError('正在准备农历换算…');
+  try{
+    await AssetLoader.load('lunar');
+    return request===qimenCalendarRequest;
+  }catch(error){
+    if(request===qimenCalendarRequest)qimenCalError('农历换算暂不可用，请重试，或继续使用公历。');
+    return false;
+  }
+}
 function switchCal(type){
-  if(currentCal===type)return;
+  qimenCalendarRequest++;
+  if(currentCal===type){if(document.getElementById('qimenCalError').textContent==='正在准备农历换算…')qimenCalError('');return}
+  if(type==='lunar'&&!window.iztro?.astro&&window.AssetLoader){
+    return prepareQimenLunar().then(function(ready){if(ready)return switchCal(type)});
+  }
   try{
     var t=getTimeInput();
     setQimenCalendar(type,type==='lunar'?qimenSolarToLunar(t):t);
@@ -557,6 +630,7 @@ function switchCal(type){
   return true;
 }
 function useCurrentTime(){
+  qimenCalendarRequest++;
   var now=new Date();
   var t={year:now.getFullYear(),month:now.getMonth()+1,day:now.getDate(),hour:now.getHours(),minute:now.getMinutes()};
   if(currentCal==='lunar'){
@@ -583,6 +657,8 @@ function setPlateActionsDisabled(disabled){
   ['btnAI','btnCopy','btnExport','btnSave'].forEach(function(id){var el=document.getElementById(id);if(el)el.disabled=!!disabled});
 }
 function markPlateDirty(){
+  qimenCalendarRequest++;
+  cancelQimenBaziAction();
   if(!plateData||!plateInputFingerprint)return;
   var dirty=currentPlateInputFingerprint()!==plateInputFingerprint;
   var note=document.getElementById('plateFreshness');
@@ -706,6 +782,7 @@ function presentQimenLocation(location){
   document.getElementById('eventLocationDisplay').textContent=location?.name||'请选择起局地点（省 / 市 / 县区）';
 }
 function setQimenLocationPanel(open, focusSearch=true){
+  qimenPlaceSearch[0]++;
   document.getElementById('eventLocationPanel').hidden=!open;
   document.getElementById('eventLocationDisplay').setAttribute('aria-expanded',String(open));
   if(open){
@@ -740,16 +817,25 @@ function toggleQimenLocationPanel(){
   if(document.getElementById('useTrueSolar').checked)setQimenLocationPanel(document.getElementById('eventLocationPanel').hidden,false);
   document.getElementById('eventLocationDisplay').focus({preventScroll:true});
 }
-function renderQimenLocations(kind){
-  var birth=kind==='birth',prefix=birth?'qimenBaziLocation':'eventLocation';
-  var matches=ChinaLocations.search(document.getElementById(prefix+'Search').value);
-  document.getElementById(prefix+'List').innerHTML=matches.map(function(loc){
-    return '<button type="button" onclick="selectQimenLocation('+ChinaLocations.locations.indexOf(loc)+','+birth+')">'+esc(loc.name)+'</button>';
+async function renderQimenLocations(kind){
+  var birth=kind==='birth',slot=Number(birth),prefix=birth?'qimenBaziLocation':'eventLocation';
+  var panel=document.getElementById(birth?'qimenBaziForm':'eventLocationPanel');
+  var list=document.getElementById(prefix+'List'),request=++qimenPlaceSearch[slot],data=window.ChinaLocations;
+  if(panel.hidden)return;
+  if(!data){
+    list.textContent='正在准备地点搜索…';
+    try{data=await AssetLoader.load('locations')}
+    catch(error){if(request===qimenPlaceSearch[slot]&&!panel.hidden)list.textContent='地点搜索暂不可用，请重新搜索。';return}
+  }
+  if(request!==qimenPlaceSearch[slot]||panel.hidden)return;
+  var matches=data.search(document.getElementById(prefix+'Search').value);
+  list.innerHTML=matches.map(function(loc){
+    return '<button type="button" onclick="selectQimenLocation('+data.locations.indexOf(loc)+','+birth+')">'+esc(loc.name)+'</button>';
   }).join('')||'<span>没有匹配地点，请换省、市或县区名搜索。</span>';
 }
 function selectQimenLocation(index,kind){
-  var loc=ChinaLocations.locations[index];if(!loc)return;
-  if(kind===true){qimenBirthLocation=loc;document.getElementById('qimenBaziLocationDisplay').textContent=loc.name;document.getElementById('qimenBaziLocationList').innerHTML='';return}
+  var loc=window.ChinaLocations?.locations[index];if(!loc)return;
+  if(kind===true){qimenPlaceSearch[1]++;cancelQimenBaziAction();qimenBirthLocation=loc;document.getElementById('qimenBaziLocationDisplay').textContent=loc.name;document.getElementById('qimenBaziLocationList').innerHTML='';return}
   setQimenLocation(loc);
 }
 function setQimenLocation(loc){
@@ -776,10 +862,12 @@ function useBrowserLocation(){
   }
   if(!navigator.geolocation){fail();return}
   preview.textContent='正在定位…';
-  navigator.geolocation.getCurrentPosition(function(pos){
+  var places=window.ChinaLocations?Promise.resolve(window.ChinaLocations):AssetLoader.load('locations').catch(function(){return null});
+  navigator.geolocation.getCurrentPosition(async function(pos){
     if(!current())return;
     if(validQimenLongitude(pos.coords.longitude)===null){fail();return}
-    var nearby=ChinaLocations.nearest(pos.coords.longitude,pos.coords.latitude);
+    var nearby=(await places)?.nearest(pos.coords.longitude,pos.coords.latitude);
+    if(!current())return;
     setQimenLocation({name:nearby?nearby.name+'（当前位置）':'当前位置',lng:pos.coords.longitude,lat:pos.coords.latitude});
   },fail,{enableHighAccuracy:true,timeout:8000,maximumAge:600000});
 }
@@ -1014,6 +1102,7 @@ function preflightQimenDate(){
   }
 }
 function requestQimenCast(now){
+  qimenCalendarRequest++;
   if(window.cancelQimenCastScroll)window.cancelQimenCastScroll();
   if(now)useCurrentTime();
   if(!preflightQimenDate()||!requireQimenLocation())return false;
@@ -1021,12 +1110,23 @@ function requestQimenCast(now){
   return doPaiPan();
 }
 
+function calculateQimenPlate(time){
+  var args=[time.year,time.month,time.day,time.hour,time.minute];
+  if(window.BaziEngine)return paiPan(...args);
+  // The frozen synchronous engine reads its calendar methods from this global.
+  // Restore the empty slot before any asynchronous work can observe the adapter.
+  if(!window.SolarPillars)throw new Error('交节计算接口未加载，请刷新页面后重试。');
+  window.BaziEngine=window.SolarPillars;
+  try{return paiPan(...args)}
+  finally{delete window.BaziEngine}
+}
 function doPaiPan(opts){
+  cancelQimenBaziAction();
   var input=preflightQimenDate();
   if(!input||!requireQimenLocation())return false;
   opts=opts||{};
   var pt=getPaiPanTime(input.time);
-  var next=paiPan(pt.used.year,pt.used.month,pt.used.day,pt.used.hour,pt.used.minute);
+  var next=calculateQimenPlate(pt.used);
   qimenAiRequestSeq++;
   clearQimenAiPending();
   plateData=next;
@@ -1349,6 +1449,13 @@ function selectPalace(num){
 
 async function analyzeWithAI(){
   if(!ensureCurrentPlate())return;
+  if(qimenLinkedBirth(plateData.linkedBazi)&&(!window.QimenBirthLink||!window.BaziEngine)){
+    var originalPlate=plateData, fingerprint=plateInputFingerprint;
+    return waitForQimenBazi(function(){
+      if(plateData===originalPlate&&plateInputFingerprint===fingerprint&&ensureCurrentPlate())return analyzeWithAI();
+    });
+  }
+  cancelQimenBaziAction();
   var question=document.getElementById('question').value.trim();
   if(!question){alert('请输入你想问的事情');return}
   var apiKey=getApiKey();
@@ -1489,6 +1596,8 @@ function askFollowupFromChat(){
 
 // ===== 记录与保存 =====
 function setSideTab(tab){
+  qimenCalendarRequest++;
+  cancelQimenBaziAction();
   var map={info:'sideContent',auto:'autoHistorySection',saved:'historySection'};
   var btns={info:'tabInfoPanel',auto:'tabAutoHistory',saved:'tabSavedHistory'};
   Object.keys(map).forEach(function(k){
@@ -1631,6 +1740,8 @@ function qimenRestoreCalendar(data){
   if(corrected&&!input)document.getElementById('solarPreview').textContent='旧记录仅保存起盘用时。';
 }
 function loadHistory(id,kind){
+  qimenCalendarRequest++;
+  cancelQimenBaziAction();
   var hist=getRecords(kind==='auto'?AUTO_HISTORY_STORAGE:SAVED_HISTORY_STORAGE);
   var item=hist.find(function(h){return h.id===id});
   if(!item)return;
@@ -1638,8 +1749,24 @@ function loadHistory(id,kind){
     qimenCalError('无法恢复这条记录的起盘用时。');
     return false;
   }
-  if(window.cancelQimenCastScroll)window.cancelQimenCastScroll();
   qimenLocationRequest++;
+  var assets=[];
+  if((item.currentCal||item.data?.currentCal)==='lunar'&&!window.iztro?.astro)assets.push('lunar');
+  if(qimenLinkedBirth(item.data.linkedBazi)&&(!window.QimenBirthLink||!window.BaziEngine))assets.push('qimenBazi');
+  if(assets.length&&window.AssetLoader){
+    var request=qimenBaziRequest,calendarRequest=qimenCalendarRequest,raw=JSON.stringify(item);
+    var current=function(){return qimenBaziRequest===request&&calendarRequest===qimenCalendarRequest};
+    qimenCalError('正在准备历史盘所需资源…');
+    return Promise.all(assets.map(function(key){return AssetLoader.load(key)})).then(function(){
+      if(!current())return;
+      var latest=getRecords(kind==='auto'?AUTO_HISTORY_STORAGE:SAVED_HISTORY_STORAGE).find(function(row){return row.id===id});
+      if(JSON.stringify(latest)!==raw){qimenCalError('历史记录已变，请重新选择。');return}
+      return loadHistory(id,kind);
+    },function(){if(current())qimenCalError('历史盘所需资源暂不可用，请重试。')});
+  }
+  if(window.cancelQimenCastScroll)window.cancelQimenCastScroll();
+  qimenPlaceSearch[0]++;
+  qimenPlaceSearch[1]++;
   qimenAiRequestSeq++;
   clearQimenAiPending();
   plateData=item.data;

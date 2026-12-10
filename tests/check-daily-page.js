@@ -185,7 +185,7 @@ assert(dailyHtml.includes('id="profileCreateForm"') && dailyHtml.includes('onsub
 assert(dailyHtml.includes("DailyFortuneEngine.profileFromBaziRecord(record)") && dailyHtml.includes("BaziEngine.createBaziProfile"), 'direct profile creation should reuse the canonical Bazi and daily profile engines');
 assert(!dailyHtml.includes('href="bazi.html">去八字页新增') && !dailyHtml.includes('href="bazi.html">建立第一位命主'), 'profile creation controls must not redirect to the Bazi page');
 assert(dailyHtml.includes('档案只在日运保存') && dailyHtml.includes('不改动八字或紫微记录'), 'direct profile creation should state its storage boundary');
-assert(dailyHtml.includes('src="daily-engine.js?v=20261207.1"') && dailyHtml.includes('src="bazi-engine.js?v=luck-20261128.19"') && dailyHtml.includes('src="deepseek-client.js?v=20261209.2"'), 'daily page should load the V3.2 fact engine and shared AI client');
+assert(dailyHtml.includes('src="daily-engine.js?v=20261207.1"') && dailyHtml.includes('src="bazi-engine.js?v=luck-20261128.19"') && dailyHtml.includes('src="assets/dist/shared-boot.bundle.js?v=20261210.2"'), 'daily page should load the V3.2 fact engine and shared AI client');
 assert(dailyHtml.includes('var DAILY_DB_VERSION=2') && dailyHtml.includes("db.createObjectStore('profiles'") && dailyHtml.includes("db.createObjectStore('days'") && dailyHtml.includes("db.createObjectStore('timelineAi'") && dailyHtml.includes("timelineAi.createIndex('profileId'"), 'daily page should keep profiles, days, and period AI in the version-two IndexedDB schema');
 assert(dailyHtml.includes('DailyFortuneEngine.buildSnapshot(activeProfile,date,isoNow())') && dailyHtml.includes("if(!day){"), 'daily page should freeze a snapshot only when a day is first opened');
 assert(dailyHtml.includes('entryRevision') && dailyHtml.includes('item.engineStale') && dailyHtml.includes('解释核心已升级'), 'daily page should version diary feedback, mark old engine results stale, and collapse them by default');
@@ -206,8 +206,11 @@ assert((dailyHtml.match(/<h1>/g) || []).length === 1 && !dailyHtml.includes('cla
 [...dailyHtml.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].filter((match) => match[1].trim()).forEach((match) => new Function(match[1]));
 assert(!dailyHtml.includes('prompt(') && !dailyHtml.includes('BaziGlossary.mount(') && !dailyHtml.includes('class="page-intro"'), 'shared glossary and inline secrets must stay isolated');
 assert(dailyHtml.indexOf('id="fortuneTitle"')<dailyHtml.indexOf('id="eventForm"') && dailyHtml.indexOf('id="eventForm"')<dailyHtml.indexOf('id="dailyEvidence"'), 'summary, diary, then optional evidence in document order');
-const sheetOrder=['premium-base.css?v=20261209.1','module-nav.css?v=20261207.1','birth-date-input.css?v=20261122.2','daily-premium.css?v=20261209.2'];
-assert(sheetOrder.every((sheet,index)=>dailyHtml.includes(sheet)&&(!index||dailyHtml.indexOf(sheet)>dailyHtml.indexOf(sheetOrder[index-1]))), 'daily uses the shared skin and scoped stylesheet in order');
-assert(!dailyHtml.includes('<style>') && !dailyHtml.includes('id="emptyState"') && dailyHtml.includes('class="daily-main is-empty shell"'), 'only one first-use onboarding panel');
+const sheetOrder=['assets/dist/daily.bundle.css?v=20261210.2'];
+const styles=[...dailyHtml.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(match=>match[1]);
+const preloads=[...dailyHtml.matchAll(/<link rel="preload" as="style" href="([^"]+)"/g)].map(match=>match[1]);
+assert(JSON.stringify(styles)===JSON.stringify(sheetOrder) && JSON.stringify(preloads)===JSON.stringify(sheetOrder), 'daily uses the scoped styles and preloads in order');
+assert(!dailyHtml.includes('id="emptyState"') && dailyHtml.includes('class="daily-main is-empty shell"'), 'only one first-use onboarding panel');
+assert(!/src="(?:china-locations|vendor\/iztro)/.test(dailyHtml) && dailyHtml.includes('data-profile-startup') && dailyHtml.includes('id="dailyStartup"'), 'cold resources must stay out of the daily boot');
 assert(dailyHtml.includes('name="profileGender"') && dailyHtml.includes('elements.profileGender.value'), 'segmented gender preserves the submitted field');
 console.log('daily page checks ok');

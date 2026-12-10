@@ -12,6 +12,17 @@ function checkProjectionAndSorting() {
     setItem: (key, value) => source.set(key, value),
     removeItem: key => source.delete(key),
   };
+  const recentKey = 'bazi_recent_birth_location_v1';
+  for (const value of ['', '坏数据', '{"name":"地点","lng":null}', '{"name":"地点","lng":""}', '{"name":"地点","lng":181}', '{"name":"地点","lng":0,"lat":91}', '{"name":" ","lng":0}']) {
+    storage.setItem(recentKey,value);
+    assert.equal(profiles.recentLocation(storage),null,value);
+  }
+  const savedPlace = {name:'旧地点',lng:0,lat:30};
+  storage.setItem(recentKey,JSON.stringify(savedPlace));
+  assert.deepEqual(profiles.recentLocation(storage),savedPlace);
+  assert.equal(profiles.recentLocation(storage,[]),null);
+  assert.equal(profiles.recentLocation(storage,[savedPlace]),savedPlace);
+  storage.removeItem(recentKey);
   const baziRow = { id: 'same-id', name: '编辑过的标题', aiHistory: ['私有问答'], bazi: { person: '曾甲', gender: '女',
     time: { calendarType: 'lunar', sourceDate: { year: 2023, month: 2, day: 2, isLeap: true },
       input: { year: 2023, month: 3, day: 23, hour: 8, minute: 20 }, enabled: true, daylightSaving: false,
@@ -76,6 +87,7 @@ function checkProjectionAndSorting() {
   storage.setItem("bazi_records",JSON.stringify([legacy,{...legacy,id:"second-legacy"}]));
   assert.equal(profiles.incoming(storage,"ziwei").length,2);
   assert(profiles.storeDraft(storage, { person:'曾甲', sourceDate:lunar.sourceDate, calendarType:'lunar', gender:'female' }, 1000));
+  assert.equal(profiles.consumeDraft(storage, 2000, true).sourceDate.isLeap, true);
   assert.equal(profiles.consumeDraft(storage, 2000).sourceDate.isLeap, true);
   assert.equal(profiles.consumeDraft(storage, 2000), null);
   assert(profiles.storeDraft(storage, { person:'曾甲', sourceDate:lunar.sourceDate, calendarType:'lunar', gender:'female' }, 1000));
@@ -109,7 +121,7 @@ async function checkQimenLunarStorage(browser) {
     await page.goto(url('index.html'));
     const expected={year:2025,month:6,day:3,isLeap:true,hour:9,minute:30};
     const auto='qimen_auto_history',saved='qimen_history';
-    await page.evaluate(t=>setQimenCalendar('lunar',t),expected);
+    await page.evaluate(async t=>{await AssetLoader.load('lunar');setQimenCalendar('lunar',t)},expected);
     assert.equal(await page.evaluate(()=>doPaiPan()),true);
     page.once('dialog',dialog=>dialog.accept('闰六月记录核验'));
     await page.locator('#btnSave').click();
@@ -164,7 +176,7 @@ async function checkQimenLunarStorage(browser) {
     const malformed='[{"id":"leave-unchanged"}]BROKEN';
     await page.evaluate(({auto,saved,malformed})=>{for(const key of [auto,saved])localStorage.setItem(key,malformed)},{auto,saved,malformed});
     await page.reload();
-    await page.evaluate(t=>setQimenCalendar('lunar',t),expected);
+    await page.evaluate(async t=>{await AssetLoader.load('lunar');setQimenCalendar('lunar',t)},expected);
     assert.equal(await page.evaluate(()=>doPaiPan()),true);
     page.once('dialog',dialog=>dialog.accept('不应保存'));
     await page.locator('#btnSave').click();

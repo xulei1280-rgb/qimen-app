@@ -4,8 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>六爻问事 - 纳甲排盘</title>
+<link rel="preload" as="style" href="assets/dist/liuyao-post.bundle.css?v=20261210.2">
+
 <link rel="stylesheet" href="premium-base.css?v=20261209.1">
 <style>
+#castTimeInfo{min-height:max(29px,1lh)}
 :root{
   --paper:#f3ead9;--paper-light:#fffaf0;--ink:#29231d;--muted:#776b5d;
   --line:#ccb991;--line-strong:#9c7545;--cinnabar:#a73624;--jade:#365f50;
@@ -116,10 +119,8 @@ textarea{resize:vertical;line-height:1.65}.hint{font-size:12px;color:var(--muted
   body{background:#fff}.shell{width:100%;padding:0}.masthead,.home-tabs,#historyHome,.plate-tools,.summary-actions,.research-actions,.ai-actions,.review-actions{display:none!important}.grid,.grid.has-plate{display:block}.card{box-shadow:none;border:0;background:#fff;padding:0}#questionCard{margin-bottom:18px}.question-details{display:none}.plate{overflow:visible}.plate-head,.line-row,.standard .plate-head,.standard .line-row{min-width:0;grid-template-columns:50px minmax(150px,1.5fr) 82px 46px minmax(135px,1.2fr)}.pro-only{display:none!important}.result-card{animation:none}.ai-turn{break-inside:avoid}.research-box,.ai-box,.review-box{break-inside:avoid}
 }
 </style>
-<link rel="stylesheet" href="liuyao-premium.css?v=20261209.2">
-<link rel="stylesheet" href="record-alpha-index.css?v=20261207.2">
-<link rel="stylesheet" href="module-nav.css?v=20261207.1">
-<script src="module-nav.js?v=20261207.1" defer></script>
+<link rel="stylesheet" href="assets/dist/liuyao-post.bundle.css?v=20261210.2">
+
 </head>
 <body class="professional">
 <a class="skip" href="#main">跳到主要内容</a>
@@ -136,6 +137,7 @@ textarea{resize:vertical;line-height:1.65}.hint{font-size:12px;color:var(--muted
     </nav>
     </div>
     <div class="page-intro"><div>
+      <div class="pm-eyebrow" aria-hidden="true"><span class="pm-seal">爻</span><span>纳甲 · 六亲 · 世应 · 动变</span></div>
       <h1>六爻问事</h1>
       <div class="sub subtitle">文王卦 · 纳甲六爻　一事一问，先成卦，后解读</div>
     </div>
@@ -168,7 +170,7 @@ textarea{resize:vertical;line-height:1.65}.hint{font-size:12px;color:var(--muted
               </div>
               <div class="field"><label for="questionType">问事类型</label><select id="questionType" onchange="renderQuestionTemplates();syncGenderHint();renderTypeHint()"><option value="career">事业工作</option><option value="wealth">财运交易</option><option value="love">感情关系</option><option value="cooperation">合作谈判</option><option value="travel">出行迁动</option><option value="lost">寻找失物</option><option value="other">其他具体事项</option></select><div id="typeHint" class="type-hint" role="status" aria-live="polite" hidden></div></div>
               <div class="field"><label for="castTime">起卦时间（北京时间）</label><div class="time-row"><input id="castTime" type="datetime-local" step="60" oninput="markCastTimeEdited()"><button class="secondary" type="button" onclick="useCurrentTime()" aria-label="使用当前北京时间">现在</button></div></div>
-              <div class="field full cast-time-info"><div id="castTimeInfo" class="time-info" aria-live="polite"></div><p id="castTimeHint" class="hint">未手动改时间时，开始摇卦那一刻会自动取当时的北京时间。</p></div>
+              <div class="field full cast-time-info"><div id="castTimeInfo" class="time-info" aria-live="polite"></div><p id="castTimeHint" class="hint">未手动改时间时，开始摇卦会自动取当时的北京时间。 晚上 23:00 起按次日日辰。</p></div>
             </div>
           </fieldset>
           <p class="hint">起卦开始后，问题和占时会锁定。医疗、法律和高风险投资只能作传统象意参考。</p>
@@ -177,9 +179,9 @@ textarea{resize:vertical;line-height:1.65}.hint{font-size:12px;color:var(--muted
             <div class="card-title"><div><div class="eyebrow">02 / 摇卦</div><h2 id="castStageTitle">三枚铜钱，自下而上摇六次</h2></div></div>
             <div class="coin-stage">
               <div class="coin-tray" id="coinTray" aria-hidden="true">
-                <div class="coin"><div class="coin-face coin-zi"></div><div class="coin-face coin-bei"></div></div>
-                <div class="coin"><div class="coin-face coin-zi"></div><div class="coin-face coin-bei"></div></div>
-                <div class="coin"><div class="coin-face coin-zi"></div><div class="coin-face coin-bei"></div></div>
+                <div class="coin"><div class="coin-face coin-zi" aria-hidden="true"><i>开</i><i>元</i><i>通</i><i>宝</i></div><div class="coin-face coin-bei" aria-hidden="true"></div></div>
+                <div class="coin"><div class="coin-face coin-zi" aria-hidden="true"><i>开</i><i>元</i><i>通</i><i>宝</i></div><div class="coin-face coin-bei" aria-hidden="true"></div></div>
+                <div class="coin"><div class="coin-face coin-zi" aria-hidden="true"><i>开</i><i>元</i><i>通</i><i>宝</i></div><div class="coin-face coin-bei" aria-hidden="true"></div></div>
               </div>
               <div class="hex-build" id="hexBuild" aria-label="已摇出的爻，自下而上"></div>
             </div>
@@ -288,14 +290,10 @@ textarea{resize:vertical;line-height:1.65}.hint{font-size:12px;color:var(--muted
   </div>
 </dialog>
 
+
 <script src="qimen.js"></script>
-<script src="bazi-shensha.js?v=20261122.1"></script>
-<script src="bazi-engine.js?v=luck-20261128.19"></script>
+<script src="assets/dist/liuyao-boot.bundle.js?v=20261210.2"></script>
 <script src="liuyao-engine.js?v=20261209.2"></script>
-<script src="liuyao-usegod.js?v=20261209.2"></script>
-<script src="liuyao-verdict.js?v=20261209.2"></script>
-<script src="deepseek-client.js?v=20261209.2"></script>
-<script src="record-alpha-index.js?v=20261207.1"></script>
 <script>
 var API_KEY_STORAGE='qimen_deepseek_api_key';
 var RECORDS_STORAGE='liuyao_records_v1';
@@ -330,12 +328,13 @@ function hourBranchOf(hour){return HOUR_BRANCHES.charAt(Math.floor((Number(hour)
 // 新卦固定子初换日。子正口径用于旧卦的时间对照。
 var CAST_DAY_BOUNDARY='23';
 function computePillars(time,boundary){
-  var pillars=BaziEngine.buildPillars(time),result={year:pillars.year,month:pillars.month,day:pillars.day,hour:pillars.hour,hourBranch:hourBranchOf(time.hour),dayBoundary:String(boundary)==='0'?'0':CAST_DAY_BOUNDARY};
+  var pillars=SolarPillars.buildPillars(time),result={year:pillars.year,month:pillars.month,day:pillars.day,hour:pillars.hour,hourBranch:hourBranchOf(time.hour),dayBoundary:String(boundary)==='0'?'0':CAST_DAY_BOUNDARY};
   if(result.dayBoundary==='0'&&time.hour>=23){var gz=LiuyaoEngine.constants.gz60,index=gz.indexOf(pillars.day);result.day=gz[(index+59)%60];result.hour='';result.lateRat=true}
   return result
 }
 function renderCastTimeInfo(){
-  var box=document.getElementById('castTimeInfo');if(!box)return;
+  var box=document.getElementById('castTimeInfo');
+  if(!box||typeof SolarPillars==='undefined'||typeof LiuyaoEngine==='undefined')return;
   try{
     var time=parseCastTime(document.getElementById('castTime').value),pillars=computePillars(time,CAST_DAY_BOUNDARY),gz=LiuyaoEngine.constants.gz60,dayIndex=gz.indexOf(pillars.day),voids=['戌亥','申酉','午未','辰巳','寅卯','子丑'][Math.floor(dayIndex/10)];
     var html='<span class="tag">'+esc(pillars.hourBranch)+'时</span><span class="tag">月建 '+esc(pillars.month)+'</span><span class="tag">日辰 '+esc(pillars.day)+'</span><span class="tag">旬空 '+esc(voids)+'</span>';
@@ -1123,8 +1122,16 @@ async function analyzeWithAI(inputId){
   }catch(error){if(owns())setStatus('aiStatus','AI 请求失败：'+(DeepSeekClient.publicText?.(error.message)??error.message),true)}
   finally{if(liuyaoPending===request){clearInterval(request.timer);liuyaoPending=null;syncLiuyaoAiControls()}}
 }
+function loadLiuyaoIndex(){
+  if(window.RecordAlphaIndex)return;
+  window.AssetLoader?.load('records').then(function(){
+    if(!recordStorageReadError&&!document.getElementById('historyHome').hidden)renderHistory();
+  }).catch(function(){});
+}
+document.getElementById('tabHistory').addEventListener('pointerdown',loadLiuyaoIndex);
+document.getElementById('tabHistory').addEventListener('focus',loadLiuyaoIndex);
 function showHome(name){
-  var cast=name==='cast';document.getElementById('castHome').hidden=!cast;document.getElementById('historyHome').hidden=cast;document.getElementById('tabCast').classList.toggle('active',cast);document.getElementById('tabHistory').classList.toggle('active',!cast);document.getElementById('tabCast').setAttribute('aria-selected',String(cast));document.getElementById('tabHistory').setAttribute('aria-selected',String(!cast));if(!cast)renderHistory();updateFlow()
+  var cast=name==='cast';document.getElementById('castHome').hidden=!cast;document.getElementById('historyHome').hidden=cast;document.getElementById('tabCast').classList.toggle('active',cast);document.getElementById('tabHistory').classList.toggle('active',!cast);document.getElementById('tabCast').setAttribute('aria-selected',String(cast));document.getElementById('tabHistory').setAttribute('aria-selected',String(!cast));if(!cast){renderHistory();loadLiuyaoIndex()}updateFlow()
 }
 /* ---------- 三步流程与手机底部操作条 ---------- */
 function flowStage(){if(currentRecord&&currentPlate)return 3;if(stepMeta||tossBusy)return 2;return 1}
@@ -1191,7 +1198,7 @@ resetCoinStage();syncGenderHint();updateFlow();
 setInterval(function(){if(!castTimeEdited&&!stepMeta&&!document.getElementById('castFields').disabled&&!document.getElementById('questionEditor').hidden)useCurrentTime()},20000);
 window.addEventListener('resize',centerRelationOrbit);
 </script>
-<script src="premium-base.js?v=20261101.2" defer></script>
+<script src="assets/dist/shared-ui.bundle.js?v=20261210.2" defer></script>
 <script src="liuyao-premium.js?v=20261101.1" defer></script>
 <script src="liuyao-share-image.js?v=20261117.1" defer></script>
 </body>

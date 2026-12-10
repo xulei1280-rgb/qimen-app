@@ -75,11 +75,11 @@ assert.ok(!g.renderCard(g.get('正官'), '', false).includes('在你的盘上'))
 assert.ok(g.renderCard(g.get('正官'), g.chartLine('正官', ctx), true).includes('问 AI 详细讲讲'));
 assert.ok(!g.renderCard(g.get('日主'), '<img src=x onerror=alert(1)>', true).includes('<img'), 'escape snapshot text');
 const html = fs.readFileSync(path.join(repoRoot, 'bazi.html'), 'utf8');
-assert.ok(html.indexOf('src="bazi-glossary.js?v=20261209.1"') > html.indexOf('src="bazi-premium.js?'));
+assert.ok(!html.includes('src="bazi-glossary.js') && fs.readFileSync(path.join(repoRoot, 'asset-loader.js'), 'utf8').includes('baziGlossary: "baziEngine"'));
 for (const label of ['命格', '成格', '主用', '佐用', '忌', '五行', '喜用']) {
   assert.ok(g.search(label).includes(g.get(label)), label + ' remains searchable');
 }
-assert.match(html, /href="bazi-premium\.css\?v=\d+(?:\.\d+)*"/);
+assert.match(html, /href="assets\/dist\/bazi\.bundle\.css\?v=20261210\.2"/);
 for (const reason of ['render', 'view', 'mode', 'reset']) assert.ok(html.includes(`dispatchBaziView('${reason}')`), reason + ' event');
 assert.ok(html.includes("dispatchBaziView('luck-'+part)"));
 assert.ok(html.includes("new CustomEvent('bazi:view',{detail:{snapshot:currentBazi,luckContext:luckContext,reason:reason}})"));

@@ -5,7 +5,7 @@ const crypto = require('crypto');
 const vm = require('vm');
 
 const html = fs.readFileSync('bazi.html', 'utf8');
-assert(html.includes('src="deepseek-client.js?v=20261209.2"') && html.includes('DeepSeekClient.requestFinal({apiKey:key,messages:messages,maxTokens:16384'), 'Bazi AI should use the shared DeepSeek final-answer fallback');
+assert(html.includes('src="assets/dist/shared-boot.bundle.js?v=20261210.2"') && html.includes('DeepSeekClient.requestFinal({apiKey:key,messages:messages,maxTokens:16384'), 'Bazi AI should use the shared DeepSeek final-answer fallback');
 assert(!html.includes("model:'deepseek-chat'"), 'Bazi AI should not use the retired non-thinking model alias');
 require('./check-module-nav.cjs')(html, 'bazi.html');
 assert(!/id="baziRecordImport"|on(?:click|change)="(?:exportBaziRecords|importBaziRecords)\(/.test(html), 'record backup remains callable without page controls');
@@ -299,15 +299,18 @@ assert(html.includes('.core-cards[hidden]{display:none!important}'), 'the struct
 ].forEach((name) => assert(require('../china-locations.js').locations.some(location => location.name === name), `missing local location ${name}`));
 
 assert(require('../china-locations.js').search('上海').length > 0, 'location search should include Shanghai');
-assert(!html.includes('id="customLongitude"') && html.includes('china-locations.js?v=20261122.1'), 'birth place must use shared offline search');
+assert(!html.includes('id="customLongitude"') && !html.includes('src="china-locations.js') && html.includes("AssetLoader.load('locations')"), 'birth place must load the shared offline search on demand');
+assert((html.match(/id="bzDictBtn"/g)||[]).length===1 && html.includes('class="pm-eyebrow"') && html.includes('rel="preload" as="style"'), 'the original HTML should render the heading and dictionary entry');
 
 const qimen = fs.readFileSync('qimen.js', 'utf8');
 const shensha = fs.readFileSync('bazi-shensha.js', 'utf8');
 const engine = fs.readFileSync('bazi-engine.js', 'utf8');
-assert(html.includes('<script src="birth-time.js?v=20261107.1"></script>'), 'bazi page should load the birth-time helper');
-assert(/src="bazi-shensha\.js\?v=20261122\.1"><\/script>\s*<script src="bazi-engine\.js\?v=luck-20261128\.19"/.test(html), 'bazi page should load shared rules before the updated engine');
-assert(html.includes('src="bazi-visuals.js?v=20261206.1" defer') &&
-  html.includes('href="bazi-visuals.css?v=20261206.1"'), 'trend chart and styles use the current cache version');
+const loaderSource=fs.readFileSync('asset-loader.js','utf8');
+const {manifest}=require('../scripts/build-dist.cjs');
+assert(manifest['shared-boot.bundle.js'].includes('birth-time.js') && html.includes('src="assets/dist/shared-boot.bundle.js?v=20261210.2"'), 'bazi page should load the birth-time helper in the boot bundle');
+assert(/baziEngine:\s*"baziShenSha"/.test(loaderSource) && !/src="bazi-(?:engine|shensha|visuals|glossary)\.js/.test(html), 'chart engine, rules, visuals and dictionary all load on demand');
+assert(loaderSource.includes('bazi-visuals.js?v=20261206.1') && manifest['bazi.bundle.css'].includes('bazi-visuals.css'), 'trend chart and styles use the frozen visual sources');
+assert(html.includes('<i aria-hidden="true">177 条</i>'), 'dictionary count must reserve its final width before JS');
 const defaultFormMatch = html.match(/function resetBaziFormToNow\(\)[\s\S]*?\n}/);
 assert(defaultFormMatch && defaultFormMatch[0].includes('var now=dateToTime(new Date())'), 'bazi default form should use open-time date');
 assert(defaultFormMatch && !defaultFormMatch[0].includes('buildBazi()'), 'opening bazi page should not auto-build a chart');
@@ -3109,6 +3112,7 @@ async function checkBaziRecordActions() {
   const profile=name=>scriptContext.BaziEngine.createBaziProfile({person:name,gender:'男',input:{year:1998,month:10,day:10,hour:1,minute:50},useTrueSolar:false});
   let nextChart=profile('记录甲');
   scriptContext.calculateBazi=()=>JSON.parse(JSON.stringify(nextChart));
+  scriptContext.BaziVisuals={};
   scriptContext.currentBazi=null;scriptContext.activeBaziRecordId=null;scriptContext.aiHistory=[];
   scriptContext.editingActiveRecord=false;scriptContext.baziRecordSaveFailed=false;
   node('aiMode').value='brief';node('btnAi').textContent='AI 分析';node('btnAiFollowup').textContent='继续问';

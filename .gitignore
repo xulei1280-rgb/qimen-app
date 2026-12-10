@@ -4,6 +4,16 @@ jizhun/
 
 node_modules/
 dist/
+!/assets/dist/
+/assets/dist/*
+!/assets/dist/qimen.bundle.css
+!/assets/dist/bazi.bundle.css
+!/assets/dist/liuyao-post.bundle.css
+!/assets/dist/ziwei.bundle.css
+!/assets/dist/daily.bundle.css
+!/assets/dist/shared-boot.bundle.js
+!/assets/dist/shared-ui.bundle.js
+!/assets/dist/liuyao-boot.bundle.js
 build/
 .DS_Store
 Thumbs.db

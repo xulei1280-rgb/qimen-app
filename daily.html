@@ -5,10 +5,14 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f3eadb">
   <title>日运日记 · 每日命理记录</title>
-  <link rel="stylesheet" href="premium-base.css?v=20261209.1">
-  <link rel="stylesheet" href="module-nav.css?v=20261207.1">
-  <link rel="stylesheet" href="birth-date-input.css?v=20261122.2">
-  <link rel="stylesheet" href="daily-premium.css?v=20261209.2">
+<link rel="preload" as="style" href="assets/dist/daily.bundle.css?v=20261210.2">
+
+  <link rel="stylesheet" href="assets/dist/daily.bundle.css?v=20261210.2">
+
+  <style>
+    .daily-main:not([data-profile-startup]) #dailyStartup { display:none }
+    .daily-main[data-profile-startup] #profileCreator { display:none }
+  </style>
   <script src="module-nav.js?v=20261207.1" defer></script>
 </head>
 <body class="daily-page">
@@ -33,6 +37,36 @@
   </header>
 
   <main id="main" class="daily-main is-empty shell" data-mode="plain">
+    <script>
+      (() => {
+        const main = document.currentScript.parentElement;
+        let hinted = false;
+        try {
+          hinted = Boolean(localStorage.getItem('daily_active_profile_v1')?.trim()) ||
+            ['bazi_records','ziwei_records_v1'].some(key => /^\s*\[\s*\{/.test(localStorage.getItem(key) || ''));
+        } catch (_) { /* IndexedDB can still provide the saved profile. */ }
+        if (hinted) { main.dataset.profileStartup = 'hinted'; return; }
+        if (!window.indexedDB) return;
+        main.dataset.profileStartup = 'checking';
+        const showEmpty = () => { if (main.dataset.profileStartup === 'checking') delete main.dataset.profileStartup; };
+        try {
+          const open = indexedDB.open('daily_journal_v1');
+          open.onblocked = open.onerror = showEmpty;
+          open.onupgradeneeded = () => { open.transaction.abort(); showEmpty(); };
+          open.onsuccess = () => {
+            const db = open.result;
+            if (!db.objectStoreNames.contains('profiles')) { db.close(); showEmpty(); return; }
+            const count = db.transaction('profiles','readonly').objectStore('profiles').count();
+            count.onsuccess = () => {
+              db.close();
+              if (!count.result) showEmpty();
+            };
+            count.onerror = () => { db.close(); showEmpty(); };
+          };
+        } catch (_) { showEmpty(); }
+      })();
+    </script>
+    <p id="dailyStartup" role="status">正在准备日运档案…</p>
       <div id="appStatus" class="status" role="status" aria-live="polite"></div>
       <section class="profile-deck" aria-label="命主档案">
         <div id="profileIdentity" class="profile-identity" aria-live="polite"></div>
@@ -239,17 +273,33 @@
       </dialog>
   </main>
 
-  <script src="qimen.js"></script>
+  <script>
+(() => {
+  const now = new Date(), pad = value => String(value).padStart(2, "0");
+  const year = document.getElementById("birthYear");
+  year.value ||= now.getFullYear();
+  if (year.dataset) year.dataset.datePrimed = "true";
+  const controls = ["birthMonth","birthDay","birthHour","birthMinute"];
+  const values = [now.getMonth()+1,now.getDate(),now.getHours(),now.getMinutes()];
+  const lengths = [12,new Date(now.getFullYear(),now.getMonth()+1,0).getDate(),24,60];
+  const units = ["月","日","时","分"];
+  controls.forEach((id, index) => {
+    const select = document.getElementById(id);
+    if (!select?.options || select.options.length) return;
+    for (let offset=0;offset<lengths[index];offset++) {
+      const value = offset+(index<2 ? 1 : 0);
+      select.add(new Option((index<2 ? value : pad(value))+units[index],value));
+    }
+    select.value = values[index];
+  });
+})();
+</script>
+<script src="assets/dist/shared-boot.bundle.js?v=20261210.2"></script>
+<script src="qimen.js"></script>
   <script src="bazi-shensha.js?v=20261122.1"></script>
-  <script src="vendor/iztro/2.5.8/iztro.min.js"></script>
-  <script src="birth-date-input.js?v=20261122.1"></script>
-  <script src="birth-time.js?v=20261107.1"></script>
-  <script src="china-locations.js?v=20261122.1"></script>
-  <script src="shared-birth-profiles.js?v=20261209.1"></script>
   <script src="bazi-engine.js?v=luck-20261128.19"></script>
-  <script src="bazi-glossary.js?v=20261209.1"></script>
+  <script src="bazi-glossary.js?v=20261210.2"></script>
   <script src="daily-engine.js?v=20261207.1"></script>
-  <script src="deepseek-client.js?v=20261209.2"></script>
   <script>
     var DAILY_DB_NAME='daily_journal_v1';
     var DAILY_DB_VERSION=2;
@@ -303,9 +353,9 @@
       });
     }
     function readDailySource(key,label){
-      var raw=localStorage.getItem(key);
-      if(raw===null)return {rows:[],warning:''};
       try{
+        var raw=localStorage.getItem(key);
+        if(raw===null)return {rows:[],warning:''};
         var rows=JSON.parse(raw);
         if(!Array.isArray(rows))throw new Error();
         return {rows:rows,warning:''};
@@ -369,6 +419,8 @@
       });
     }
     function setProfileCreator(open){
+      dailyLocationRequest++;
+      dailyDateInput?.cancelPending();
       document.getElementById('profileCreator').hidden=!open;
       var button=document.getElementById('profileCreateToggle');
       button.setAttribute('aria-expanded',String(open));
@@ -379,8 +431,9 @@
       setProfileCreator(open);
       document.getElementById('profileCreateToggle').focus({preventScroll:true});
     }
-    var dailyLocation=null,dailyDateInput=null,previousSolar=true;
+    var dailyLocation=null,dailyDateInput=null,previousSolar=true,dailyLocationRequest=0;
     function selectDailyLocation(place){
+      dailyLocationRequest++;
       dailyLocation=place;
       document.getElementById('dailyLocationSearch').value=place.name;
       document.getElementById('dailyLocationResults').hidden=true;
@@ -415,7 +468,7 @@
     function initDailyBirthFields(){
       dailyDateInput=BirthDateInput.create(updateDailyBirthFields);
       var now=new Date(),date={year:now.getFullYear(),month:now.getMonth()+1,day:now.getDate()};
-      dailyDateInput.setDate('solar',date,{hour:now.getHours(),minute:now.getMinutes()});
+      if(!document.getElementById('birthYear').dataset.datePrimed)dailyDateInput.setDate('solar',date,{hour:now.getHours(),minute:now.getMinutes()});
       document.getElementById('dailyTimeUnknown').addEventListener('change',function(event){
         var unknown=event.target.checked,solar=document.getElementById('dailyTrueSolar');
         if(unknown){
@@ -429,7 +482,9 @@
         document.getElementById(id).addEventListener('change',updateDailyBirthFields);
       });
       var search=document.getElementById('dailyLocationSearch'),results=document.getElementById('dailyLocationResults');
-      search.addEventListener('input',function(){
+      function current(request){return request===dailyLocationRequest&&!document.getElementById('profileCreator').hidden}
+      search.addEventListener('input',async function(){
+        var request=++dailyLocationRequest;
         dailyLocation=null;
         document.getElementById('dailyLocationLabel').textContent='';
         updateDailyBirthFields();
@@ -437,7 +492,15 @@
         results.replaceChildren();
         results.hidden=!query;
         if(!query)return;
-        var matches=ChinaLocations.search(query).slice(0,16);
+        var data=window.ChinaLocations;
+        if(!data){
+          results.textContent='正在准备出生地搜索…';
+          try{data=await AssetLoader.load('locations')}
+          catch(error){if(current(request))results.textContent='出生地搜索暂不可用，请再试。';return}
+        }
+        if(!current(request))return;
+        results.replaceChildren();
+        var matches=data.search(query).slice(0,16);
         if(!matches.length)results.textContent='没有匹配地点，请试试省、市或县区名。';
         matches.forEach(function(place){
           var button=document.createElement('button');
@@ -446,8 +509,27 @@
           results.append(button);
         });
       });
-      var recent=SharedBirthProfiles.recentLocation(localStorage,ChinaLocations.locations),recentButton=document.getElementById('dailyRecentLocation');
-      if(recent){recentButton.hidden=false;recentButton.textContent='使用上次地点：'+recent.name;recentButton.onclick=function(){selectDailyLocation(recent)}}
+      var recent=SharedBirthProfiles.recentLocation(localStorage),recentButton=document.getElementById('dailyRecentLocation');
+      if(recent){
+        recentButton.hidden=false;
+        var recentLabel='使用上次地点：'+recent.name;
+        recentButton.textContent=recentLabel;
+        recentButton.onclick=async function(){
+          var request=++dailyLocationRequest,data=window.ChinaLocations;
+          if(!data){
+            recentButton.textContent='正在核对上次地点…';
+            try{data=await AssetLoader.load('locations')}
+            catch(error){if(current(request))setStatus('出生地暂不可用，请重试。',true);return}
+            finally{if(recentButton.textContent==='正在核对上次地点…')recentButton.textContent=recentLabel}
+          }
+          if(!current(request))return;
+          var verified=SharedBirthProfiles.recentLocation(localStorage,data.locations);
+          if(verified)selectDailyLocation(verified);
+          else setStatus('上次地点已失效，请重新搜索。',true);
+        };
+      }
+      window.AssetLoader?.intent(search,'locations');
+      window.AssetLoader?.intent(recentButton,'locations');
       updateDailyBirthFields();
     }
     function buildDirectBazi(){
@@ -515,7 +597,8 @@
     }
     async function loadProfiles(){
       var profiles=(await storeAll('profiles')).sort(function(a,b){return String(a.name).localeCompare(String(b.name),'zh-CN-u-co-pinyin')});
-      var select=document.getElementById('profileSelect'),saved=localStorage.getItem(ACTIVE_PROFILE_STORAGE);
+      var select=document.getElementById('profileSelect'),saved;
+      try{saved=localStorage.getItem(ACTIVE_PROFILE_STORAGE)}catch(_){}
       select.innerHTML=profiles.length?profiles.map(function(item){return '<option value="'+esc(item.id)+'">'+esc(item.name)+'</option>'}).join(''):'<option value="">暂无命主</option>';
       if(!profiles.length){activeProfile=null;activeDay=null;renderNoProfile();return}
       var selected=profiles.find(function(item){return item.id===saved})||profiles[0];select.value=selected.id;await switchProfile(selected.id);
@@ -529,10 +612,14 @@
     }
     async function switchProfile(id){
       stopDailyAi();
+      dailyLocationRequest++;
+      dailyDateInput?.cancelPending();
+      document.getElementById('dailyLocationResults').hidden=true;
       if(!id){renderNoProfile();return}
       try{
         var profile=await storeGet('profiles',id);if(!profile)throw new Error('命主档案不存在');
-        activeProfile=profile;localStorage.setItem(ACTIVE_PROFILE_STORAGE,id);document.getElementById('profileSelect').value=id;
+        activeProfile=profile;try{localStorage.setItem(ACTIVE_PROFILE_STORAGE,id)}catch(_){}
+        document.getElementById('profileSelect').value=id;
         var main=document.getElementById('main');
         if(main.classList.contains('is-empty'))setProfileCreator(false);
         main.classList.remove('is-empty');
@@ -1144,6 +1231,7 @@
       }catch(error){setStatus('导入失败：'+error.message,true)}finally{input.value=''}
     }
     document.addEventListener('DOMContentLoaded',async function(){
+      if(typeof BirthDateInput==='undefined'||typeof DailyFortuneEngine==='undefined')return;
       initDailyBirthFields();
       document.getElementById('activeDate').value=localToday();
       try{
@@ -1153,6 +1241,7 @@
         if(syncWarning)setStatus(syncWarning,true);
         else if(upgrade.changed)setStatus('已保留原冻结时间、日记和 AI 历史，并将 '+upgrade.changed+' 天旧日运复算为 新版。',false);
       }catch(error){setStatus(error.message,true);renderNoProfile()}
+      finally{delete document.getElementById('main').dataset.profileStartup}
     });
   </script>
 </body>

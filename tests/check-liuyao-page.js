@@ -320,7 +320,7 @@ assert.strictEqual(engine.validateAiInterpretation({answer:validAnswer+'\n用神
 assert.strictEqual(engine.validateAiInterpretation({answer:validAnswer+'\n世爻克用神。[R01]',kernel:directionKernel,plate:validatorPlate}).valid,true,'正确生克方向应通过');
 
 const html=fs.readFileSync('./liuyao.html','utf8');
-const aiFlowSource=html.slice(html.indexOf('async function analyzeWithAI(inputId){'),html.indexOf('function showHome(name){'));
+const aiFlowSource=html.slice(html.indexOf('async function analyzeWithAI(inputId){'),html.indexOf('function loadLiuyaoIndex(){'));
 async function testAiRetry(){
   const fixed=validatorKernel.fixedUseGod, soft='先核实分工。[L01]', hard='二爻发动。[L02]';
   for(const [first,second,want,calls] of [[soft,null,soft,1],[hard,new Error('timeout'),null,2],[hard,hard,null,2],[hard,validAnswer,validAnswer,2]]){
@@ -381,6 +381,10 @@ const oldHistoryHtml=renderOldHistory({id:"old",aiHistory:[oldTurn]},()=>({posit
 assert.match(oldHistoryHtml,/旧用神/);assert.match(oldHistoryHtml,/原始回答/);assert.doesNotMatch(oldHistoryHtml,/U01|旧版规则解读|\*\*/);assert.match(oldTurn.answer,/U01/);
 assert.match(html,/id="blankPlate"/);
 assert.match(html,/id="resultArea" hidden/);
+assert.equal((html.match(/class="coin-face coin-zi" aria-hidden="true"><i>开<\/i><i>元<\/i><i>通<\/i><i>宝<\/i>/g)||[]).length,3);
+assert.match(html,/<a class="skip" href="#main">/);
+assert.match(html,/#castTimeInfo\{min-height:max\(29px,1lh\)\}/);
+assert.doesNotMatch(html,/src="record-alpha-index\.js/);
 assert.match(html,/逐爻摇卦/);
 assert.match(html,/一键成卦/);
 assert.match(html,/手动录入/);
@@ -452,7 +456,7 @@ assert.doesNotMatch(html,/用神与初判留痕/);
 assert.match(html,/function showTerm\(term,position,kind\)/);
 assert.match(html,/id="termDialog"/);
 assert.match(html,/function copySharePlate\(\)/);
-for(const needle of ['liuyao-share-image.js?v=20261117.1','liuyao-premium.css?v=20261209.2','class="ly-save-image"','ly-copy-full','function copyFallback','function copyText'])assert.ok(html.includes(needle),needle);
+for(const needle of ['liuyao-share-image.js?v=20261117.1','assets/dist/liuyao-post.bundle.css?v=20261210.2','class="ly-save-image"','ly-copy-full','function copyFallback','function copyText'])assert.ok(html.includes(needle),needle);
 const shareImage=fs.readFileSync('./liuyao-share-image.js','utf8');
 for(const needle of ['window.drawLiuyaoShareImage','navigator.canShare','MicroMessenger','长按图片保存','qimenbazi.cn','toDataURL','规则初断仅供参考 · 已隐藏姓名与性别'])assert.ok(shareImage.includes(needle),needle);
 const premiumCss=fs.readFileSync('./liuyao-premium.css','utf8');
@@ -491,7 +495,7 @@ assert.match(html,/@media\(max-width:900px\) and \(orientation:landscape\)/);
 assert.doesNotMatch(html,/document\.body\.className=mode/);
 assert.match(html,/liuyao_records_v1/);
 assert.strictEqual(deepseekClient.MODEL,'deepseek-flash');
-assert.match(html,/src="deepseek-client\.js\?v=20261209\.2"/);
+assert.match(html,/src="assets\/dist\/liuyao-boot\.bundle\.js\?v=20261210\.2"/);
 assert.match(html,/DeepSeekClient\.requestFinal\(\{apiKey:key,messages:messages,maxTokens:16384/);
 assert.match(html,/liuyaoPending===request&&request.id===aiRequestSeq/);
 assert.match(html,/useGodKey=useGodSnapshotKey\(kernel\.fixedUseGod\)/);
@@ -508,7 +512,11 @@ assert.match(fs.readFileSync('./liuyao-usegod.js','utf8'),/本人问自身疾病
 assert.match(fs.readFileSync('./liuyao-usegod.js','utf8'),/medicineWords/);
 assert.doesNotMatch(html,/暂按初爻到上爻列出第一个候选/);
 assert.match(html,/confidence!==['"]高['"]/);
-assert.match(html,/src="bazi-shensha\.js\?v=20261122\.1"><\/script>\s*<script src="bazi-engine\.js\?v=luck-20261128\.19"/);
+assert.doesNotMatch(html,/src="bazi-(?:engine|shensha)\.js/);
+assert.match(html,/SolarPillars\.buildPillars\(time\)/);
+assert.match(fs.readFileSync('./liuyao-premium.css','utf8'),/^body\{overflow-x:clip\}/);
+assert.deepEqual(require('../scripts/build-dist.cjs').manifest['liuyao-boot.bundle.js'],
+  ['asset-loader.js','solar-pillars.js','deepseek-client.js','liuyao-usegod.js','liuyao-verdict.js']);
 assert.match(html,/@media\(max-width:620px\)/);
 assert.match(html,/min-height:44px/);
 assert.match(html,/<script src="liuyao-engine\.js\?v=20261209\.2/);
@@ -521,8 +529,8 @@ assert.doesNotMatch(html,/id="recordImport"|on(?:click|change)="(?:exportRecords
 for(const name of ['exportRecords','importRecords','validImportedRecord'])assert.ok(html.includes(`function ${name}(`));
 // 2026-11-01 墨金视觉与三步起卦流程：共用题头、铜钱摇卦、其他方式、换日开关、手机底部操作条
 assert.match(html,/<link rel="stylesheet" href="premium-base\.css\?v=20261209\.1">/);
-assert.match(html,/<link rel="stylesheet" href="liuyao-premium\.css\?v=20261209\.2">/);
-assert.match(html,/<script src="premium-base\.js\?v=20261101\.2" defer><\/script>/);
+assert.match(html,/<link rel="stylesheet" href="assets\/dist\/liuyao-post\.bundle\.css\?v=20261210\.2">/);
+assert.match(html,/<script src="assets\/dist\/shared-ui\.bundle\.js\?v=20261210\.2" defer><\/script>/);
 assert.match(html,/<script src="liuyao-premium\.js\?v=20261101\.1" defer><\/script>/);
 assert.match(html,/<header class="top">[\s\S]*class="appbar"[\s\S]*class="page-intro"/);
 assert.match(html,/id="lySteps"[\s\S]*问事[\s\S]*摇卦[\s\S]*盘面与解读/);
@@ -647,7 +655,7 @@ for(const tag of ['卦变反吟','六合变六冲','六冲变六合','独发','�
   const hiddenChoice=resolveForPlate(hiddenCase.plate,engine)({kind:'relative',value:hiddenCase.relative,reason:'测试'},{origin:'guide',source:'引导问答'});
   assert.strictEqual(hiddenChoice.hidden,true);assert.strictEqual(hiddenChoice.relative,hiddenCase.relative);assert.match(hiddenChoice.reason,/用神不上卦/);
   // 页面：为什么取这个用神、来源、引导与 AI 入口
-  assert.match(html,/<script src="liuyao-usegod\.js\?v=\d+\.\d+"><\/script>/);
+  assert.match(html,/<script src="assets\/dist\/liuyao-boot\.bundle\.js\?v=20261210\.2"><\/script>/);
   assert.match(html,/renderUseGodWhy\(\)\+/);
   assert.match(html,/为什么取这个用神：/);
   assert.match(html,/var USE_GOD_ORIGIN_LABELS=\{library:'对照库',type:'问事类型',guide:'引导问答',ai:'AI 建议',manual:'手动'\}/);
@@ -715,9 +723,9 @@ for(const tag of ['卦变反吟','六合变六冲','六冲变六合','独发','�
 {
   const computeSource=html.match(/function computePillars\(time,boundary\)\{[\s\S]*?\n\}/)[0];
   const hourSource=html.match(/function hourBranchOf\(hour\)\{[^\n]*\}/)[0];
-  const fakeBazi={buildPillars:t=>({year:'丙午',month:'戊戌',day:t.hour>=23?'庚辰':'己卯',hour:'x'})};
+  const fakeSolarPillars={buildPillars:t=>({year:'丙午',month:'戊戌',day:t.hour>=23?'庚辰':'己卯',hour:'x'})};
   const boundarySource=html.match(/var CAST_DAY_BOUNDARY='\d+';/)[0];
-  const computePillars=new Function('BaziEngine','LiuyaoEngine','HOUR_BRANCHES',boundarySource+hourSource+';'+computeSource+';return computePillars')(fakeBazi,engine,'子丑寅卯辰巳午未申酉戌亥');
+  const computePillars=new Function('SolarPillars','LiuyaoEngine','HOUR_BRANCHES',boundarySource+hourSource+';'+computeSource+';return computePillars')(fakeSolarPillars,engine,'子丑寅卯辰巳午未申酉戌亥');
   assert.strictEqual(computePillars({year:2026,month:11,day:1,hour:23,minute:30},'23').day,'庚辰');
   assert.strictEqual(computePillars({year:2026,month:11,day:1,hour:23,minute:30},'0').day,'己卯');
   assert.strictEqual(computePillars({year:2026,month:11,day:1,hour:23,minute:59},0).day,'己卯');
@@ -894,7 +902,7 @@ assert.ok(/卦变反吟/.test(fs.readFileSync('./liuyao-engine.js','utf8')));
   assert.equal(existence.v.rule,byType.v.rule);assert.deepEqual(existence.v.scores,byType.v.scores);
   assert.match(existence.v.answer,/实象|实形|虚实/);assert.doesNotMatch(existence.v.answer,/办成|多半能成/);
   // 页面：结论卡、用神条、盘面与关系图常显、依据明细与复盘默认折叠、对照库只在抽屉里
-  assert.match(html,/<script src="liuyao-verdict\.js\?v=\d+\.\d+"><\/script>/);
+  assert.match(html,/<script src="assets\/dist\/liuyao-boot\.bundle\.js\?v=20261210\.2"><\/script>/);
   const plateBody=html.match(/function renderPlate\(\)\{[\s\S]*?\n\}/)[0];
   const order=['renderVerdict()','renderUseGodWhy()','id="plateRows"','relation-box">'+"'"+'+relationHtml','id="whyDetails"','renderLiuyaoAiBox()','id="reviewBox"'].map(token=>plateBody.indexOf(token));
   order.forEach((pos,index)=>assert.ok(pos>0,'renderPlate 缺少第 '+index+' 段'));

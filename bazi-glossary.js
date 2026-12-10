@@ -365,7 +365,9 @@
     const dictSearch = dlg.querySelector('input'), dictBody = dlg.querySelector('#bzDictBody');
     let trigger = null, dictReturn = null;
     const sub = doc.querySelector('.page-intro .sub');
-    if (sub) sub.insertAdjacentHTML('afterend', `<button type="button" id="bzDictBtn" class="bz-dict-btn" data-bz-dict=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 5.2C8.4 4 6.3 3.6 3.5 3.8v11.4c2.8-.2 4.9.2 6.5 1.4m0-11.4c1.6-1.2 3.7-1.6 6.5-1.4v11.4c-2.8-.2-4.9.2-6.5 1.4m0-11.4v11.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg><span>新手词典</span><i>${TERMS.length} 条</i></button>`);
+    if (!doc.getElementById("bzDictBtn") && sub) sub.insertAdjacentHTML('afterend', `<button type="button" id="bzDictBtn" class="bz-dict-btn" data-bz-dict=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 5.2C8.4 4 6.3 3.6 3.5 3.8v11.4c2.8-.2 4.9.2 6.5 1.4m0-11.4c1.6-1.2 3.7-1.6 6.5-1.4v11.4c-2.8-.2-4.9.2-6.5 1.4m0-11.4v11.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg><span>新手词典</span><i>${TERMS.length} 条</i></button>`);
+    const count = doc.querySelector("#bzDictBtn i");
+    if (count) { count.textContent = TERMS.length + " 条"; count.removeAttribute("aria-hidden"); }
     function close(restore = false) {
       pop.hidden = scrim.hidden = true; trigger?.classList.remove('bz-term-on');
       if (restore && trigger?.isConnected) trigger.focus({ preventScroll: true });

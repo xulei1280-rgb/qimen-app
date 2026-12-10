@@ -307,10 +307,10 @@ function runPageContracts() {
   const premiumCss = fs.readFileSync(path.join(ROOT, "ziwei-premium.css"), "utf8");
   const centerRule = html.match(/\.center-content\s*\{([^}]*)\}/)?.[1];
   assert(centerRule && !/min-height:\s*100%/.test(centerRule), "中心格仍存在循环百分比最小高度");
-  const styleOrder = ["premium-base.css?v=20261209.1", "record-alpha-index.css?v=20261207.2", "ziwei-premium.css?v=20261209.3", "birth-date-input.css?v=20261122.2", "module-nav.css?v=20261207.1"];
+  const styleOrder = ["assets/dist/ziwei.bundle.css?v=20261210.2"];
   const head = html.slice(0, html.indexOf("</head>"));
   const styleMarkup = head.slice(head.indexOf("<title>"), head.indexOf("<style>"));
-  assert(JSON.stringify(Array.from(styleMarkup.matchAll(/<link rel="preload" as="style" href="([^"]+)">/g), match => match[1])) === JSON.stringify(styleOrder.filter(href => !href.startsWith("record-alpha-index"))), "首屏核心样式须在内联样式前预加载并匹配实际版本");
+  assert(JSON.stringify(Array.from(styleMarkup.matchAll(/<link rel="preload" as="style" href="([^"]+)">/g), match => match[1])) === JSON.stringify(styleOrder), "首屏核心样式须在内联样式前预加载并匹配实际版本");
   assert(JSON.stringify(Array.from(head.matchAll(/<link rel="stylesheet" href="([^"]+)">/g), match => match[1])) === JSON.stringify(styleOrder), "正式样式版本或级联顺序错误");
   assert(!head.includes("#050812"), "首屏样式保留了被覆盖的旧暗底");
   for (const panel of ["natal", "luck"]) {
@@ -332,7 +332,7 @@ function runPageContracts() {
   assert(mobileClear.includes('.palace-layer-support .minor-stars-key{display:flex;flex-wrap:wrap;gap:0 .25rem;max-height:2.7em;overflow:hidden}'), "手机简洁关键辅煞显示规则缺失");
   assert(mobileClear.includes('.palace-layer-major .star-badge[class*="brightness-"]{display:inline;') && mobileClear.includes('font-size:9px;line-height:1;vertical-align:super;'), "手机简洁主星亮度小字缺失");
   assert(html.includes('src="vendor/iztro/2.5.8/iztro.min.js"'), "页面未使用本地 iztro");
-  assert(html.includes('src="birth-time.js?v=20261107.1"') && html.includes('src="ziwei-engine.js?v=20261107.1"') && html.includes('src="ziwei-page.js?v=20261209.2"'), "紫微改动脚本缺少本地预览缓存版本");
+  assert(html.includes('src="assets/dist/shared-boot.bundle.js?v=20261210.2"') && html.includes('src="ziwei-engine.js?v=20261107.1"') && html.includes('src="ziwei-page.js?v=20261210.1"'), "紫微改动脚本缺少本地预览缓存版本");
   assert((html.match(/id="recordList"/g) || []).length === 1 && html.includes('id="zwHomeTabs"'), "首页与排盘后须共用一份记录 DOM");
   assert(/value="trueSolar" checked/.test(html) && /id="emptyState" hidden/.test(html) && html.includes('id="zwBirthTimeUnknown"'), "首页真太阳时或未知时辰入口缺失");
   assert(html.includes('>紫微排盘</button>') && html.includes('class="zw-entry-guide"') && premiumCss.includes('.zw:not(.zw-cast) :is(#zwHomeTabs,#entryCard,#zwHomeRecords){max-width:1048px') && premiumCss.includes('.zw:not(.zw-cast) #zwHomeTabs button.active{color:var(--zw-indigo);background:transparent;'), "首页布局或底线页签透明底样式缺失");
@@ -342,7 +342,7 @@ function runPageContracts() {
   assert(html.includes("[hidden] { display: none !important; }"), "缺少 hidden 样式修复");
   assert(html.includes("@media (prefers-reduced-motion: reduce)"), "缺少减少动态效果支持");
   require('./check-module-nav.cjs')(html, 'ziwei.html');
-  assert(html.includes('src="deepseek-client.js?v=20261209.2"') && pageSource.includes("window.DeepSeekClient.requestFinal"), "紫微 AI 未使用共享最终回答兜底");
+  assert(html.includes('src="assets/dist/shared-boot.bundle.js?v=20261210.2"') && pageSource.includes("window.DeepSeekClient.requestFinal"), "紫微 AI 未使用共享最终回答兜底");
   assert(pageSource.includes("const AI_MODEL = window.DeepSeekClient.MODEL"), "紫微 AI 模型未使用共享配置");
   assert(pageSource.includes('const STORAGE_KEY = "ziwei_records_v1"'), "记录存储键错误");
   assert(html.includes('id="autoSaveBuild"') && html.includes('id="newBirth"') && html.includes('id="entrySave"'), "缺少自动保存、新建或手动保存命盘入口");
@@ -541,7 +541,8 @@ function runPageContracts() {
   assert(pageTest.brightnessClass("庙") === "miao" && pageTest.brightnessClass("陷") === "xian", "亮度颜色映射错误");
   assert(pageTest.mutagenClass("禄") === "lu" && pageTest.mutagenClass("忌") === "ji", "四化颜色映射错误");
   assert(pageTest.LOCATIONS.some((location) => location.name.includes("昆明")) && pageTest.LOCATIONS.some((location) => location.name.includes("师宗")), "八字同口径本地地点数据缺失");
-  assert(!html.includes('id="customLongitude"') && html.includes('china-locations.js?v=20261122.1'), "出生地必须使用共享本地搜索");
+  assert(!html.includes('id="customLongitude"') && !html.includes('src="china-locations.js') && pageSource.includes('AssetLoader.load("locations")'), "出生地必须按需使用共享本地搜索");
+  assert(html.indexOf('src="vendor/iztro/2.5.8/iztro.min.js"') < html.indexOf('src="ziwei-engine.js'), "紫微命盘内核须保留同步加载顺序");
   const legacyLocation = pageTest.normalizeStoredLocation({ longitude: "102.7183" });
   assert(legacyLocation.name === "自定义地点" && legacyLocation.lng === 102.7183, "旧记录经度兼容失败");
   const storedLocation = pageTest.normalizeStoredLocation({ location: { name: "云南省 昆明市", lng: 102.7183, lat: 25.0389 } });
@@ -621,7 +622,7 @@ function runPremiumContracts() {
   const premium = require("../ziwei-premium.js");
   const html = fs.readFileSync(HTML_PATH, "utf8");
   const css = fs.readFileSync(path.join(ROOT, "ziwei-premium.css"), "utf8");
-  for (const needle of ['href="premium-base.css', 'href="ziwei-premium.css', 'src="premium-base.js', 'src="ziwei-premium.js', 'data-zw-layer="rel"', 'data-zw-layer="birth"', 'data-zw-layer="fly"', 'data-zw-layer="luck"']) {
+  for (const needle of ['href="assets/dist/ziwei.bundle.css', 'src="assets/dist/shared-ui.bundle.js', 'src="ziwei-premium.js', 'data-zw-layer="rel"', 'data-zw-layer="birth"', 'data-zw-layer="fly"', 'data-zw-layer="luck"']) {
     assert(html.includes(needle), `紫微页缺少星夜视觉层：${needle}`);
   }
   assert(/@media[^{]*max-width:\s*[4-8]\d\dpx[\s\S]*\.chart-grid[^{]*\{[^}]*min-width:\s*0/.test(css), "手机宽度下命盘未取消最小宽度，会出现横向拖动");

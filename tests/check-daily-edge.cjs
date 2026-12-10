@@ -340,7 +340,7 @@ async function keyAndBackup(page, ids, original) {
 
 async function legacyAliases(page) {
   const fixture=await page.evaluate(async()=>{
-    const input={year:1992,month:1,day:1,hour:8,minute:20}, location=ChinaLocations.locations.find(place=>place.name==='云南省 昆明市');
+    const input={year:1992,month:1,day:1,hour:8,minute:20}, location=(await AssetLoader.load('locations')).locations.find(place=>place.name==='云南省 昆明市');
     const modern=BaziEngine.createBaziProfile({input,location,gender:'女',useTrueSolar:true,person:'旧手工校时验证'});
     const dayOfYear=(Date.UTC(1992,0,1)-Date.UTC(1992,0,0))/86400000;
     const angle=2*Math.PI*(dayOfYear-81)/364,minutes=Math.round((location.lng-120)*4+9.87*Math.sin(2*angle)-7.53*Math.cos(angle)-1.5*Math.sin(angle));
@@ -381,6 +381,7 @@ async function birthForm(page) {
   await page.locator('#birthMonth').selectOption('7');
   await page.locator('#birthDay').selectOption('25');
   await page.locator('.birth-calendar-switch label:has(input[value="lunar"])').click();
+  await page.waitForFunction(()=>document.querySelector('input[name=calendarType][value=lunar]').checked);
   assert(await page.locator('#birthLeap').isChecked());
   assert.equal(await page.locator('#birthDay option').count(),29);
   assert.match(await page.locator('#dailyBirthEcho').textContent(),/2025-07-25/);
@@ -414,11 +415,87 @@ async function birthForm(page) {
   assert.equal(await page.evaluate(()=>activeProfile.bazi.time.daylightSaving),true);
 }
 
+
+async function startupProfiles(browser) {
+  const noCold = /\/(?:china-locations|iztro(?:\.min)?)\.js(?:\?|$)/;
+  const allScripts = routeUrl => /\.js(?:\?|$)/.test(routeUrl.pathname + routeUrl.search);
+  const dir = process.env.STAGE9_SCREENSHOT_DIR;
+  for (const width of [390,1280]) {
+    const {context,page,verify} = await setup(browser,width);
+    try {
+      await seedProfiles(page);
+      await page.evaluate(()=>localStorage.removeItem(ACTIVE_PROFILE_STORAGE));
+      const cold = [], blocked = new Set();
+      page.on('request',req=>{if(noCold.test(req.url()))cold.push(req.url())});
+      await page.route(allScripts,route=>{blocked.add(route.request().url());return route.abort()});
+      await page.reload();
+      assert((await page.locator('script[src]').evaluateAll(nodes=>nodes.map(node=>node.src))).every(src=>blocked.has(src)));
+      assert(await page.locator('#dailyStartup').isVisible());
+      assert.equal(await page.locator('#profileCreator').isVisible(),false,'returning IndexedDB-only profile must not flash the creator');
+      assert.equal(await page.locator('#birthYear').inputValue(),'2026');
+      if(dir)await page.screenshot({path:path.join(dir,'daily-returning-prejs-'+width+'.png'),fullPage:true,animations:'disabled'});
+      await page.unroute(allScripts);
+      await page.reload();
+      await page.locator('#workspace').waitFor({state:'visible'});
+      await page.locator('#dailyStartup').waitFor({state:'hidden'});
+      assert.equal(await page.locator('#profileCreator').isVisible(),false);
+      if(dir)await page.screenshot({path:path.join(dir,'daily-returning-postjs-'+width+'.png'),fullPage:true,animations:'disabled'});
+      assert.deepEqual(cold,[]);
+      const scripts=await page.locator('script[src]').evaluateAll(nodes=>nodes.map(node=>new URL(node.src).pathname));
+      assert.equal(scripts.filter(src=>src.endsWith('/shared-boot.bundle.js')).length,1);
+      assert(scripts.some(src=>src.endsWith('/module-nav.js'))&&!scripts.some(src=>src.endsWith('/shared-ui.bundle.js')));
+      verify();
+    } finally { await context.close(); }
+  }
+  for (const scenario of ['stale-id','malformed-sources','empty-sources','all-dismissed','db-error']) {
+    const {context,page,verify} = await setup(browser,390);
+    try {
+      await page.waitForFunction(()=>!document.getElementById('main').dataset.profileStartup);
+      if(scenario==='all-dismissed'){
+        await page.evaluate(async()=>{
+          const record={id:'dismissed99',bazi:BaziEngine.createBaziProfile({
+            person:'已删日运样本',gender:'男',input:{year:1990,month:1,day:1,hour:12,minute:0},useTrueSolar:false
+          })};
+          const profile=DailyFortuneEngine.profileFromBaziRecord(record);
+          for(const id of profileAliases(profile))setProfileDismissed(id,true);
+          localStorage.setItem('bazi_records',JSON.stringify([record]));
+        });
+      }
+      await page.evaluate(scenario=>{
+        localStorage.setItem(ACTIVE_PROFILE_STORAGE,'stale-profile');
+        if(scenario==='malformed-sources'){
+          localStorage.setItem('bazi_records','[{"broken":');
+          localStorage.setItem('ziwei_records_v1','{}');
+        }
+        if(scenario==='empty-sources'){
+          localStorage.setItem('bazi_records','[]');
+          localStorage.setItem('ziwei_records_v1','[]');
+        }
+      },scenario);
+      if(scenario==='db-error')await page.addInitScript(()=>{
+        IDBFactory.prototype.open=function(){throw new Error('测试档案库不可用')};
+      });
+      const cold = [];
+      page.on('request',req=>{if(noCold.test(req.url()))cold.push(req.url())});
+      await page.reload();
+      await page.locator('#profileCreator').waitFor({state:'visible'});
+      assert.equal(await page.locator('#workspace').isVisible(),false,scenario);
+      assert.equal(await page.locator('#dailyStartup').isVisible(),false,scenario);
+      assert.deepEqual(cold,[],scenario);
+      if(scenario==='malformed-sources')assert.match(await page.locator('#appStatus').textContent(),/格式异常/);
+      if(scenario==='db-error')assert.match(await page.locator('#appStatus').textContent(),/档案库不可用/);
+      verify();
+    } finally { await context.close(); }
+  }
+  console.log('PASS Edge 日运首屏 390/1280，陈旧指针、损坏/空来源、忽略名单与 DB 异常恢复，老用户零冷资源请求');
+}
+
 (async () => {
   assert.equal(launchOptions.channel,'msedge');
   if (artifactDir) fs.mkdirSync(artifactDir,{recursive:true});
   const browser=await chromium.launch(launchOptions);
   try {
+    await startupProfiles(browser);
     for (const width of [1440,390,375,320]) {
       const {context,page,verify}=await setup(browser,width);
       try {

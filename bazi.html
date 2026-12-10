@@ -4,7 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, maximum-scale=3.0">
 <title>八字分析 - 四柱排盘</title>
+<link rel="preload" as="style" href="assets/dist/bazi.bundle.css?v=20261210.2">
+
 <style>
+#solarPreview{min-height:calc(2lh + 20px)}
 :root{
   --bg:#f4f3ee;
   --card:#fff;
@@ -955,13 +958,8 @@ body.keyboard-input .result-area,body.keyboard-input .editor-panel{animation:non
 @media(max-width:375px){
 }
 </style>
-<link rel="stylesheet" href="premium-base.css?v=20261209.1">
-<link rel="stylesheet" href="bazi-premium.css?v=20261209.1">
-<link rel="stylesheet" href="birth-date-input.css?v=20261122.2">
-<link rel="stylesheet" href="bazi-visuals.css?v=20261206.1">
-<link rel="stylesheet" href="record-alpha-index.css?v=20261207.2">
-<link rel="stylesheet" href="module-nav.css?v=20261207.1">
-<script src="module-nav.js?v=20261207.1" defer></script>
+<link rel="stylesheet" href="assets/dist/bazi.bundle.css?v=20261210.2">
+
 </head>
 <body>
 <main class="page">
@@ -977,8 +975,10 @@ body.keyboard-input .result-area,body.keyboard-input .editor-panel{animation:non
     </nav>
     </div>
     <div class="page-intro"><div>
-    <h1>八字分析</h1>
+    <div class="pm-eyebrow" aria-hidden="true"><span class="pm-seal">命</span><span>四柱 · 十神 · 岁运</span></div>
+      <h1>八字分析</h1>
     <div class="sub">从出生信息开始，查看四柱与格局喜用。</div>
+    <button type="button" id="bzDictBtn" class="bz-dict-btn" data-bz-dict=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 5.2C8.4 4 6.3 3.6 3.5 3.8v11.4c2.8-.2 4.9.2 6.5 1.4m0-11.4c1.6-1.2 3.7-1.6 6.5-1.4v11.4c-2.8-.2-4.9.2-6.5 1.4m0-11.4v11.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg><span>新手词典</span><i aria-hidden="true">177 条</i></button>
     </div>
     <p class="life-note">计划抵达寻常，冒险改写人生；非凡，生于计划之外。</p>
     </div>
@@ -1051,7 +1051,8 @@ body.keyboard-input .result-area,body.keyboard-input .editor-panel{animation:non
     </div>
 
     <p class="birth-basis-note">各地天亮早晚不同，真太阳时会按出生地换算当地太阳时间，排盘更贴合实际；不确定出生地可选北京时间。</p>
-    <div id="solarPreview" class="solar-preview"></div>
+    <div id="solarPreview" class="solar-preview">请确认出生地后查看真太阳时，或改选北京时间。</div>
+    <button id="baziDraftRetry" type="button" class="small-action" hidden onclick="consumeZiweiBirthDraft()">重试带入紫微出生资料</button>
     <button id="btnBuild" class="build-btn" type="button" onclick="buildBazi()">开始排盘</button>
     </div><aside class="entry-guide" aria-label="排盘使用说明">
       <h2>使用顺序</h2>
@@ -1079,20 +1080,31 @@ body.keyboard-input .result-area,body.keyboard-input .editor-panel{animation:non
   <footer class="page-footer"><span>四柱排盘 · 格局喜用 · 大运流年</span><span>记录只保存在当前浏览器。</span></footer>
 </main>
 
-<script src="vendor/iztro/2.5.8/iztro.min.js"></script>
-<script src="birth-date-input.js?v=20261122.1"></script>
-<script src="shared-birth-profiles.js?v=20261209.1"></script>
-<script src="record-alpha-index.js?v=20261207.1"></script>
+<script>
+(() => {
+  const now = new Date(), pad = value => String(value).padStart(2, "0");
+  const year = document.getElementById("birthYear");
+  year.value ||= now.getFullYear();
+  if (year.dataset) year.dataset.datePrimed = "true";
+  const controls = ["birthMonth","birthDay","birthHour","birthMinute"];
+  const values = [now.getMonth()+1,now.getDate(),now.getHours(),now.getMinutes()];
+  const lengths = [12,new Date(now.getFullYear(),now.getMonth()+1,0).getDate(),24,60];
+  const units = ["月","日","时","分"];
+  controls.forEach((id, index) => {
+    const select = document.getElementById(id);
+    if (!select?.options || select.options.length) return;
+    for (let offset=0;offset<lengths[index];offset++) {
+      const value = offset+(index<2 ? 1 : 0);
+      select.add(new Option((index<2 ? value : pad(value))+units[index],value));
+    }
+    select.value = values[index];
+  });
+})();
+</script>
+<script src="assets/dist/shared-boot.bundle.js?v=20261210.2"></script>
 <script src="qimen.js"></script>
-<script src="birth-time.js?v=20261107.1"></script>
-<script src="china-locations.js?v=20261122.1"></script>
-<script src="bazi-shensha.js?v=20261122.1"></script>
-<script src="bazi-engine.js?v=luck-20261128.19"></script>
-<script src="deepseek-client.js?v=20261209.2"></script>
-<script src="premium-base.js?v=20261101.2" defer></script>
+<script src="assets/dist/shared-ui.bundle.js?v=20261210.2" defer></script>
 <script src="bazi-premium.js?v=20261108.6-standard-copy" defer></script>
-<script src="bazi-glossary.js?v=20261209.1" defer></script>
-<script src="bazi-visuals.js?v=20261206.1" defer></script>
 <script>
 var currentBazi=null;
 var currentBaziView='structure';
@@ -1168,9 +1180,8 @@ var STEM_WX={甲:'木',乙:'木',丙:'火',丁:'火',戊:'土',己:'土',庚:'�
 var BRANCH_WX={寅:'木',卯:'木',巳:'火',午:'火',辰:'土',戌:'土',丑:'土',未:'土',申:'金',酉:'金',亥:'水',子:'水'};
 var HIDDEN={子:['癸'],丑:['己','癸','辛'],寅:['甲','丙','戊'],卯:['乙'],辰:['戊','乙','癸'],巳:['丙','戊','庚'],午:['丁','己'],未:['己','丁','乙'],申:['庚','壬','戊'],酉:['辛'],戌:['戊','辛','丁'],亥:['壬','甲']};
 var NAYIN={甲子:'海中金',乙丑:'海中金',丙寅:'炉中火',丁卯:'炉中火',戊辰:'大林木',己巳:'大林木',庚午:'路旁土',辛未:'路旁土',壬申:'剑锋金',癸酉:'剑锋金',甲戌:'山头火',乙亥:'山头火',丙子:'涧下水',丁丑:'涧下水',戊寅:'城头土',己卯:'城头土',庚辰:'白蜡金',辛巳:'白蜡金',壬午:'杨柳木',癸未:'杨柳木',甲申:'泉中水',乙酉:'泉中水',丙戌:'屋上土',丁亥:'屋上土',戊子:'霹雳火',己丑:'霹雳火',庚寅:'松柏木',辛卯:'松柏木',壬辰:'长流水',癸巳:'长流水',甲午:'砂中金',乙未:'砂中金',丙申:'山下火',丁酉:'山下火',戊戌:'平地木',己亥:'平地木',庚子:'壁上土',辛丑:'壁上土',壬寅:'金箔金',癸卯:'金箔金',甲辰:'覆灯火',乙巳:'覆灯火',丙午:'天河水',丁未:'天河水',戊申:'大驿土',己酉:'大驿土',庚戌:'钗钏金',辛亥:'钗钏金',壬子:'桑柘木',癸丑:'桑柘木',甲寅:'大溪水',乙卯:'大溪水',丙辰:'沙中土',丁巳:'沙中土',戊午:'天上火',己未:'天上火',庚申:'石榴木',辛酉:'石榴木',壬戌:'大海水',癸亥:'大海水'};
-var LOCATIONS=ChinaLocations.locations;
+var baziLocationRequest=0,baziBirthRequest=0,baziChartWaiting=false;
 var selectedLocation=null, knownBirthClock=null;
-var BAZI_RECENT_LOCATION='bazi_recent_birth_location_v1';
 var BAZI_UNKNOWN_TIME_NOTE='出生时辰未知，暂按北京时间 12:00 试算；如出生在节气交接日或深夜 23:00 前后，年、月、日柱也可能不同；时柱、格局喜用与起运／走势均为参考。';
 function birthTimeUnknown(time){return time?.timeUnknown===true}
 function unknownBirthNote(data){return birthTimeUnknown(data.time)?'<p class="birth-unknown-note">'+BAZI_UNKNOWN_TIME_NOTE+'</p>':''}
@@ -1195,11 +1206,43 @@ function restoreLuckSelection(value){
 function resetLuckSelection(){restoreLuckSelection({})}
 
 document.addEventListener('DOMContentLoaded',function(){
+  if(typeof BirthDateInput==='undefined'||typeof BirthTime==='undefined')return;
   initDisplayMode();
   initBirthTimeOptions();
-  renderLocations();
-  resetBaziFormToNow();
+  if (!document.getElementById('birthYear').dataset?.datePrimed && !document.getElementById('birthYear').value) resetBaziFormToNow();
+  syncBirthLocation();
+  syncBirthUnknownControls();
+  refreshBirthTimeInput();
   showBaziHome('form');
+  if(window.AssetLoader){
+    AssetLoader.intent(document.getElementById('birthLocationDisplay'),'locations');
+    AssetLoader.intent(document.getElementById('locationSearch'),'locations');
+    AssetLoader.intent(document.getElementById('birthRecentLocation'),'locations');
+    var historyTab=document.querySelector('[data-home-view="history"]');
+    AssetLoader.intent(historyTab,'records');
+    for(var target of [historyTab,document.getElementById('btnBuild')]){
+      AssetLoader.intent(target,'baziEngine');
+      AssetLoader.intent(target,'baziVisuals');
+    }
+    ['baziEngine','baziVisuals','baziGlossary','lunar'].forEach(function(key){AssetLoader.warm(key)});
+    var dictionary=document.getElementById('bzDictBtn'),dictPending=false;
+    dictionary.addEventListener('click',function(event){
+      if(window.BaziGlossary)return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if(dictPending)return;
+      dictPending=true;
+      dictionary.setAttribute('aria-busy','true');
+      AssetLoader.load('baziGlossary').then(function(glossary){
+        glossary.mount();
+        dictionary.focus({preventScroll:true});
+        dictionary.click();
+      },function(){alert('词典暂不可用，请重试。')}).finally(function(){
+        dictPending=false;
+        dictionary.setAttribute('aria-busy','false');
+      });
+    },true);
+  }
   consumeZiweiBirthDraft();
   renderHistory();
 });
@@ -1207,6 +1250,7 @@ document.addEventListener('keydown',function(){document.body.classList.add('keyb
 document.addEventListener('pointerdown',function(){document.body.classList.remove('keyboard-input')});
 document.addEventListener('input',function(event){
   if(!event.target.closest?.('#entryPanel')||event.target.id==='autoSaveBuild')return;
+  cancelBaziChartAction();
   baziFormDirty=true;
   baziBirthDraftFromZiwei=false;
 });
@@ -1256,10 +1300,10 @@ function getLunarText(date){
 }
 function getInquiryTimeInfo(date){
   date=date||new Date();
-  var t=dateToTime(date),flowYear=t.year;
-  flowYear=(typeof BaziEngine!=='undefined'&&BaziEngine.getFlowYearNumber)?BaziEngine.getFlowYearNumber(t):((t.month===1||(t.month===2&&t.day<4))?t.year-1:t.year);
-  var flowGz=(typeof BaziEngine!=='undefined'&&BaziEngine.getFlowYearGZ)?BaziEngine.getFlowYearGZ(flowYear):getYearGZ(t.year,t.month,t.day);
-  var note=flowYear===t.year?'已过立春，八字流年按'+flowGz:'未到立春，八字流年仍按'+flowGz;
+  var t=dateToTime(date),ready=typeof BaziEngine!=='undefined';
+  var flowYear=ready?BaziEngine.getFlowYearNumber(t):null;
+  var flowGz=ready?BaziEngine.getFlowYearGZ(flowYear):'';
+  var note=ready?(flowYear===t.year?'已过立春，八字流年按'+flowGz:'未到立春，八字流年仍按'+flowGz):'';
   return {time:t,text:formatTime(t),lunar:getLunarText(date),flowYearNumber:flowYear,flowYearGz:flowGz,solarTermNote:note};
 }
 function refreshBirthTimeInput(){
@@ -1269,28 +1313,30 @@ function toggleLocationPanel(){
   var panel=document.getElementById('locationPanel');
   panel.hidden=!panel.hidden;
   document.getElementById('birthLocationDisplay').ariaExpanded=String(!panel.hidden);
+  baziLocationRequest++;
   if(!panel.hidden)renderLocations();
 }
-function renderLocations(){
+async function renderLocations(){
+  var panel=document.getElementById('locationPanel'),list=document.getElementById('locationList');
+  if(panel.hidden)return;
+  var request=++baziLocationRequest,data=window.ChinaLocations;
+  if(!data){
+    list.textContent='正在准备出生地搜索…';
+    try{data=await AssetLoader.load('locations')}
+    catch(error){if(request===baziLocationRequest&&!panel.hidden)list.textContent='出生地搜索暂不可用，请重新打开或搜索。';return}
+  }
+  if(request!==baziLocationRequest||panel.hidden)return;
   var q=(document.getElementById('locationSearch').value||'').trim().toLowerCase();
-  var list=ChinaLocations.search(q).map(function(loc){return {loc:loc,index:LOCATIONS.indexOf(loc)}});
-  document.getElementById('locationList').innerHTML=list.map(function(item){
-    return '<button type="button" class="location-option" onclick="selectLocation('+item.index+')"><strong>'+esc(item.loc.name)+'</strong><span>'+locationCoordText(item.loc)+'</span></button>';
+  list.innerHTML=data.search(q).map(function(loc){
+    return '<button type="button" class="location-option" onclick="selectLocation('+data.locations.indexOf(loc)+')"><strong>'+esc(loc.name)+'</strong><span>'+locationCoordText(loc)+'</span></button>';
   }).join('') || '<div class="empty">没有匹配地点，可换关键词搜索</div>';
 }
 function confirmedBirthLocation(loc){
   if(!loc||!['number','string'].includes(typeof loc.lng)||String(loc.lng).trim()===''||!Number.isFinite(Number(loc.lng))||Math.abs(Number(loc.lng))>180)return null;
   return {name:loc.name||'自定义地点',lng:Number(loc.lng),lat:loc.lat==null?null:Number(loc.lat)};
 }
-function recentBirthLocation(){
-  try{
-    var raw=localStorage.getItem(BAZI_RECENT_LOCATION);
-    if(raw===null)return null;
-    var saved=JSON.parse(raw);
-    var location=saved&&LOCATIONS.find(function(loc){return loc.name===saved.name&&loc.lng===saved.lng});
-    if(location)return location;
-  }catch(error){}
-  return null;
+function recentBirthLocation(places){
+  return window.SharedBirthProfiles?.recentLocation(localStorage,places)||null;
 }
 function syncBirthLocation(message){
   var button=document.getElementById('birthLocationDisplay');
@@ -1303,12 +1349,14 @@ function syncBirthLocation(message){
   quick.textContent=recent?'使用上次地点：'+recent.name:'';
 }
 function selectLocation(index){
-  var location=confirmedBirthLocation(LOCATIONS[index]);
+  var location=confirmedBirthLocation(window.ChinaLocations?.locations[index]);
   if(!location)return;
+  cancelBaziChartAction();
+  baziLocationRequest++;
   selectedLocation=location;
   baziFormDirty=true;
   baziBirthDraftFromZiwei=false;
-  try{localStorage.setItem(BAZI_RECENT_LOCATION,JSON.stringify(location))}catch(error){}
+  SharedBirthProfiles.rememberLocation(localStorage,location);
   syncBirthLocation();
   document.getElementById('locationPanel').hidden=true;
   var button=document.getElementById('birthLocationDisplay');
@@ -1316,10 +1364,18 @@ function selectLocation(index){
   refreshSolarPreview();
   button.focus();
 }
-function confirmRecentBirthLocation(){
-  var loc=recentBirthLocation();
-  if(loc)selectLocation(LOCATIONS.indexOf(loc));
-  else syncBirthLocation();
+async function confirmRecentBirthLocation(){
+  var request=++baziLocationRequest,quick=document.getElementById('birthRecentLocation');
+  var data=window.ChinaLocations;
+  if(!data){
+    quick.textContent='正在核对上次地点…';
+    try{data=await AssetLoader.load('locations')}
+    catch(error){if(request===baziLocationRequest)syncBirthLocation('出生地暂不可用，请重试。');return}
+  }
+  if(request!==baziLocationRequest||selectedLocation)return;
+  var loc=recentBirthLocation(data.locations);
+  if(loc)selectLocation(data.locations.indexOf(loc));
+  else syncBirthLocation('上次地点已失效，请重新搜索。');
 }
 function locationCoordText(loc){
   return '东经'+Number(loc.lng).toFixed(4)+(loc.lat==null?'':' 北纬'+Number(loc.lat).toFixed(4));
@@ -1434,6 +1490,8 @@ function refreshSolarPreview(){
   }catch(error){preview.textContent=error.message}
 }
 function resetBaziFormToNow(){
+  cancelBaziChartAction();
+  baziLocationRequest++;
   baziFormDirty=false;
   baziBirthDraftFromZiwei=false;
   var now=dateToTime(new Date());
@@ -1454,6 +1512,8 @@ function resetBaziFormToNow(){
 }
 function fillBaziFormFromData(data){
   if(!data)return;
+  cancelBaziChartAction();
+  baziLocationRequest++;
   baziFormDirty=false;
   baziBirthDraftFromZiwei=false;
   document.getElementById('personName').value=data.person||'';
@@ -1475,6 +1535,9 @@ function fillBaziFormFromData(data){
 function editCurrentBaziInput(){
   if(blockBaziAiMutation())return;
   if(!currentBazi)return;
+  if(currentBazi.time?.calendarType==='lunar'&&!window.iztro?.astro&&window.AssetLoader){
+    return prepareBaziLunar().then(function(ready){if(ready)return editCurrentBaziInput()});
+  }
   fillBaziFormFromData(currentBazi);
   editingActiveRecord=!!activeBaziRecordId;
   baziFollowEditingBirth=true;
@@ -1596,22 +1659,8 @@ function calculateBazi(){
   var time=getUsedTime();
   time.calendarType=birthDateInput.calendarType;
   time.sourceDate=birthDateInput.sourceDate();
-  if(typeof BaziEngine!=='undefined'&&BaziEngine.createBaziProfile)return BaziEngine.createBaziProfile({person:document.getElementById('personName').value.trim(),gender:document.querySelector('input[name="gender"]:checked').value,time:time});
-  var pillars=buildPillars(time.used),dayStem=pillars.day[0],scores=scoreWuxing(pillars),strength=assessStrength(dayStem,pillars,scores);
-  var data={
-    person:document.getElementById('personName').value.trim(),
-    gender:document.querySelector('input[name="gender"]:checked').value,
-    time:time,
-    pillars:pillars,
-    dayStem:dayStem,
-    dayElement:STEM_WX[dayStem],
-    scores:scores,
-    strength:strength,
-    useful:usefulElements(dayStem,strength),
-    pattern:patternName(dayStem,pillars.month[1])
-  };
-  data.relations=BaziShenSha.birthRelations(data);
-  return refreshPatternAnalysis(data);
+  return BaziEngine.createBaziProfile({person:document.getElementById('personName').value.trim(),
+    gender:document.querySelector('input[name="gender"]:checked').value,time:time});
 }
 function refreshPatternAnalysis(data){
   if(typeof BaziEngine!=='undefined'&&BaziEngine.analyzePattern){
@@ -1622,6 +1671,42 @@ function refreshPatternAnalysis(data){
   }
   return data;
 }
+function baziChartReady(needsLunar){
+  return typeof BaziEngine!=='undefined'&&typeof BaziVisuals!=='undefined'&&(!needsLunar||!!window.iztro?.astro);
+}
+function setBaziChartWaiting(waiting){
+  if(waiting===baziChartWaiting)return;
+  baziChartWaiting=waiting;
+  var button=document.getElementById('btnBuild');
+  button.disabled=waiting||!!baziAiPendingRequest;
+  button.setAttribute('aria-busy',String(waiting));
+  button.textContent=waiting?'正在准备排盘…':'开始排盘';
+}
+function cancelBaziChartAction(){
+  baziBirthRequest++;
+  setBaziChartWaiting(false);
+}
+function waitForBaziChart(needsLunar,resume){
+  if(!window.AssetLoader)return false;
+  var request=++baziBirthRequest;
+  var history=document.querySelector('[data-home-panel="history"]')?.classList?.contains('active');
+  var keys=['baziEngine','baziVisuals'];
+  if(needsLunar)keys.push('lunar');
+  setBaziChartWaiting(true);
+  if(history)showBaziRecordStatus('正在准备排盘…',false);
+  return Promise.all(keys.map(function(key){return AssetLoader.load(key)})).then(function(){
+    if(request!==baziBirthRequest)return false;
+    setBaziChartWaiting(false);
+    if(history)showBaziRecordStatus('',false);
+    return resume();
+  },function(){
+    if(request!==baziBirthRequest)return false;
+    setBaziChartWaiting(false);
+    if(history)showBaziRecordStatus('排盘资源暂不可用，请重试。',true);
+    else document.getElementById('solarPreview').textContent='排盘资源暂不可用，请重试。';
+    return false;
+  });
+}
 function buildBazi(){
   if(blockBaziAiMutation())return false;
   if(!birthUnknownChecked()&&document.getElementById('useTrueSolar')?.checked&&!confirmedBirthLocation(selectedLocation)){
@@ -1631,6 +1716,8 @@ function buildBazi(){
     document.getElementById('locationSearch').focus();
     return false;
   }
+  try{getInputTime()}catch(error){alert(error.message);return false}
+  if(!baziChartReady(false))return waitForBaziChart(false,buildBazi);
   var nextBazi;
   try{nextBazi=calculateBazi()}catch(error){alert(error.message);return false}
   var previousBirth=baziChartFingerprint(currentBazi,false),nextBirth=baziChartFingerprint(nextBazi,false);
@@ -1653,6 +1740,7 @@ function buildBazi(){
   showBaziResult();
   if(activeBaziRecordId||document.getElementById('autoSaveBuild').checked)saveBaziRecord();
   document.getElementById('entryPanel').open=false;
+  window.AssetLoader?.load('baziGlossary').catch(function(){});
   return true;
 }
 function blockBaziAiMutation(){
@@ -1679,21 +1767,49 @@ function newBaziChart(){
   clearBaziChart();
   document.getElementById('homeTabs').scrollIntoView({block:'start'});
 }
-function consumeZiweiBirthDraft(){
-  if(typeof SharedBirthProfiles==='undefined')return;
+async function prepareBaziLunar(){
+  var request=++baziBirthRequest,preview=document.getElementById('solarPreview');
+  showBaziRecordStatus('正在准备农历换算…',false);
+  preview.textContent='正在准备农历换算…';
   try{
-    var draft=SharedBirthProfiles.consumeDraft(sessionStorage);
-    if(!draft||currentBazi||activeBaziRecordId)return;
+    await AssetLoader.load('lunar');
+    if(request!==baziBirthRequest)return false;
+    showBaziRecordStatus('',false);
+    return true;
+  }catch(error){
+    if(request===baziBirthRequest){
+      showBaziRecordStatus('农历换算暂不可用，请重试。',true);
+      preview.textContent='农历换算暂不可用，请重试。';
+    }
+    return false;
+  }
+}
+async function consumeZiweiBirthDraft(){
+  if(typeof SharedBirthProfiles==='undefined'||currentBazi||activeBaziRecordId)return;
+  var retry=document.getElementById('baziDraftRetry'),draft;
+  try{
+    draft=SharedBirthProfiles.peekDraft(sessionStorage);
+    if(!draft)return;
+    if(draft.calendarType==='lunar'&&!window.iztro?.astro&&window.AssetLoader){
+      retry.hidden=false;
+      if(!await prepareBaziLunar())return;
+      if(SharedBirthProfiles.peekDraft(sessionStorage)?.raw!==draft.raw)return;
+    }
     var solar=draft.calendarType==='lunar'?BirthDateInput.solarFromLunar(draft.sourceDate):draft.sourceDate;
+    if(!SharedBirthProfiles.consumeDraft(sessionStorage))return;
+    retry.hidden=true;
     fillBaziFormFromData({person:draft.person,gender:draft.gender==='female'?'女':'男',time:{
       input:solar,calendarType:draft.calendarType,sourceDate:draft.sourceDate,timeUnknown:true,enabled:false
     }});
     baziBirthDraftFromZiwei=true;
-  }catch(error){resetBaziFormToNow()}
+  }catch(error){retry.hidden=!draft;document.getElementById('solarPreview').textContent='无法带入紫微出生资料，请核对后重试。'}
 }
 function loadZiweiBirthProfile(sourceId){
   var profile=SharedBirthProfiles.incoming(localStorage,'bazi').find(function(item){return item.sourceId===sourceId});
-  if(!profile||!confirmLeaveBazi())return;
+  if(!profile)return;
+  var needsLunar=profile.calendarType==='lunar';
+  if(!baziChartReady(needsLunar))return waitForBaziChart(needsLunar,function(){return loadZiweiBirthProfile(sourceId)});
+  if(!confirmLeaveBazi())return;
   if((editingActiveRecord||(!currentBazi&&baziFormDirty))&&!confirm('放弃正在修改的出生资料，带入另一份人物资料？'))return;
   clearBaziChart();
   fillBaziFormFromData({person:profile.person,gender:profile.gender==='female'?'女':'男',time:{
@@ -1701,21 +1817,30 @@ function loadZiweiBirthProfile(sourceId){
     enabled:profile.timeBasis==='trueSolar',daylightSaving:profile.useDaylightSaving,location:profile.location,timeUnknown:profile.timeUnknown,
   }});
   baziBirthOrigin={sourceModule:"ziwei",sourceId:profile.sourceId};
-  buildBazi();
+  return buildBazi();
 }
 function updateBaziSaveButton(){
   var button=document.getElementById('btnSaveChart');
   if(button){button.hidden=!!activeBaziRecordId&&!baziRecordSaveFailed;button.textContent=baziRecordSaveFailed?'重试保存':'保存命盘'}
 }
 function showBaziHome(name){
+  cancelBaziChartAction();
+  baziLocationRequest++;
   document.querySelectorAll('[data-home-view]').forEach(function(btn){var selected=btn.getAttribute('data-home-view')===name;btn.classList.toggle('active',selected);btn.ariaPressed=String(selected)});
   document.querySelectorAll('[data-home-panel]').forEach(function(panel){panel.classList.toggle('active',panel.getAttribute('data-home-panel')===name)});
   var result=document.getElementById('resultArea');
   if(result)result.hidden=true;
   if(name==='form')document.getElementById('entryPanel').open=true;
-  if(name==='history')renderHistory();
+  if(name==='history'){
+    renderHistory();
+    if(!window.RecordAlphaIndex)window.AssetLoader?.load('records').then(function(){
+      if(document.querySelector('[data-home-panel="history"]')?.classList.contains('active'))renderHistory();
+    }).catch(function(){});
+  }
 }
 function showBaziResult(){
+  cancelBaziChartAction();
+  baziLocationRequest++;
   document.querySelectorAll('[data-home-view]').forEach(function(btn){btn.classList.remove('active');btn.ariaPressed='false'});
   document.querySelectorAll('[data-home-panel]').forEach(function(panel){panel.classList.remove('active')});
   var result=document.getElementById('resultArea');
@@ -4404,13 +4529,22 @@ function buildAiPrompt(question){
     '请回答当前问题，可以结合此前对话，但不要被固定格式束缚。';
 }
 function buildBaziReport(){
-  if(!currentBazi)buildBazi();
+  if(!currentBazi){
+    var result=buildBazi();
+    if(result?.then)return result.then(function(ok){return ok?buildBaziReport():''});
+    if(!result)return '';
+  }
   var d=refreshPatternAnalysis(currentBazi),v=caseDisplayView(d),technical=(document.body&&document.body.getAttribute('data-display-mode'))==='professional',key=technical?'professional':'standard';
   var ctx=getSelectedLuckContext(d),outlook=getSelectedLuckOutlook(d,ctx),y=outlook.years[ctx.yearIndex],luck=ctx.luck;
   return ['出生组合分析报告',...(birthTimeUnknown(d.time)?[BAZI_UNKNOWN_TIME_NOTE]:[]),'命主：'+(d.person||'未命名')+'；'+d.gender,'输入时间：'+formatBirthInput(d.time),'采用时间：'+formatTime(d.time.used),'时间校对：'+(d.time.enabled?formatSolarCorrection(d.time):'按输入时间')+(d.time.daylightSaving?'；夏令时已减去1小时':''),'出生地点：'+birthLocationText(d.time.location,' '),'出生组合：'+Object.values(d.pillars).join(' '),v.headline[key],...v.support.map(function(x){return x[key]}),...v.limits.map(function(x){return x[key]}),usefulSummaryText(d,true,!technical),...['primary','secondary','avoid','other'].flatMap(function(role){var view=usefulDecisionView(d),values={primary:view.primary,secondary:view.secondary,avoid:view.avoid,other:view.routeDependent}[role];return values.map(function(e){return usefulDisplayReason(d,e,role,technical)})}),...aiPlain(publicUsefulReferenceRows(d)(technical),technical).filter(function(line){return /^(通关参考|生财参考) · /.test(line)}),(technical?'大运起运：':'阶段起点：')+luck.direction+'，约'+luck.startAge+'岁起运',(technical?'大运表：':'阶段表：')+luck.rows.map(function(r){return r.from+'-'+r.to+'岁 '+r.gz}).join('；'),'选中阶段：'+ctx.luckRow.gz+'；选中年度：'+ctx.flowYear.year+' '+ctx.flowYear.gz,outlookContextText(technical?'年度综合':ctx.flowYear.year+'年运势',y.annual,technical),outlookContextText(technical?'本运对原局':'这十年运势',outlook.natal,technical),outlookContextText(technical?'较上一运':'这十年比上一个十年',outlook.previous,technical),outlookContextText(technical?'年度增量':'这一年比这十年平常',y.increment,technical),'这是所选传统框架的结构解释，不承诺现实结果。','AI记录',renderAiHistory()].join('\n');
 }
 function exportBaziReport(){
   var text=buildBaziReport();
+  if(text?.then)return text.then(downloadBaziReport);
+  return downloadBaziReport(text);
+}
+function downloadBaziReport(text){
+  if(!text||!currentBazi)return;
   var blob=new Blob([text],{type:'text/plain;charset=utf-8'});
   var a=document.createElement('a');
   a.href=URL.createObjectURL(blob);
@@ -4428,7 +4562,10 @@ function getApiKey(){
 }
 async function analyzeBazi(sourceId){
   if(baziAiPendingRequest)return;
-  if(!currentBazi&&buildBazi()===false)return;
+  if(!currentBazi){
+    var result=buildBazi();
+    if(!result||(result.then&&!await result)||!currentBazi)return;
+  }
   currentBazi=refreshPatternAnalysis(currentBazi);
   sourceId=sourceId||'aiQuestion';
   var input=document.getElementById(sourceId)||document.getElementById('aiQuestion');
@@ -4955,6 +5092,8 @@ function deleteBaziRecord(id){
 function loadBaziRecord(id){
   var item=getBaziRecords().find(function(x){return x.id===id});
   if(!item)return;
+  var needsLunar=item.bazi?.time?.calendarType==='lunar';
+  if(!baziChartReady(needsLunar))return waitForBaziChart(needsLunar,function(){return loadBaziRecord(id)});
   if(!confirmLeaveBazi())return;
   baziAiRequestSeq++;
   clearBaziAiPending();
@@ -4969,6 +5108,7 @@ function loadBaziRecord(id){
   baziFollowEditingBirth=false;baziFollowEditedChart=null;
   renderBazi(currentBazi);
   showBaziResult();
+  window.AssetLoader?.load('baziGlossary').catch(function(){});
 }
 function exportBaziRecords(){
   var raw=localStorage.getItem(BAZI_RECORDS)||'[]',records;
@@ -5013,7 +5153,7 @@ function recordPersonFromTitle(item){
 }
 setupBaziRecordMigration();
 document.getElementById('trueSolarHelp').innerHTML=helpPopover('true-solar','真太阳时说明','真太阳时怎么换算？','<p>同一时刻，北京、成都和乌鲁木齐的太阳位置并不一样。真太阳时按出生地的经度和当天太阳的快慢换算。不确定出生地时，可以用北京时间排盘。</p>');
-document.getElementById('daylightSavingHelp').innerHTML=helpPopover('daylight-saving','夏令时适用时间说明','哪些出生时间需要校正夏令时？',BirthTime.helpHtml);
+if(typeof BirthTime!=='undefined')document.getElementById('daylightSavingHelp').innerHTML=helpPopover('daylight-saving','夏令时适用时间说明','哪些出生时间需要校正夏令时？',BirthTime.helpHtml);
 </script>
 </body>
 </html>

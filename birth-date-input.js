@@ -25,14 +25,18 @@
     const year = el('birthYear'), month = el('birthMonth'), day = el('birthDay');
     const hour = el('birthHour'), minute = el('birthMinute'), leap = el('birthLeap');
     const radios = Array.from(document.querySelectorAll('input[name="calendarType"]'));
-    let calendarType = 'solar';
+    let calendarType = 'solar', calendarRequest = 0;
     function options(select, count, first, label) {
       select.innerHTML = '';
       for (let n = first; n < first + count; n++) select.add(new Option(label(n), n));
     }
-    options(month, 12, 1, n => n + '月');
-    options(hour, 24, 0, n => pad(n) + '时');
-    options(minute, 60, 0, n => pad(n) + '分');
+    for (const [select, count, first, label] of [
+      [month, 12, 1, n => n + '月'], [hour, 24, 0, n => pad(n) + '时'], [minute, 60, 0, n => pad(n) + '分'],
+    ]) {
+      const selected = select.value;
+      options(select, count, first, label);
+      if (selected !== '') select.value = selected;
+    }
     function sourceDate() {
       return { year: Number(year.value), month: Number(month.value), day: Number(day.value), isLeap: calendarType === 'lunar' && leap.checked };
     }
@@ -66,6 +70,7 @@
       Array.from(month.options).forEach((option, i) => { option.textContent = calendarType === 'lunar' ? ['正月','二月','三月','四月','五月','六月','七月','八月','九月','十月','冬月','腊月'][i] : (i + 1) + '月'; });
     }
     function setDate(type, date, clock) {
+      calendarRequest++;
       calendarType = type === 'lunar' ? 'lunar' : 'solar';
       el('birthDateError').textContent = '';
       radios.forEach(r => { r.checked = r.value === calendarType; });
@@ -77,9 +82,20 @@
       updateDays(date.day);
       if (clock) { hour.value = clock.hour; minute.value = clock.minute; }
     }
-    function switchCalendar(event) {
-      const target = event.target.value;
+    async function switchCalendar(event) {
+      const target = event.target.value, request = ++calendarRequest;
       if (target === calendarType) return;
+      const errorBox = el('birthDateError');
+      if (!root.iztro?.astro && root.AssetLoader) {
+        radios.forEach(r => { r.checked = r.value === calendarType; });
+        errorBox.textContent = '正在准备农历换算…';
+        try { await root.AssetLoader.load('lunar'); }
+        catch (_) {
+          if (request === calendarRequest) errorBox.textContent = '农历换算暂不可用，请重试，或继续使用公历。';
+          return;
+        }
+        if (request !== calendarRequest) return;
+      }
       try {
         const solar = solarDate();
         const date = target === 'lunar' ? lunarFromSolar(solar) : solar;
@@ -87,17 +103,29 @@
         onChange();
       } catch (error) {
         radios.forEach(r => { r.checked = r.value === calendarType; });
-        el('birthDateError').textContent = error.message;
+        errorBox.textContent = error.message;
       }
     }
-    radios.forEach(r => r.addEventListener('change', switchCalendar));
+    radios.forEach(r => {
+      if (r.value === 'lunar') root.AssetLoader?.intent(r, 'lunar');
+      r.addEventListener('click', () => {
+        if (r.value === calendarType) {
+          calendarRequest++;
+          el('birthDateError').textContent = '';
+        }
+      });
+      r.addEventListener('change', switchCalendar);
+    });
     [year, month, day, hour, minute, leap].forEach(input => input.addEventListener('input', () => {
+      calendarRequest++;
       el('birthDateError').textContent = '';
       if (input === year || input === month || input === leap) updateDays();
       onChange();
     }));
+    if (year.value) updateDays();
     return {
       setDate, updateDays, sourceDate, solarDate,
+      cancelPending() { calendarRequest++; el("birthDateError").textContent = ""; },
       get calendarType() { return calendarType; },
       clock() { return { hour: Number(hour.value), minute: Number(minute.value) }; },
       inputTime() { return { ...solarDate(), ...this.clock() }; },

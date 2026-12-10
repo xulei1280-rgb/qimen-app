@@ -8,10 +8,10 @@ const root = path.resolve(__dirname, '..');
 const core = {
   qimen: ['check-qimen-page.js'],
   bazi: ['check-bazi-page.js', 'check-bazi-glossary.js', 'check-bazi-shensha.cjs'],
-  liuyao: ['check-liuyao-page.js'],
+  liuyao: ['check-liuyao-page.js','check-solar-pillars.js'],
   ziwei: ['check-ziwei-page.js'],
   daily: ['check-daily-page.js'],
-  shared: ['check-baselines.js', 'check-birth-time.js', 'check-deepseek-client.js', 'check-module-nav.cjs'],
+  shared: ['check-baselines.js', 'check-birth-time.js', 'check-deepseek-client.js', 'check-module-nav.cjs','check-dist-sync.js'],
 };
 const browser = {
   qimen: ['check-stage5-edge.cjs'],

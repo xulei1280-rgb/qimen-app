@@ -14,8 +14,8 @@ assert(html.includes('handleQimenAiKeydown(event)') && html.includes('handleQime
 assert(html.includes('function autoGrowQimenAiTextarea') && html.includes('max=164') && html.includes('function resetQimenAiTextarea'), 'Qimen question fields should auto-grow and reset after sending');
 assert(html.includes('function showQimenAiPending') && html.includes('id="qimenAiPending"') && html.includes('AI 正在分析 · 已用 '), 'Qimen AI should show an elapsed analysis status');
 assert(/async function analyzeWithAI\(\)[\s\S]*?showQimenAiPending\(aiRequestId\)[\s\S]*?clearQimenAiPending\(aiRequestId\)/.test(html), 'Qimen AI pending status should start and stop with each request');
-assert(html.includes('src="deepseek-client.js?v=20261209.2"') && html.includes('DeepSeekClient.requestFinal({apiKey:apiKey,messages:messages,maxTokens:16384'), 'Qimen AI should use the shared DeepSeek final-answer fallback');
-assert(html.includes('src="bazi-engine.js?v=luck-20261128.19"') && html.includes('id="qimenBaziRecord"') && html.includes('function createQimenBaziProfile'), 'Qimen should support selecting or creating a linked Bazi profile');
+assert(html.includes('src="assets/dist/shared-boot.bundle.js?v=20261210.2"') && html.includes('DeepSeekClient.requestFinal({apiKey:apiKey,messages:messages,maxTokens:16384'), 'Qimen AI should use the shared DeepSeek final-answer fallback');
+assert(!html.includes('src="bazi-engine.js') && html.includes("AssetLoader.load('qimenBazi')") && html.includes('id="qimenBaziRecord"') && html.includes('function createQimenBaziProfile'), 'Qimen linked Bazi should load on demand');
 assert(html.includes('BAZI_RECORDS_STORAGE') && html.includes('BaziEngine.createBaziProfile') && html.includes('清除关联'), 'new Qimen Bazi profiles should reuse the Bazi record store and allow clearing');
 assert(html.includes('plateData.linkedBazi=cloneQimenBazi(qimenLinkedBazi)') && html.includes('qimenLinkedBazi=cloneQimenBazi(plateData.linkedBazi)'), 'Qimen plate creation and history loading should retain a frozen Bazi snapshot');
 assert(html.includes('奇门是当前问题、决策与短期应期的主依据') && html.includes('八字只能补充长期趋势、所处阶段与个人倾向'), 'Qimen AI prompt should keep Qimen primary and Bazi supplemental');
@@ -26,7 +26,10 @@ assert(/id="longitude" value=""/.test(html) && !html.includes('103.99505'), 'lon
 assert(/id="qimenSolarFields"[^>]*hidden/.test(html), 'location controls start collapsed');
 assert(html.includes('onclick="requestQimenCast(false)"') && html.includes('onclick="requestQimenCast(true)"'), 'both buttons must preflight before the cast wrapper');
 assert(/<button type="button" class="cal-tab active" id="tabSolar" aria-pressed="true"/.test(html) && /<button type="button" class="cal-tab" id="tabLunar" aria-pressed="false"/.test(html), 'calendar controls are native pressable buttons');
-assert(/<script src="vendor\/iztro\/2\.5\.8\/iztro\.min\.js"><\/script>\s*<script src="birth-date-input\.js\?v=20261122\.1"><\/script>\s*<script>/.test(html), 'lunar dependencies load synchronously before page initialization');
+assert(!html.includes('<script src="vendor/iztro/') && html.includes("AssetLoader.load('lunar')"), "Qimen lunar library loads on demand");
+assert(/<script src="qimen\.js"><\/script>/.test(html) && !html.includes('src="qimen.js?'), "Qimen should reuse the bare engine URL");
+assert(html.includes('class="pm-eyebrow"') && html.includes('id="qimenBaziRecord"') && html.includes('不关联八字（纯奇门）</option>'), "Qimen first-paint heading and record placeholder");
+assert(html.includes('src="solar-pillars.js?v=20261210.2"') && html.includes('finally{delete window.BaziEngine}'), 'ordinary casts use the lightweight calendar with no persistent global shim');
 const a = require('node:assert/strict');
 const vm = require('node:vm');
 const birthLink = require('../qimen-birth-link.js');

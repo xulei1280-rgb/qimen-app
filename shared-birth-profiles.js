@@ -177,7 +177,11 @@
   function recentLocation(storage, places) {
     try {
       const value = JSON.parse(storage.getItem(recentKey));
-      return value && places.find(place => place.name === value.name && place.lng === value.lng) || null;
+      if (Array.isArray(places)) return value && places.find(place => place.name === value.name && place.lng === value.lng) || null;
+      if (typeof value?.name !== 'string' || !value.name.trim() ||
+          typeof value.lng !== 'number' || !Number.isFinite(value.lng) || Math.abs(value.lng) > 180 ||
+          (value.lat != null && (typeof value.lat !== 'number' || !Number.isFinite(value.lat) || Math.abs(value.lat) > 90))) return null;
+      return { name: value.name, lng: value.lng, lat: value.lat ?? null };
     } catch (_) { return null; }
   }
   function rememberLocation(storage, place) {
@@ -192,22 +196,22 @@
     if (!payload.gender || !sourceDate) return false;
     try { storage.setItem(draftKey, JSON.stringify(payload)); return true; } catch (_) { return false; }
   }
-  function consumeDraft(storage, now = Date.now()) {
+  function consumeDraft(storage, now = Date.now(), peek = false) {
     try {
       const raw = storage.getItem(draftKey);
       if (!raw) return null;
-      storage.removeItem(draftKey);
+      if (!peek) storage.removeItem(draftKey);
       const payload = JSON.parse(raw);
       if (!payload || payload.version !== 1 || payload.source !== 'ziwei' || payload.timeUnknown !== true ||
           !Number.isFinite(payload.expiresAt) || payload.expiresAt <= now || payload.expiresAt > now + ttl ||
           !['solar', 'lunar'].includes(payload.calendarType) || !sex(payload.gender)) return null;
       const sourceDate = date(payload.sourceDate, payload.calendarType === 'lunar');
-      return sourceDate && { ...payload, person: string(payload.person).slice(0, 40), sourceDate };
+      return sourceDate && { ...payload, person: string(payload.person).slice(0, 40), sourceDate, ...(peek ? { raw } : {}) };
     } catch (_) { return null; }
   }
 
   const api = { read, incoming, people, project, fingerprint, personName, civilText, location, validatedOrigin,
-    recentLocation, rememberLocation, storeDraft, consumeDraft };
+    recentLocation, rememberLocation, storeDraft, consumeDraft, peekDraft: storage => consumeDraft(storage, Date.now(), true) };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.SharedBirthProfiles = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

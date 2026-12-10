@@ -5,10 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>紫微斗数 · 本地原型</title>
-  <link rel="preload" as="style" href="premium-base.css?v=20261209.1">
-  <link rel="preload" as="style" href="ziwei-premium.css?v=20261209.3">
-  <link rel="preload" as="style" href="birth-date-input.css?v=20261122.2">
-  <link rel="preload" as="style" href="module-nav.css?v=20261207.1">
+  <link rel="preload" as="style" href="assets/dist/ziwei.bundle.css?v=20261210.2">
+
   <script>
     (() => {
       const read = (key, allowed, fallback) => {
@@ -132,7 +130,6 @@
       outline: 2px solid var(--gold-pale);
       outline-offset: 3px;
     }
-
 
     .site-header {
       position: relative;
@@ -1096,12 +1093,8 @@
       *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
     }
   </style>
-  <link rel="stylesheet" href="premium-base.css?v=20261209.1">
-  <link rel="stylesheet" href="record-alpha-index.css?v=20261207.2">
-  <link rel="stylesheet" href="ziwei-premium.css?v=20261209.3">
-  <link rel="stylesheet" href="birth-date-input.css?v=20261122.2">
-  <link rel="stylesheet" href="module-nav.css?v=20261207.1">
-  <script src="module-nav.js?v=20261207.1" defer></script>
+  <link rel="stylesheet" href="assets/dist/ziwei.bundle.css?v=20261210.2">
+
 </head>
 <body class="zw">
   <main id="main" class="zw-page">
@@ -1411,16 +1404,11 @@
     </div>
   </dialog>
 
-  <script src="vendor/iztro/2.5.8/iztro.min.js"></script>
-  <script src="birth-date-input.js?v=20261122.1"></script>
-  <script src="birth-time.js?v=20261107.1"></script>
+  <script src="assets/dist/shared-boot.bundle.js?v=20261210.2"></script>
+<script src="vendor/iztro/2.5.8/iztro.min.js"></script>
   <script src="ziwei-engine.js?v=20261107.1"></script>
-  <script src="deepseek-client.js?v=20261209.2"></script>
-  <script src="china-locations.js?v=20261122.1"></script>
-  <script src="shared-birth-profiles.js?v=20261209.1"></script>
-  <script src="record-alpha-index.js?v=20261207.1"></script>
-  <script src="ziwei-page.js?v=20261209.2"></script>
-  <script src="premium-base.js?v=20261101.2"></script>
+  <script src="ziwei-page.js?v=20261210.1"></script>
+  <script src="assets/dist/shared-ui.bundle.js?v=20261210.2"></script>
   <script src="ziwei-premium.js?v=20261207.1"></script>
   <script src="ziwei-glossary.js?v=20261209.1"></script>
 </body>

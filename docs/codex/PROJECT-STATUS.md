@@ -16,7 +16,7 @@ Use a dedicated module worktree when work must happen in parallel.
 
 - Shared branch: `main`
 - 自用版八字年度引擎当前为 `luck-outlook-20261128.19`，轨 2 已收官。
-- 自用版八字双图资源版本为 `20261206.1`。第五至第八阶段精修已完成，覆盖五模块顶栏、八字与紫微记录互通去重、奇门公农历起盘、日运精修、全站手机端体验优化、DeepSeek 4.1 Flash 模型统一与界面隐藏模型名、六爻 AI 盘面校验根治与在卦论卦，以及六爻／紫微／日运 AI 交互与实时计时对齐；测试已统一收口到 `tests/`（入口 `node tests/run.js <module> [--browser]`）；打赏版仍为 `2401191`。
+- 自用版八字双图资源版本为 `20261206.1`。第五至第九阶段已完成，覆盖五模块顶栏、八字与紫微记录互通去重、奇门公农历起盘、日运精修、全站手机端体验优化、DeepSeek 4.1 Flash 模型统一与界面隐藏模型名、六爻 AI 盘面校验根治与在卦论卦、AI 交互与实时计时统一、五页全站防闪旧页（Pre-JS 零跳变）及无长效缓存首屏提速与小文件合并打包（`assets/dist/*?v=20261210.2`、`solar-pillars.js`、`asset-loader.js`）；测试已统一收口到 `tests/`（入口 `node tests/run.js <module> [--browser]`）；打赏版仍为 `2401191`。
 - 2026-11-07 基线确认：后续从 I 盘最新 `main` 开始。确认时为 `8753c85`，包含新格局喜用引擎和夏令时校正；此提交号是记录点，不锁定后续基线。
 - 本地已清理旧格局喜用备份及已合入的历史分支；有独有提交或未提交改动的旧分支仅保留资料，不作开发基线。下方历史交接提到的备份或分支不代表仍在原位置。
 - Project pages: Qimen homepage `index.html`; Bazi page `bazi.html`; Liuyao page `liuyao.html`; Ziwei page `ziwei.html`
@@ -27,6 +27,16 @@ Use a dedicated module worktree when work must happen in parallel.
 - Module rules: `AGENTS.md` and `docs/codex/modules/`
 
 ## Active Handoff
+
+### 第九阶段（9A + 9B）· 全站五页防闪旧页 + 无长效缓存首屏提速与小文件打包 — 2026-12-10
+
+- 自用版完成第九阶段 9A + 9B 合并交付（资源版本 `20261210.2`，**零 Service Worker / 零手机长效缓存**，五大核心算理引擎 `bazi-engine.js`、`qimen.js`、`ziwei-engine.js`、`liuyao-engine.js`、`daily-engine.js` 逐字节冻结且不复制进 `assets/dist/`）：
+  - **其余四页 Pre-JS 防闪与跨页地址统一（9A）**：`daily.html` 轻量启动提示脚本在首绘前隐藏老用户 `#profileCreator` 并由 IndexedDB／同步／忽略名单兜底纠偏；`bazi.html`、`index.html`、`liuyao.html` 补齐首屏 CSS `preload`、预置 `.pm-eyebrow`、`#bzDictBtn`（复用去重并预置 `177 条`）、铜钱字面与当下时钟占位，加载前后偏移归零；`index.html` 的 `qimen.js` 统一回裸 URL，兼容其余页面与日运后台 Worker。
+  - **四档优先级按需加载与砍除多余八字大件（9A + 9B）**：新增 `asset-loader.js`（单 URL 共享在途 Promise、依赖串行链、空闲预热、意图抢跑、代次防陈旧回写与失败清理重试），移出首屏阻断的 `china-locations.js`（`recentLocation` 启动轻量校验、点选时核表）、`vendor/iztro/2.5.8/iztro.min.js`（紫微保留同步顺序）、`record-alpha-index.js`；新增 `solar-pillars.js` 让六爻彻底甩掉 749 KB 八字大件（1900–2100 全部 2,412 节气边界 + 29,140 分钟样本与冻结 `BaziEngine.buildPillars` 逐字段一致）；奇门纯起盘与纯奇门 AI 彻底零加载 758 KB 八字关联栈，仅展开/选档/建档/重开含关联历史时抢跑；八字移出首屏阻断的引擎、双图与词典（`baziGlossary` 串行先等 `baziEngine`），首屏秒出表单后后台串行预热。
+  - **零依赖合并零碎小文件与六爻宽屏裁边（9B）**：新增 `scripts/build-dist.cjs`（仅 Node 标准库，JS 以 `\n;\n` 拼接、严禁正则剥注释，CSS 仅改写 `fonts/` 为 `../../fonts/`），生成并经 `.gitignore` 精确纳管 8 个可重建产物（`assets/dist/{qimen,bazi,liuyao-post,ziwei,daily}.bundle.css` + `{shared-boot,shared-ui,liuyao-boot}.bundle.js`），原可读源码全部保留；`liuyao-premium.css` 补 `body{overflow-x:clip}` 与 `.pm-hero-ring{left:-20px;right:-20px}` 根治 1280px 右侧 6px 浅色竖缝。
+  - **冷加载实测减重（基线 `6ce4c8c` → 9A+9B）**：奇门 18 req / 643K gz → **8 req / 206K gz（−68%）**；八字 23 req / 862K gz → **7 req / 294K gz（−66%）**；六爻 18 req / 512K gz → **10 req / 267K gz（−48%）**；紫微 20 req / 524K gz → **10 req / 396K gz（−24%）**；日运 18 req / 662K gz → **10 req / 433K gz（−35%，老用户 0 冷资源请求）**。
+- 验收与独立终审：Codex 分两批实施并完成两处定点补修（白板 `c7e72f`：`cf5508`、`c0a3cd`、`c9ba43`，截图归档 `I:\codex-temp\qimen-stage9a-perf-fouc\` 与 `I:\codex-temp\qimen-stage9b-perf-bundle\`）；Antigravity 独立跑通全部 19/19 检查（含 `check-solar-pillars.js`、`check-dist-sync.js`、`check-location-search.js`、`check-stage5-edge.cjs` 43/43 Edge 断言、`check-daily-edge.cjs`、五页字体 200 与 0 跳过，未跑 3,300 年全扫）及 16/16 实图视觉复查（`liuyao-postjs-1280.png` 严格 `1280×1011`、右侧竖缝归零），签收卡 `c37c73`，复用已过验收集提交推送 `origin/main`。
+- 下一步：手机实机刷新核验五页开屏速度、零闪屏与按需交互；后续按用户节奏推进自用版向打赏版（`I:\奇门打赏版@2401191`）同步，以及远期国内近海静态线路迁移。
 
 ### 第八阶段续修 · 紫微首屏防闪旧页定点修复 — 2026-12-10
 
