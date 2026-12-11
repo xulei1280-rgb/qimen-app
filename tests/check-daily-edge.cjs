@@ -128,10 +128,23 @@ async function seedProfiles(page) {
 async function todayAndJournal(page, width, original) {
   const fortune = page.locator('#fortuneTitle'), diary = page.locator('#diaryTitle'), evidence = page.locator('#dailyEvidence');
   await fortune.waitFor();
-  assert.match(await fortune.textContent(), /^[\s\S]{18,32}$/u);
+  assert.match(await fortune.textContent(), /^[\s\S]{12,24}$/u);
+  for(const selector of ['#dailyEvidence','#snapshotState','#flowDayGz','#layerStrip','#todayFocus','.ai-model']){
+    assert.equal(await page.locator(selector).isVisible(),false,selector);
+  }
+  const ax=await page.locator('#todayView').ariaSnapshot();
+  assert.match(ax,/顺手可做[\s\S]*多留个心/);
+  assert.doesNotMatch(ax,/查看今日命理依据|主看 ·|日记版本|命理采用|ZP-|十神|按新版重新解读/);
+  assert.doesNotMatch(await page.locator('.daily-intro').innerText(),/原局/);
+  await page.locator('#aiHistory .stale').evaluate(item=>item.open=true);
+  await page.locator('#eventText').fill('未提交的日记草稿');
+  const savedBefore=await page.evaluate(()=>JSON.stringify([activeDay.snapshot,activeDay.initialSnapshot]));
   assert.equal(await evidence.getAttribute('open'), null);
   await page.locator('[data-daily-mode="pro"]').click();
   assert.equal(await evidence.getAttribute('open'), '');
+  assert.equal(await page.locator('#aiHistory .stale').getAttribute('open'), '');
+  assert.equal(await page.locator('#eventText').inputValue(),'未提交的日记草稿');
+  assert.equal(await page.evaluate(()=>JSON.stringify([activeDay.snapshot,activeDay.initialSnapshot])),savedBefore);
   await page.reload();
   await page.waitForFunction(() => activeDay?.snapshot?.recomputedAt);
   assert.equal(await evidence.getAttribute('open'), '');
@@ -145,10 +158,10 @@ async function todayAndJournal(page, width, original) {
   await screenshot(page, 'daily-'+width+'-professional');
   await page.locator('[data-daily-mode="plain"]').click();
   assert.equal(await evidence.getAttribute('open'), null);
-  const positions = await Promise.all([fortune, diary, evidence].map(node=>node.boundingBox()));
+  const positions = await Promise.all([fortune, diary].map(node=>node.boundingBox()));
   if (width < 800) {
-    assert(positions[0].y < positions[1].y && positions[1].y < positions[2].y, 'mobile must show diary before evidence');
-    await page.locator('#layerStrip button').last().focus();
+    assert(positions[0].y < positions[1].y, 'mobile must show summary before diary');
+    await page.locator('.date-rail .today-button').focus();
     await page.keyboard.press('Tab');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'eventTime');
     // Native segmented time fields may take more than one Tab.
@@ -164,6 +177,7 @@ async function todayAndJournal(page, width, original) {
     assert(positions[0].x < positions[1].x && Math.abs(positions[0].y - positions[1].y) < 90, 'desktop diary is beside summary');
   }
   assert.equal(await page.locator('#bzTermPop').count(), 0);
+  await page.locator('[data-daily-mode="pro"]').click();
   const term = page.locator('#layerStrip .daily-term').first();
   const navBefore=await page.locator('.appbar').boundingBox();
   await term.press('Space');
@@ -180,6 +194,10 @@ async function todayAndJournal(page, width, original) {
   await page.locator('#eventSubmit').click();
   await page.locator('#eventList').getByText('夜间新记').waitFor();
   assert.match(await page.locator('#eventList').textContent(), /2026-12-08.+23点换日/);
+  await page.locator('[data-daily-mode="plain"]').click();
+  assert.match(await page.locator('#eventList').innerText(),/23点后按次日计（归入 2026-12-08）/);
+  assert.doesNotMatch(await page.locator('#eventList').innerText(),/命理采用/);
+  assert.doesNotMatch(await page.locator('#appStatus').innerText(),/事前日运/);
   assert.equal(await page.evaluate(() => activeDay.entries.at(-1).valence), '坏事');
   await page.locator('#journalCalendar button .daily-feeling-dot').first().waitFor();
   assert.equal(await page.locator('#journalCalendar button .daily-feeling-dot').count(), 2);
@@ -198,6 +216,7 @@ async function todayAndJournal(page, width, original) {
   await page.locator('#journalCalendar button').click();
   await page.waitForFunction(() => document.activeElement.id==='activeDate');
   await assertFits(page, 'today viewport overflow');
+  await page.locator('#activeDate').evaluate(control=>control.blur());
   await screenshot(page, 'daily-'+width+'-plain');
 }
 
@@ -230,7 +249,72 @@ async function timelinePreview(page,width) {
   await assertFits(page,'populated timeline viewport overflow');
   await screenshot(page, 'daily-'+width+'-timeline');
   if(width<800)await timelineScrollAnchor(page,width);
+  if(width===1440)await timelineModePreservation(page,width);
   await page.locator('#todayTab').click();
+}
+
+async function timelineModePreservation(page,width){
+  const tree=page.locator('#timelineTree');
+  const ready=()=>page.waitForFunction(()=>document.querySelector('#timelineTree').getAttribute('aria-busy')==='false');
+  await tree.locator(':scope > .timeline-node > .timeline-toggle').nth(2).click();
+  await ready();
+  await tree.locator('.timeline-node.month > button').nth(2).click();
+  await ready();
+  const day=tree.locator('.timeline-day-button').nth(3);
+  await day.click();
+  await ready();
+  const key=await day.getAttribute('data-timeline-focus');
+  const button=tree.locator(`[data-timeline-focus="${key}"]`);
+  const openKeys=()=>tree.locator('[data-timeline-focus][aria-expanded="true"]').evaluateAll(nodes=>nodes.map(node=>node.dataset.timelineFocus));
+  const before=await openKeys(),workers=await page.evaluate(()=>decadeWorkers);
+  assert.equal(before.length,3);
+  await tree.locator('.timeline-day-detail').getByRole('heading',{name:'当日提示'}).waitFor();
+  const [plainMarkup,proMarkup,fallback]=await page.evaluate(()=>{
+    const raw='旧编号 ZP-HC-04 正财',node={date:'2026-12-07',periodKey:'day:2026-12-07',topEvidence:[raw]};
+    const day={entries:[{time:'12:00',valence:'普通',category:'其他',text:'我的记录：'+raw}]};
+    return [
+      renderDayDetail(node,day,DailyPlain.describe()),
+      renderDayDetail(node,day,null),
+      renderDayDetail({date:node.date,periodKey:node.periodKey},null,null),
+    ];
+  });
+  assert(plainMarkup.includes('我的记录：旧编号 ZP-HC-04 正财'),'diary text is untouched in plain mode');
+  assert.match(proMarkup,/<p>旧编号\s*正财<\/p>/);
+  assert.match(fallback,/未见突出触发/);
+  await assertFits(page,'expanded plain timeline overflow');
+  if(width===1440){
+    const layout=await button.evaluate(el=>{
+      const card=el.closest('.timeline-day'),row=card.parentElement;
+      const neighbor=row.querySelector('.timeline-day:not(:has(> .timeline-day-detail))');
+      const collapsed=neighbor.getBoundingClientRect(),toggle=neighbor.querySelector('button').getBoundingClientRect();
+      const expanded=card.getBoundingClientRect(),style=getComputedStyle(row);
+      return {span:getComputedStyle(card).gridColumn,expanded:expanded.width,collapsed:collapsed.width,
+        gap:parseFloat(style.columnGap),emptyHeight:collapsed.height-toggle.height};
+    });
+    assert.equal(layout.span,'1 / -1');
+    assert(Math.abs(layout.expanded-(2*layout.collapsed+layout.gap))<=1&&layout.emptyHeight<=3,JSON.stringify(layout));
+  }
+  if(artifactDir){
+    await button.evaluate(el=>el.scrollIntoView({block:'center'}));
+    await page.screenshot({path:path.join(artifactDir,`daily-${width}-timeline-expanded.png`),animations:'disabled'});
+  }
+  for(const mode of ['pro','plain']){
+    await button.evaluate(el=>window.scrollBy({top:el.getBoundingClientRect().top-390,behavior:'instant'}));
+    const top=await button.evaluate(el=>el.getBoundingClientRect().top);
+    const toggle=page.locator(`[data-daily-mode="${mode}"]`);
+    await toggle.evaluate(el=>el.focus({preventScroll:true}));
+    await page.keyboard.press('Space');
+    await page.waitForFunction(expected=>document.querySelector('#main').dataset.mode===expected,mode);
+    assert.deepEqual(await openKeys(),before);
+    assert(Math.abs(await button.evaluate(el=>el.getBoundingClientRect().top)-top)<=1,`timeline moved on ${mode} toggle`);
+    assert(await toggle.evaluate(el=>el===document.activeElement),'mode button retains keyboard focus');
+    assert.equal(await page.evaluate(()=>decadeWorkers),workers);
+    const reading=tree.locator('.timeline-day-detail');
+    await reading.getByRole('heading',{name:mode==='plain'?'当日提示':'事前信号'}).waitFor();
+    assert.doesNotMatch(await reading.innerText(),/ZP-|DAILY-/);
+  }
+  await tree.locator(':scope > .timeline-node > .timeline-toggle[aria-expanded="true"]').click();
+  await ready();
 }
 
 async function timeline(page, ids) {
@@ -257,6 +341,7 @@ async function timeline(page, ids) {
   await page.locator('#luckCurrent').click();
   await page.locator('#timelineTree[aria-busy=false] .timeline-node').first().waitFor();
   assert.equal(await page.locator('#timelineLuck').textContent(), current);
+  await timelineModePreservation(page,390);
   await page.locator('#timelineJournalOnly').check();
   await page.waitForFunction(() => document.querySelectorAll('#timelineTree > .timeline-node').length === 1);
   assert.match(await page.locator('#timelineTree').textContent(), /已记 2 件事/);
@@ -271,19 +356,20 @@ async function timeline(page, ids) {
   await page.waitForFunction(() => /多种可能待定/.test(document.querySelector('#timelineTree').textContent));
   assert.doesNotMatch(await page.locator('#timelineTree').textContent(), /双情景|假从|账本/);
   await page.locator('#profileSelect').selectOption(ids['新生未起运样本']);
-  await page.waitForFunction(() => document.querySelector('#timelineLuck').textContent.includes('尚未起运') &&
+  await page.waitForFunction(() => document.querySelector('#timelineLuck').textContent.includes('还没进入长期阶段') &&
       document.querySelectorAll('#timelineTree > .timeline-node').length===1);
-  assert.match(await page.locator('#timelineLuck').textContent(), /^尚未起运/);
+  assert.match(await page.locator('#timelineLuck').textContent(), /^当年还没进入长期阶段/);
   await page.locator('#luckNext').click();
   await page.waitForFunction(()=>document.querySelectorAll('#timelineTree > .timeline-node').length===10);
-  assert.match(await page.locator('#timelineLuck').textContent(), /尚未起运 · 所选大运/);
+  assert.match(await page.locator('#timelineLuck').textContent(), /还没进入长期阶段 · 所选阶段/);
   const workers = await page.evaluate(() => decadeWorkers);
   await page.locator('#profileSelect').selectOption(ids['未知时辰样本']);
-  await page.waitForFunction(() => document.querySelector('#timelineTree').textContent.includes('仅按前三柱节律参考'));
+  await page.waitForFunction(() => document.querySelector('#timelineTree').textContent.includes('未填出生时辰'));
   assert.equal(await page.evaluate(() => decadeWorkers), workers);
   assert.equal(await page.evaluate(() => activeDay.snapshot.facts.natal.length), 3);
   assert.doesNotMatch(await page.evaluate(() => JSON.stringify(activeDay.snapshot.facts)), /natalHour|原局时柱/);
-  assert.match(await page.locator('#profileIdentity').textContent(), /未知（前三柱参考）/);
+  assert.match(await page.locator('#profileIdentity').innerText(), /未填出生时辰/);
+  assert.doesNotMatch(await page.locator('#profileIdentity').innerText(), /前三柱/);
   await assertFits(page, 'timeline viewport overflow');
   await screenshot(page,'daily-390-unknown-timeline');
 }
@@ -424,19 +510,21 @@ async function startupProfiles(browser) {
     const {context,page,verify} = await setup(browser,width);
     try {
       await seedProfiles(page);
-      await page.evaluate(()=>localStorage.removeItem(ACTIVE_PROFILE_STORAGE));
+      await page.evaluate(()=>{localStorage.removeItem(ACTIVE_PROFILE_STORAGE);localStorage.setItem('daily_display_mode_v1','pro')});
       const cold = [], blocked = new Set();
       page.on('request',req=>{if(noCold.test(req.url()))cold.push(req.url())});
       await page.route(allScripts,route=>{blocked.add(route.request().url());return route.abort()});
       await page.reload();
       assert((await page.locator('script[src]').evaluateAll(nodes=>nodes.map(node=>node.src))).every(src=>blocked.has(src)));
       assert(await page.locator('#dailyStartup').isVisible());
+      assert.equal(await page.locator('#main').getAttribute('data-mode'),'pro','inline first paint holds saved mode with external JS blocked');
       assert.equal(await page.locator('#profileCreator').isVisible(),false,'returning IndexedDB-only profile must not flash the creator');
       assert.equal(await page.locator('#birthYear').inputValue(),'2026');
       if(dir)await page.screenshot({path:path.join(dir,'daily-returning-prejs-'+width+'.png'),fullPage:true,animations:'disabled'});
       await page.unroute(allScripts);
       await page.reload();
       await page.locator('#workspace').waitFor({state:'visible'});
+      assert.equal(await page.locator('#main').getAttribute('data-mode'),'pro');
       await page.locator('#dailyStartup').waitFor({state:'hidden'});
       assert.equal(await page.locator('#profileCreator').isVisible(),false);
       if(dir)await page.screenshot({path:path.join(dir,'daily-returning-postjs-'+width+'.png'),fullPage:true,animations:'disabled'});
@@ -553,9 +641,15 @@ async function dailyAiUx(page,profile){
   }
   await page.locator("#generateAiButton").click();
   await pending(page.locator("#dailyAiPending"),"today",1);
-  await finish("今天先检查安排。");
+  await page.evaluate(()=>{window.stage10Request=dailyAiRequest});
+  await page.locator('[data-daily-mode="pro"]').click();
+  await page.locator('[data-daily-mode="plain"]').click();
+  assert(await page.evaluate(()=>dailyAiRequest===window.stage10Request),'mode preserves the in-flight request and timer');
+  await finish("今天先检查安排。原局正财见冲 ZP-HC-04。");
   await page.locator("#dailyAiPending").waitFor({state:"hidden"});
   assert.match(await page.locator("#aiHistory").innerText(),/先检查安排/);
+  assert.doesNotMatch(await page.locator("#aiHistory").innerText(),/原局|正财|ZP-/);
+  assert(await page.evaluate(()=>activeDay.ai.at(-1).answer.includes('原局正财')),'plain presentation leaves the stored answer intact');
   await page.locator("#timelineTab").click();
   const year=page.locator("#timelineTree > .timeline-node > .timeline-toggle").first();
   await year.click();

@@ -869,8 +869,19 @@ html[data-theme="dark"] .zw .zw-dict-groups button[aria-current] i{color:inherit
 .zw-entry-guide b{display:block;color:var(--zw-text);font-size:13px}
 .zw-entry-guide li span,.zw-entry-guide p{font-size:12px;line-height:1.6}
 .zw-entry-guide p{margin:24px 0 0;padding-top:14px;border-top:1px solid var(--zw-indigo-line)}
+@media(min-width:761px){
+  .zw:not(.zw-cast) .top{--zw-intro-width:min(1048px,calc(var(--module-viewport-width,100vw) - 40px))}
+  .zw:not(.zw-cast) .page-intro{
+    position:relative;left:calc(50% + var(--module-scroll-inset,0px) - var(--zw-intro-width) / 2);
+    width:var(--zw-intro-width);box-sizing:border-box
+  }
+  .zw:not(.zw-cast) .zw-info{
+    max-width:min(640px,calc(var(--module-viewport-width,100vw) - 40px));
+    left:calc(50% + var(--module-scroll-inset,0px) - var(--zw-intro-width) / 2)
+  }
+}
 @media(min-width:761px) and (max-width:1312px){
-  .zw:not(.zw-cast) .pm-hero-ring{right:-20px}
+  .zw:not(.zw-cast) .pm-hero-ring{left:-20px;right:-20px}
 }
 @media(max-width:800px){
   .zw:not(.zw-cast){--zw-entry-padding:24px}

@@ -506,9 +506,19 @@ h1{
 .date-stamp .date-number { text-combine-upright: all; letter-spacing: normal; margin-inline-end: 4px; }
 .date-stamp b { margin-top: auto; padding-top: 4px; white-space: nowrap; font: 650 19px/1.2 var(--pm-serif); letter-spacing: .08em; }
 .fortune-summary { margin: 0 0 9px; font: 650 clamp(20px,2.7vw,30px)/1.42 var(--pm-serif); }
+.daily-main[data-mode="plain"] .fortune-summary { text-wrap: balance; }
 .fortune-limit { margin: 9px 0 0; color: var(--pm-muted); font-size: 12px; }
 .daily-focus { display: flex; flex-wrap: wrap; gap: 4px; }
 .daily-focus span, .domain-badge { padding: 2px 6px; border-radius: 5px; background: var(--daily-paper); color: #665745; font-size: 12px; }
+.daily-main[data-mode="plain"] :is(.pro-copy,#snapshotState,#flowDayGz,#todayFocus,#layerStrip,#dailyEvidence,.ai-model),
+.daily-main[data-mode="pro"] .plain-copy,
+.daily-page:not(:has(.daily-main[data-mode="pro"])) .daily-intro .pro-copy,
+.daily-page:has(.daily-main[data-mode="pro"]) .daily-intro .plain-copy { display: none; }
+.profile-time-note { color: var(--pm-muted); font-size: 12px; }
+#plainThemes { margin-bottom: 7px; }
+#plainNarrative { margin: 0; font-size: 14px; line-height: 1.7; }
+.timeline-plain-detail { margin-block: 0 8px; line-height: 1.65; }
+.timeline-day-copy strong { display: block; font-weight: 600; }
 .layer-strip { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; margin-top: 10px; }
 .layer-card { min-width: 0; padding: 5px 2px; border: 1px solid rgba(71,105,90,.2); border-radius: 8px; background: var(--daily-jade-wash); text-align: center; }
 .layer-card:last-child { border-color: rgba(168,53,42,.18); background: var(--daily-red-wash); }
@@ -609,7 +619,8 @@ h1{
 .timeline-detail { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .timeline-detail p { margin: 0 0 5px; }
 .timeline-children, .timeline-days { display: grid; gap: 6px; padding-left: 7px; border-left: 1px solid var(--pm-line); }
-.timeline-days { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.timeline-days { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; }
+.timeline-day:has(> .timeline-day-detail) { grid-column: 1 / -1; }
 .timeline-node.month { background: var(--pm-card-2); }
 .focus-row { display: flex; gap: 7px; font-size: 12px; }
 .focus-row dd { margin: 0; }

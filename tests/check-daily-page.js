@@ -138,6 +138,55 @@ assert(engine.buildTimelineYears(profile,'1990-05-07').bigLuck===null && annualC
 const groupBazi={...bazi,dayStem:'庚',pillars:{year:'甲申',month:'丙子',day:'庚寅',hour:'庚辰'}};
 const unknownBazi={...groupBazi,time:{...groupBazi.time,timeUnknown:true}};
 const unknown=engine.profileFromBaziRecord({id:'unknown',bazi:unknownBazi});
+const projectionSource=dailyHtml.match(/^    var DailyPlain=\(function\(\)\{[\s\S]*?^    \}\)\(\);/m)[0];
+const plain=new Function(projectionSource+';return DailyPlain;')();
+const internal=/ZP-|DAILY-|十神|干支|四柱|三柱|原局|用神|假从|格局|流日|大运|正财|偏财|比肩|劫财|食神|伤官|正印|偏印|正官|七杀|破财|投资回报|患病|发病|[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]/;
+const plainSampleStats=[profile,unknown].map((subject,index)=>{
+  const sample=Array.from({length:60},(_,index)=>{
+    const day=engine.buildSnapshot(subject,engine.addDays('2026-08-01',index));
+    const frozen=JSON.stringify(day);
+    const reading=plain.describe(day.outlook,day.facts);
+    assert(JSON.stringify(day)===frozen,'projection must preserve both facts and outlook');
+    assert([...reading.title].length>=12&&[...reading.title].length<=24&&reading.narrative.length>=2&&reading.narrative.length<=3,'plain readable heading and narrative');
+    assert(reading.tags.length<=2&&reading.doNext!==reading.watch&&!internal.test([reading.title,reading.narrative,reading.tags,reading.doNext,reading.watch,reading.note].join(' ')),'action pair and public copy must be clean');
+    assert(!/看全年的安排时|考虑本月安排时/.test(reading.narrative.join('')),'a day reading must stay anchored to that day');
+    if(day.outlook.primarySignal.evidenceStrength==='行动提醒')assert(reading.tone==='steady'&&reading.domain==='生活安排'&&!reading.secondary,'weak evidence remains a modest daily planning prompt');
+    if(day.facts.timeUnknown)assert(reading.note.includes('未填出生时辰'),'unknown-time reading keeps its short qualification');
+    return reading;
+  });
+  const titles=new Set(sample.map(item=>item.title)).size, actions=new Set(sample.map(item=>item.doNext+'|'+item.watch)).size;
+  const signatures=new Set(sample.map(item=>[item.domain,item.secondary,item.topic,item.scope,item.tone,item.dynamic,item.doNext,item.watch].join('|'))).size;
+  assert(titles>=6&&actions>=7&&signatures>=12,`plain sample variety dropped: ${titles}/${actions}/${signatures}`);
+  const tones={open:0,cautious:0,mixed:0,steady:0};
+  for(const reading of sample)tones[reading.tone]++;
+  assert(index!==0||Object.values(tones).every(count=>count>0),`known-time sample must contain all four tones: ${JSON.stringify(tones)}`);
+  return {titles,actions,signatures,tones};
+});
+for(const [dates,tone] of [[['02','03','06'],'open'],[['10','11','15'],'cautious']]){
+  for(const date of dates){
+    const sample=engine.buildSnapshot(profile,'2026-08-'+date);
+    assert(plain.describe(sample.outlook,sample.facts).tone===tone,'secondary signals must not override the frozen main tone on '+sample.date);
+  }
+}
+for(const [date,direction] of [['2026-08-06','opportunity'],['2026-08-08','caution']]){
+  const snapshot=engine.buildSnapshot(profile,date);
+  const outlook={...snapshot.outlook};
+  // Aug 8's clash is an existing cautionary secondary signal. Isolate it to compare the same relation rule in opposite directions.
+  if(direction==='caution'){
+    const clash=outlook.secondarySignals.find(item=>item.direction==='caution'&&item.ruleIds.includes('ZP-HC-04'));
+    assert(clash,'known useful-element clash needs a caution signal');
+    outlook.primarySignal={...outlook.primarySignal,...clash,direction,yiDirection:'暂缓',evidenceStrength:'参考应事方向'};
+    outlook.lifeFocus=clash;
+    outlook.opportunities=[];outlook.secondarySignals=[];
+  }
+  const reading=plain.describe(outlook,snapshot.facts);
+  assert(reading.dynamic==='clash'&&reading.tone===(direction==='opportunity'?'open':'cautious')&&
+    (direction==='opportunity'?/余地/.test(reading.title):/拍板/.test(reading.title)),'clash copy must follow the actual evidence direction');
+}
+assert(plain.describe().domain==='生活安排','missing old fields need a neutral fallback');
+const dayDetail=dailyHtml.match(/^    function renderDayDetail\(node,day,plain\)\{[\s\S]*?^    \}/m)[0];
+assert(/publicReading\(\(node\.topEvidence\|\|node\.evidence\|\|\[\]\)\.slice/.test(dayDetail)&&dayDetail.includes('esc(evidence)'),'single-day detail sanitizes evidence and accepts absent lists');
+console.log('DailyPlain 60-day known / unknown: '+plainSampleStats.map(s=>`${JSON.stringify(s.tones)}, ${s.titles} titles, ${s.actions} action pairs, ${s.signatures} semantic signatures`).join(' / '));
 const explicitThree={...groupBazi,pillars:{year:'甲申',month:'丙子',day:'庚寅'}};
 assert(unknown.fingerprint.endsWith('|unknown') && engine.profileFromBaziRecord({id:'known',bazi:groupBazi}).id!==unknown.id,'unknown identity must be isolated');
 const complete=calendarEngine.analyzeTemporalInteractions(groupBazi,{flowDay:'甲申'});
@@ -206,7 +255,7 @@ assert((dailyHtml.match(/<h1>/g) || []).length === 1 && !dailyHtml.includes('cla
 [...dailyHtml.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].filter((match) => match[1].trim()).forEach((match) => new Function(match[1]));
 assert(!dailyHtml.includes('prompt(') && !dailyHtml.includes('BaziGlossary.mount(') && !dailyHtml.includes('class="page-intro"'), 'shared glossary and inline secrets must stay isolated');
 assert(dailyHtml.indexOf('id="fortuneTitle"')<dailyHtml.indexOf('id="eventForm"') && dailyHtml.indexOf('id="eventForm"')<dailyHtml.indexOf('id="dailyEvidence"'), 'summary, diary, then optional evidence in document order');
-const sheetOrder=['assets/dist/daily.bundle.css?v=20261210.2'];
+const sheetOrder=['assets/dist/daily.bundle.css?v=20261211.1'];
 const styles=[...dailyHtml.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(match=>match[1]);
 const preloads=[...dailyHtml.matchAll(/<link rel="preload" as="style" href="([^"]+)"/g)].map(match=>match[1]);
 assert(JSON.stringify(styles)===JSON.stringify(sheetOrder) && JSON.stringify(preloads)===JSON.stringify(sheetOrder), 'daily uses the scoped styles and preloads in order');

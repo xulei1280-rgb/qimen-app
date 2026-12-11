@@ -132,6 +132,9 @@ async function firstPaintAndBirthFlow(browser) {
         const eyebrow = page.locator(".page-intro .pm-eyebrow");
         assert.equal(await eyebrow.count(), 1);
         assert(await eyebrow.isVisible());
+        const left=await page.locator("#page-title,.app-brand,#main").evaluateAll(nodes=>
+          Object.fromEntries(nodes.map(node=>[node.id||"brand",node.getBoundingClientRect().left])));
+        assert(Math.abs(left["page-title"]-left[width>760?"brand":"main"])<=1, width+"px title alignment before and after JS");
       };
       await page.goto(pageUrl);
       const declaredScripts = await page.locator("script[src]").evaluateAll(scripts => scripts.map(script => script.src));

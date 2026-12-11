@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f3eadb">
   <title>日运日记 · 每日命理记录</title>
-<link rel="preload" as="style" href="assets/dist/daily.bundle.css?v=20261210.2">
+<link rel="preload" as="style" href="assets/dist/daily.bundle.css?v=20261211.1">
 
-  <link rel="stylesheet" href="assets/dist/daily.bundle.css?v=20261210.2">
+  <link rel="stylesheet" href="assets/dist/daily.bundle.css?v=20261211.1">
 
   <style>
     .daily-main:not([data-profile-startup]) #dailyStartup { display:none }
@@ -26,7 +26,7 @@
     <div class="daily-intro shell">
       <div class="daily-intro-copy">
         <span class="pm-seal" aria-hidden="true">日笺</span>
-        <div><h1>日运日记</h1><p>事前留痕 · 事后复盘 · 不改原局</p></div>
+        <div><h1>日运日记</h1><p><span class="plain-copy">看看今日提示，记下实际发生的事</span><span class="pro-copy">事前留痕 · 事后复盘 · 不改原局</span></p></div>
       </div>
       <div class="utility-row" aria-label="日记数据工具">
         <button type="button" onclick="exportDailyData()">导出全部</button>
@@ -42,6 +42,7 @@
         const main = document.currentScript.parentElement;
         let hinted = false;
         try {
+          main.dataset.mode = localStorage.getItem('daily_display_mode_v1') === 'pro' ? 'pro' : 'plain';
           hinted = Boolean(localStorage.getItem('daily_active_profile_v1')?.trim()) ||
             ['bazi_records','ziwei_records_v1'].some(key => /^\s*\[\s*\{/.test(localStorage.getItem(key) || ''));
         } catch (_) { /* IndexedDB can still provide the saved profile. */ }
@@ -170,19 +171,21 @@
           <article class="fortune-sheet" aria-labelledby="fortuneTitle">
             <div class="date-stamp"><strong id="dateDay">--</strong><span id="dateWeek">等待日期</span><b id="flowDayGz">--</b></div>
             <div class="fortune-copy">
+              <div id="plainThemes" class="daily-focus plain-copy"></div>
               <h2 id="fortuneTitle" class="fortune-summary">正在读取当天事实……</h2>
+              <p id="plainNarrative" class="plain-copy"></p>
               <div id="todayFocus" class="daily-focus"></div>
               <div id="layerStrip" class="layer-strip"></div>
               <div class="signal-grid">
-                <section class="signal-box"><h3>可承接</h3><ul id="opportunityList"></ul></section>
-                <section class="signal-box caution"><h3>宜留意</h3><ul id="cautionList"></ul></section>
+                <section class="signal-box"><h3><span class="pro-copy">可承接</span><span class="plain-copy">顺手可做</span></h3><ul id="opportunityList"></ul></section>
+                <section class="signal-box caution"><h3><span class="pro-copy">宜留意</span><span class="plain-copy">多留个心</span></h3><ul id="cautionList"></ul></section>
               </div>
               <p id="fortuneLimit" class="fortune-limit"></p>
             </div>
           </article>
 
           <section class="diary-sheet" aria-labelledby="diaryTitle">
-            <div class="section-heading"><div><h2 id="diaryTitle" class="daily-section-title">今天发生了什么</h2><p>一天可以记录多件事；23 点后会注明命理换日。</p></div></div>
+            <div class="section-heading"><div><h2 id="diaryTitle" class="daily-section-title">今天发生了什么</h2><p class="pro-copy">一天可以记录多件事；23 点后会注明命理换日。</p><p class="plain-copy">一天可以记多件事，23 点后按次日计。</p></div></div>
             <form id="eventForm" class="event-form">
               <div class="field"><label for="eventTime">发生时间</label><input id="eventTime" type="time" required></div>
               <div class="field"><label for="eventCategory">事件类别</label><select id="eventCategory"><option>工作</option><option>财务</option><option>人际合作</option><option>亲密关系</option><option>学习文书</option><option>状态恢复</option><option>生活安排</option><option selected>其他</option></select></div>
@@ -212,8 +215,8 @@
           </details>
 
           <section class="ai-sheet" aria-labelledby="aiTitle">
-            <div class="section-heading"><div><h2 id="aiTitle" class="daily-section-title">按需生成命理反馈</h2><p>已有结果按版本保留，不会因后来改日记而静默改写。</p></div></div>
-            <div class="privacy-note"><strong>隐私提示：</strong>日记默认只在当前浏览器。点击生成后，仅勾选允许发送的当日事件会连同固定盘面事实发送给 AI 服务；API Key 不进入导出文件。</div>
+            <div class="section-heading"><div><h2 id="aiTitle" class="daily-section-title"><span class="pro-copy">按需生成命理反馈</span><span class="plain-copy">AI 详解与复盘</span></h2><p class="pro-copy">已有结果按版本保留，不会因后来改日记而静默改写。</p><p class="plain-copy">修改日记后，之前的解读仍会保留。</p></div></div>
+            <div class="privacy-note"><strong>隐私提示：</strong>日记默认只在当前浏览器。<span class="pro-copy">点击生成后，仅勾选允许发送的当日事件会连同固定盘面事实发送给 AI 服务；API Key 不进入导出文件。</span><span class="plain-copy">点生成后，AI 会收到当日分析所需的资料与允许发送的日记。导出备份不含 AI 密钥。</span></div>
             <div class="ai-toolbar"><div class="ai-model">本地盘面事实优先</div><button id="dailyKeyButton" type="button">设置 AI 密钥</button><button id="generateAiButton" class="primary" type="button" onclick="generateDailyAi()">生成今日详解</button></div>
             <div id="dailyAiPending" class="ai-pending" hidden><span data-ai-phase role="status" aria-live="polite"></span><span aria-live="off"> · 已用 <time>00:00</time></span></div>
             <div id="aiHistory" class="ai-history"></div>
@@ -241,17 +244,17 @@
 
         <section id="timelineView" class="timeline-view" role="tabpanel" aria-labelledby="timelineTab" hidden>
           <header class="timeline-intro">
-            <div><h2 class="daily-section-title">从大运看到每日触发</h2><p>展开流年、节气流月和每日。事前提示与实际日记同轴呈现。</p></div>
-            <div id="timelineLuck" class="timeline-luck" aria-live="polite">正在读取当前大运……</div>
+            <div><h2 class="daily-section-title"><span class="pro-copy">从大运看到每日触发</span><span class="plain-copy">按年、月、日查看</span></h2><p class="pro-copy">展开流年、节气流月和每日。事前提示与实际日记同轴呈现。</p><p class="plain-copy">展开日期，查看那段时间的提示和实际记事。</p></div>
+            <div id="timelineLuck" class="timeline-luck" aria-live="polite"><span class="plain-copy">正在读取当前阶段……</span><span class="pro-copy">正在读取当前大运……</span></div>
           </header>
           <div class="daily-timeline-controls">
-            <button id="luckPrevious" type="button">← 上一步大运</button>
-            <button id="luckCurrent" type="button">回到当前大运</button>
-            <button id="luckNext" type="button">下一步大运 →</button>
+            <button id="luckPrevious" type="button"><span class="pro-copy">← 上一步大运</span><span class="plain-copy">← 上一阶段</span></button>
+            <button id="luckCurrent" type="button"><span class="pro-copy">回到当前大运</span><span class="plain-copy">回到当前阶段</span></button>
+            <button id="luckNext" type="button"><span class="pro-copy">下一步大运 →</span><span class="plain-copy">下一阶段 →</span></button>
             <label class="check-line"><input id="timelineJournalOnly" type="checkbox">仅看有日记</label>
           </div>
           <div id="timelineJournal" class="daily-timeline-journal"></div>
-          <div class="boundary-note">流年、流月使用本地分钟级节气公式；大运起始年份仍属传统换算参考。交节前后两小时请结合准确历表复核。</div>
+          <div class="boundary-note pro-copy">流年、流月使用本地分钟级节气公式；大运起始年份仍属传统换算参考。交节前后两小时请结合准确历表复核。</div>
           <div id="timelineTree" class="timeline-tree" aria-live="polite"></div>
         </section>
       </div>
@@ -262,7 +265,7 @@
       <dialog id="dailyKeyDialog" class="daily-dialog" aria-labelledby="dailyKeyTitle">
         <h2 id="dailyKeyTitle">设置 AI 密钥</h2><p id="dailyKeyState" role="status"></p>
         <form id="dailyKeyForm">
-          <label for="dailyKeyInput">DeepSeek API Key</label>
+          <label for="dailyKeyInput"><span class="plain-copy">AI 密钥</span><span class="pro-copy">DeepSeek API Key</span></label>
           <input id="dailyKeyInput" type="password" autocomplete="off" autofocus required>
           <div class="daily-dialog-actions">
             <button id="dailyKeyClear" type="button">清空</button>
@@ -314,7 +317,13 @@
     function esc(value){return String(value==null?'':value).replace(/[&<>"']/g,function(ch){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]})}
     function localToday(){return DailyFortuneEngine.dateKey(new Date())}
     function isoNow(){return new Date().toISOString()}
-    function setStatus(message,isError){var el=document.getElementById('appStatus');el.textContent=message||'';el.classList.toggle('error',!!isError)}
+    var dailyStatus={message:'',isError:false,plainMessage:''};
+    function renderDailyStatus(){
+      const {message,isError,plainMessage}=dailyStatus,el=document.getElementById('appStatus');
+      el.textContent=isError?displayError(message):(isDailyPlain()?plainMessage:message)||'';
+      el.classList.toggle('error',!!isError);
+    }
+    function setStatus(message,isError,plainMessage=message){dailyStatus={message,isError,plainMessage};renderDailyStatus()}
     function openDailyDb(){
       if(dailyDbPromise)return dailyDbPromise;
       dailyDbPromise=new Promise(function(resolve,reject){
@@ -450,8 +459,8 @@
         var input=dailyDateInput.inputTime(),state=BirthTime.daylightStatus(input);
         daylight.disabled=unknown||!state.applicable;
         if(!unknown&&!state.applicable)daylight.checked=false;
-        hint.textContent=unknown?'当前只按前三柱参考。':BirthTime.hint(state);
-        if(!daylight.disabled&&daylight.checked)hint.textContent+=' 已扣除一小时夏令时。';
+        if(unknown)hint.innerHTML='<span class="plain-copy">未填出生时辰，结果只作大致参考。</span><span class="pro-copy">当前只按前三柱参考。</span>';
+        else hint.textContent=BirthTime.hint(state)+(!daylight.disabled&&daylight.checked?' 已扣除一小时夏令时。':'');
         hint.hidden=!hint.textContent;
         var parts=dailyDateInput.calendarType==='lunar'?['对应公历 '+BirthDateInput.dateText(input)]:[];
         if(!unknown&&dailyLocation&&document.getElementById('dailyTrueSolar').checked){
@@ -462,7 +471,7 @@
       }catch(error){
         daylight.disabled=true;
         hint.hidden=true;
-        echo.textContent=error.message;
+        echo.textContent=displayError(error.message);
       }
     }
     function initDailyBirthFields(){
@@ -630,7 +639,7 @@
     }
     function renderProfile(){
       var b=activeProfile.bazi,p=b.pillars,labels=[['年',p.year],['月',p.month],['日',p.day],['时',b.time?.timeUnknown?'未知（前三柱参考）':p.hour]];
-      document.getElementById('profileIdentity').innerHTML='<div class="profile-monogram" aria-hidden="true">'+esc((activeProfile.name||'未')[0])+'</div><div class="profile-name">'+esc(activeProfile.name)+'</div><div class="pillars">'+labels.map(function(item){return '<span class="pillar-chip">'+item[0]+' <b>'+esc(item[1])+'</b></span>'}).join('')+'</div>';
+      document.getElementById('profileIdentity').innerHTML='<div class="profile-monogram" aria-hidden="true">'+esc((activeProfile.name||'未')[0])+'</div><div class="profile-name">'+esc(activeProfile.name)+'</div><div class="pillars pro-copy">'+labels.map(function(item){return '<span class="pillar-chip">'+item[0]+' <b>'+esc(item[1])+'</b></span>'}).join('')+'</div>'+(b.time?.timeUnknown?'<span class="plain-copy profile-time-note">未填出生时辰</span>':'');
     }
     async function switchDailyView(view){
       if(activeView!==view)stopDailyAi();
@@ -697,6 +706,138 @@
       return DeepSeekClient.publicText(value).replace(/[（(]?\s*ZP-(?:[A-Z0-9]+-)*[A-Z0-9]+\s*[）)]?/g,'')
         .replace(/(?:DAILY-(?:FORTUNE|FOCUS|PROMPT)|TIMELINE-PROMPT)-[\w.]+/g,'旧版');
     }
+    var DailyPlain=(function(){
+      // Each topic describes a situation, one way forward, one reversible step, and a separate pitfall.
+      const topics={
+        比肩:['同伴之间的分工','把自己负责的部分写成清单，再定交接时间','先圈出自己能独立完成的部分','别把对方还没答应的工作算进进度'],
+        劫财:['多人共用的预算和资源','把各方可给的人手或预算摆到桌面上，再谈交换条件','先算出自己最多能承担多少','共同支出先讲清谁付款，别替别人垫付整笔'],
+        食神:['一份要交付的方案或作品','挑一段最成熟的内容，先交一份可试用的样稿','先从完整方案里拆出一个可试做的小段','留出修改时间，别把初稿承诺成定稿'],
+        伤官:['修改方案时出现的不同意见','带一份前后对照去谈，先定一项可采纳的修改','把异议写成一两个具体问题，留到合适的场合提','别在分歧未说清时当众替别人定调'],
+        正财:['账单、报销或固定支出','把到期账单和待报销凭证放到一起，逐项办理','先把当天必须处理的账目和可后移的款项分开','有出入的金额先留底，核实收款方再付款'],
+        偏财:['一笔报价或临时合作费用','先谈清报价含哪些项目，再要求书面报价','把报价和现有方案并排比较，先保留选择','别把尚未到账的款项排作手头预算'],
+        正官:['等待审批或需要明确职责的事','带着材料和明确的截止日，向负责的人确认办理','先备齐材料，列出还需要谁确认','未批或未签的事先别对外承诺'],
+        七杀:['催办和临时插进来的任务','先处理最影响交付的一项，再回复其余事项的时间','把新增任务拆出必做项，约一个可交的节点','遇到催促先问最晚时间，别一口气接下所有要求'],
+        正印:['要交的资料、凭证或学习任务','按清单补齐缺件，趁手整理一份可重复用的模板','只处理眼前要用的一份资料，原件留存','转发前核对日期、署名和附件版本'],
+        偏印:['需要补信息或换工具才能推进的事','选一个小案例测试新做法，跑通再扩开','先查一处信息来源，用旧方案保住当前进度','工具还没跑通时，别把整套流程和原资料一起换掉'],
+        工作:['任务交接和交付安排','把能独立交付的一件事推进到下一环','先准备所需材料，确认谁负责接手','排期时给反馈和返工留时间'],
+        财务:['手头的账目和付款安排','先处理已经到期且金额明确的账务','把可缓的支出另列一栏','对尚未写清的费用先询价，别直接付款'],
+        人际合作:['需要和别人配合的事','找对接人把分工敲定，再安排交接','把想商量的事缩成一个明确问题','对方未明确答应前，先保留自己的安排'],
+        学习文书:['眼前要看的资料和要交的文字','整理一个可交的版本，再约人校对','挑一份要紧的资料先阅读并做标记','提交前核对版本与附件'],
+        亲密关系:['和亲近的人约时间、谈安排','选一件双方都方便的小事先谈拢','先说明自己的时间与需求，再问对方方便的时段','别把一次推迟急着解释成对方的态度'],
+        状态恢复:['手头安排和休息时间','完成最要紧的一件事，然后留出空档','给忙碌的两件事之间排一段休息','容易赶晚的约定别排得太密'],
+        生活安排:['手头的小事和临时安排','挑一件十几分钟能收尾的事先做完','把必须今天做的事和可延后的事分开','给出门和相邻约定留一点时间']
+      };
+      const scopes={
+        外部关系:'和外部联系的人来往时',工作事务:'在手头工作里',自身与核心关系:'在自己和亲近的人之间',
+        计划与后续安排:'安排后续事项时',年度阶段:'看全年的安排时',本月阶段:'考虑本月安排时',
+        十年阶段:'回看这段时间时'
+      };
+      const dayScopes={年度阶段:'牵动今年的大方向时',本月阶段:'牵动这个月手头的事时',十年阶段:'牵动长期打算时'};
+      const tones={
+        open:['偏顺','变动中还有余地','已有进展可以再推一步','卡住的细节有望谈清','手头有条件的事可以推进'],
+        mixed:['先稳后动','计划有变时留条退路','有商量余地也守住条件','有小分歧先弄清楚','理清手头条件再推进'],
+        cautious:['多留余地','遇变动别急着拍板','谈得下去也留个选择','别为小分歧急着答应','条件没齐先缓一缓'],
+        steady:['照常安排','临时变化先观望','有配合也按原节奏','小插曲留点时间处理','平常的小事照常收尾']
+      };
+      const toneByYi={宜进:'open',暂缓:'cautious',先整后进:'mixed'};
+      const toneByDirection={opportunity:'open',caution:'cautious',mixed:'mixed'};
+      const dynamicsText={
+        clash:{open:'原来的排法若有改动，可以看看腾出的时间或位置能不能用上。',mixed:'一处改动可能连带几件事，先分清哪些得跟着改。',cautious:'一旦对方改时间或换条件，给自己留出重新安排的余地。',steady:'留意是否真的有改动，原有安排还能继续就照常做。'},
+        combine:{open:'如果有人愿意接手或提供材料，约清下一次交接就好。',mixed:'有人愿意一起做时，先谈清每个人能做到哪一步。',cautious:'能谈上不代表条件都合适，先留一条独自完成的路。',steady:'遇到要两个人一起办的事，可能会卡在彼此都以为对方会接下一步。'},
+        friction:{open:'有些细节一时谈不齐，先挑已经说清楚的部分做。',mixed:'留意拖住进度的是说法不同，还是缺了一个确认。',cautious:'小分歧先留在具体的时间或条件上，缓一拍再回复。',steady:'若只卡在一个小误会，给双方一点时间说明即可。'},
+        quiet:{open:'如果所需的人或材料已经到位，可以利用这一小段空档。',mixed:'先看手里有哪些已经确定的东西，再决定要不要追加安排。',cautious:'手头条件还不齐时，给可延后的部分留一个确认时间。',steady:'手头的安排能照常走，就不必因为一点小插曲重新排一整天。'}
+      };
+      const relationsByRule={
+        'ZP-HC-01':'combine','ZP-HC-02A':'combine','ZP-HC-02B':'combine',
+        'ZP-HC-03':'combine','ZP-HC-04':'clash','ZP-HC-05':'friction','ZP-HC-06':'friction'
+      };
+      const weakActions={
+        clash:['写下改动会影响的时间和人，只处理眼前要变的一处','没收到明确答复前，把原来的时段留着'],
+        combine:['给需要配合的人发一条简短确认，只问时间或地点','别为了等一个不确定的答复，推迟其他能做的事'],
+        friction:['把没说清的事项用一句话写下来，有机会再单独确认','准备回复时先缓一会，免得把小分歧带进下一件事'],
+        quiet:['把必须今天做的事和可延后的事分开','给出门和相邻约定留一点时间']
+      };
+      const relationType=relation=>relation.kind==='group'?relation.name:relation.kind==='stem-combine'?'天干合':relation.type||'关系';
+      function relationPart(raw,compact,source,signal){
+        const id=signal.id||'';
+        if(id.startsWith('god:')){
+          const [,gz,part,god]=id.split(':');
+          if(gz===source.gz&&part==='stem'&&god===source.stemGod)return god;
+          if(gz===source.gz&&part==='branch'&&god===source.branchGod)return god;
+        }
+        if(!id.startsWith('relation:'))return '';
+        if(raw){
+          const matches=raw.filter(item=>['relation',source.gz,relationType(item),item.targetKey||item.members,item.status].join(':')===id);
+          return matches.length===1?(matches[0].kind==='stem-combine'?source.stemGod:source.branchGod):'';
+        }
+        const [,gz,type,target,status]=id.split(':');
+        // A compact group row lacks participant keys, so its ID cannot be matched unambiguously.
+        const candidates=compact.filter(item=>item.targetKey&&item.targetKey===target&&item.status===status&&signal.ruleIds?.includes(item.ruleId));
+        return gz===source.gz&&candidates.length===1?(type==='天干合'?source.stemGod:source.branchGod):'';
+      }
+      const topicForFocus=(domain,focus)=>({
+        财务:/报价|临时收入|外部资源/.test(focus)?'偏财':/付款|报销|账目/.test(focus)?'正财':domain,
+        工作:/催办|考核|突发/.test(focus)?'七杀':/审批|职责|正式流程/.test(focus)?'正官':/修改|异议|返工/.test(focus)?'伤官':/文稿|方案|交付/.test(focus)?'食神':domain,
+        人际合作:/共同支出|资源竞争/.test(focus)?'劫财':/同辈分工/.test(focus)?'比肩':/不同意见|沟通方式/.test(focus)?'伤官':/表达|反馈/.test(focus)?'食神':domain,
+        学习文书:/工具|方案调整/.test(focus)?'偏印':/凭证|资料/.test(focus)?'正印':domain
+      })[domain]||domain;
+      function describe(outlook={},facts={},level='day'){
+        const signal=outlook.primarySignal||{}, focus=outlook.lifeFocus||signal;
+        const sourceKey={day:'flowDay',month:'flowMonth',year:'flowYear'}[level];
+        const source=(level==='day'&&facts.flowDay)||outlook;
+        const raw=facts.temporalAnalysis?.relations?.filter(item=>item.sourceKey===sourceKey&&item.effective===true);
+        const compact=(outlook.allRelations||[]).filter(item=>item.sourceKey===sourceKey&&item.effective!==false&&item.status!=='线索');
+        const god=relationPart(raw,compact,source,signal);
+        const weak=signal.evidenceStrength==='行动提醒'||focus.domainStrength==='仅行动提醒';
+        const tone=weak?'steady':toneByYi[signal.yiDirection]||toneByDirection[signal.direction]||'steady';
+        const relationRows=raw??compact;
+        const principalRule=(signal.ruleIds||[]).find(rule=>relationsByRule[rule]&&relationRows.some(item=>item.ruleId===rule));
+        const active=relationRows.map(item=>relationsByRule[item.ruleId]);
+        const dynamic=relationsByRule[principalRule]||['clash','combine','friction'].find(kind=>active.includes(kind))||'quiet';
+        const domain=weak||!Object.hasOwn(topics,focus.lifeDomain)?'生活安排':focus.lifeDomain;
+        const secondary=!weak&&focus.secondaryLifeDomain!==domain&&Object.hasOwn(topics,focus.secondaryLifeDomain)?focus.secondaryLifeDomain:'';
+        const topic=weak?'生活安排':Object.hasOwn(topics,god)?god:topicForFocus(domain,focus.focus||'');
+        const [scene,advance,prepare,avoid]=topics[topic];
+        const scope=(level==='day'&&dayScopes[focus.scope])||scopes[focus.scope]||'';
+        const [label,...titles]=tones[tone];
+        const ordinal=['clash','combine','friction','quiet'].indexOf(dynamic);
+        const title=tone==='cautious'&&dynamic==='clash'&&domain==='工作'?'排期有变先别拍板':titles[ordinal];
+        const heading=tone==='mixed'&&dynamic==='clash'?
+          (signal.direction==='opportunity'?'变动可能腾出余地，先理顺安排':'遇到变动先稳住，再看能否推进'):
+          label+' · '+title;
+        const when={day:'今天',month:'这个月',year:'这一年'}[level];
+        const opening={
+          open:'条件齐了就可以接着做',
+          mixed:'先做已经说定的事，还在商量的部分可以等等',
+          cautious:'先处理手上能做的部分，等条件明确再约下一步',
+          steady:'照原来的顺序办就好'
+        }[tone];
+        const narrative=[when+'碰到'+scene+'，'+opening+'。',(scope?scope+'，':'')+dynamicsText[dynamic][tone]];
+        if(secondary)narrative.push('如果还涉及'+topics[secondary][0]+'，把它单独留一段时间处理。');
+        const tags=facts.nearBoundary?[domain,'今日交节']:[domain,secondary].filter(Boolean);
+        const next=weak?weakActions[dynamic][0]:tone==='open'?advance:prepare;
+        const watch=weak?weakActions[dynamic][1]:avoid;
+        return {
+          title:heading,tags,narrative,tone,dynamic,domain,secondary,topic,scope,
+          doNext:next+'。',
+          watch:watch+'。',
+          note:facts.timeUnknown?'未填出生时辰。仅供日常参考，按实际情况安排即可。':'仅供日常参考，按实际情况安排即可。'
+        };
+      }
+      return {describe};
+    })();
+    function isDailyPlain(){return document.getElementById('main').dataset.mode==='plain'}
+    var dailyTechnicalWords=/[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]|十神|干支|四柱|[前三][柱盘]|原局|命理|用神|喜神|忌神|喜用|慎用|假从|格局|岁运|流[年月日]|大运|起运|日主|日元|天干|地支|藏干|伤官|七杀|正[官财印]|偏[官财印]|比肩|劫财|食神|三[合会]|半合|六合|相[冲刑害破]|冲合|刑害/;
+    function displayAiAnswer(value){
+      const text=publicReading(value);
+      if(!isDailyPlain())return text;
+      const readable=text.match(/[^。！？；\n]+[。！？；]?|\n/g)||[];
+      return readable.filter(line=>!dailyTechnicalWords.test(line)).join('').replace(/\n{3,}/g,'\n\n').trim()||'可切到专业模式查看完整解读。';
+    }
+    function displayError(value){
+      const text=publicReading(value);
+      return isDailyPlain()&&dailyTechnicalWords.test(text)?'暂时无法完成这一步。请检查输入后重试。':text;
+    }
     function dailyTerm(text){
       return BaziGlossary.resolve(text)?'<button type="button" class="daily-term" data-term="'+esc(text)+'">'+esc(text)+'</button>':esc(text);
     }
@@ -749,21 +890,37 @@
       if(inlineHelp&&!below)dialog.style.setProperty('--daily-help-top',Math.max(6,rect.top-dialog.offsetHeight-6)+'px');
     });
     function setDailyMode(mode,remember){
-      document.getElementById('main').dataset.mode=mode;
+      const main=document.getElementById('main'),changed=main.dataset.mode!==mode;
+      const anchor=changed&&activeView==='timeline'?getModeTimelineAnchor():null;
+      main.dataset.mode=mode;
       document.getElementById('dailyEvidence').open=mode==='pro';
       document.querySelectorAll('[data-daily-mode]').forEach(function(button){button.setAttribute('aria-pressed',String(button.dataset.dailyMode===mode))});
-      if(remember)localStorage.setItem('daily_display_mode_v1',mode);
+      if(remember)try{localStorage.setItem('daily_display_mode_v1',mode)}catch(error){/* This visit can still keep its selected mode. */}
+      if(!changed)return;
+      renderDailyStatus();
+      if(activeDay){
+        const history=document.getElementById('aiHistory');
+        const expanded=[...history.querySelectorAll('details')].map(item=>item.open);
+        renderDay();
+        history.querySelectorAll('details').forEach((item,index)=>{
+          if(index<expanded.length)item.open=expanded[index];
+        });
+      }
+      if(activeView==='timeline')repaintModeTimeline(anchor);
     }
     document.querySelectorAll('[data-daily-mode]').forEach(function(button){button.onclick=function(){setDailyMode(button.dataset.dailyMode,true)}});
-    setDailyMode(localStorage.getItem('daily_display_mode_v1')==='pro'?'pro':'plain',false);
+    setDailyMode(document.getElementById('main').dataset.mode,false);
     function renderDay(){
-      var snapshot=activeDay.snapshot,facts=snapshot.facts,outlook=snapshot.outlook,formatted=formatDate(snapshot.date),layers=facts.temporal.concat([facts.flowDay]);
+      var snapshot=activeDay.snapshot,facts=snapshot.facts||{},outlook=snapshot.outlook||{},formatted=formatDate(snapshot.date),layers=(facts.temporal||[]).concat(facts.flowDay||[]);
+      const plain=isDailyPlain()?DailyPlain.describe(outlook,facts):null;
       document.getElementById('dateDay').textContent=String(formatted.day).padStart(2,'0');document.getElementById('dateWeek').innerHTML=[formatted.week,formatted.lunar].filter(Boolean).join(' · ').split(/(\d{2,}| · )/).map(function(part){
         if(part===' · ')return '<span class="date-divider"> · </span>';
         return /^\d{2,}$/.test(part)?'<span class="date-number">'+part+'</span>':esc(part);
-      }).join('');document.getElementById('flowDayGz').textContent=facts.flowDay.gz;
-      document.getElementById('fortuneTitle').textContent=outlook.title||'今天先把手头能确认的事做好，再安排下一步。';
-      document.getElementById('fortuneLimit').textContent=facts.timeUnknown?'出生时辰未知，只按前三柱参考。':'先把眼前的事做好，判断仍以实际情况为准。';
+      }).join('');document.getElementById('flowDayGz').textContent=facts.flowDay?.gz||'';
+      document.getElementById('fortuneTitle').textContent=plain?.title||outlook.title||'今天先把手头能确认的事做好，再安排下一步。';
+      document.getElementById('fortuneLimit').textContent=plain?.note||(facts.timeUnknown?'出生时辰未知，只按前三柱参考。':'先把眼前的事做好，判断仍以实际情况为准。');
+      document.getElementById('plainThemes').innerHTML=plain?plain.tags.map(tag=>'<span>'+esc(tag)+'</span>').join(''):'';
+      document.getElementById('plainNarrative').textContent=plain?plain.narrative.join(''):'';
       var initial=activeDay.initialSnapshot||snapshot;
       var freeze=initial.generatedAt?timingLabel(initial.timing)+' · '+new Date(initial.generatedAt).toLocaleString():'冻结时间未知';
       document.getElementById('snapshotState').textContent=freeze+
@@ -771,7 +928,7 @@
       var byKey=Object.fromEntries(layers.map(function(item){return [item.key,item]}));
       document.getElementById('layerStrip').innerHTML=[['luck','大运'],['flowYear','流年'],['flowMonth','流月'],['flowDay','流日']].map(function(pair){
         var item=byKey[pair[0]];
-        return '<div class="layer-card"><small>'+pair[1]+'</small><b>'+esc(item?.gz||(facts.timeUnknown?'时辰未知':facts.luck.rows?.[0]?.startYear>facts.flowYear?'尚未起运':'暂无大运'))+'</b>'+
+        return '<div class="layer-card"><small>'+pair[1]+'</small><b>'+esc(item?.gz||(facts.timeUnknown?'时辰未知':facts.luck?.rows?.[0]?.startYear>facts.flowYear?'尚未起运':'暂无大运'))+'</b>'+
           (item?'<span>'+dailyTerm(item.stemGod)+' / '+dailyTerm(item.branchGod)+'</span>':'')+'</div>';
       }).join('');
       var seen=new Set();
@@ -784,7 +941,7 @@
           if(seen.has(value))return false;
           seen.add(value);return true;
         });
-        renderList(group[0],values.slice(0,1),group[2]);
+        renderList(group[0],plain?[group[0]==='opportunityList'?plain.doNext:plain.watch]:values.slice(0,1),group[2]);
       });
       var focus=outlook.lifeFocus||{};
       document.getElementById('todayFocus').innerHTML=['主看 · '+(focus.lifeDomain||'生活安排'),focus.secondaryLifeDomain&&'次看 · '+focus.secondaryLifeDomain,
@@ -794,7 +951,7 @@
       var meanings=[outlook.primaryTheme].concat(outlook.secondaryTheme?[outlook.secondaryTheme]:[]).filter(Boolean);document.getElementById('meaningPanel').innerHTML=(meanings.length?meanings:[{name:'基础十神',explanation:'当前只有行动提醒，不据此预测具体事件。'}]).map(function(item){return '<span><b>'+esc(item.name)+'</b> · '+esc(publicReading(item.explanation))+(item.landing?' · '+esc(publicReading(item.landing)):'')+'</span>'}).join('');document.querySelector('#meaningFold summary').textContent='命理依据（'+meanings.length+'）';
       var relationTexts=(outlook.allRelations||[]),suppressed=outlook.suppressedRelations||[],relationBox=document.getElementById('relationTags');relationBox.innerHTML=(relationTexts.length?relationTexts:[{text:'未见需要展开的有效或受压制关系'}]).map(function(item){var isSuppressed=item.effective===false||suppressed.some(function(hidden){return hidden.text===item.text});return '<span class="'+(isSuppressed?'suppressed':'')+'">'+dailyRelation(item.text)+(item.reason?' · '+esc(publicReading(item.reason)):'')+'</span>'}).join('');document.querySelector('#relationFold summary').textContent='展开全部盘面关系（'+relationTexts.length+'）';
       var preciseBoundary=facts.flowMonthBoundaryApproximate===false;document.getElementById('boundaryText').textContent=preciseBoundary?'流年、流月采用本地分钟级节气公式；原局、大运结论保持冻结。':'这是旧版冻结快照，仍沿用日期近似节气边界；不会静默重算。';
-      var warning=document.getElementById('boundaryWarning'),boundaryLabel=facts.nearestBoundary&&(facts.nearestBoundary.localTimeLabel||facts.nearestBoundary.boundaryKey);warning.hidden=!facts.nearBoundary;warning.textContent=facts.nearBoundary?'当前日期遇 '+facts.nearestBoundary.term+' 交节（'+boundaryLabel+'）；'+(preciseBoundary?'交界前后两小时建议结合准确历表复核。':'旧版只精确到日期，请重点复核交接日。'):'';
+      var warning=document.getElementById('boundaryWarning'),boundaryLabel=facts.nearestBoundary&&(facts.nearestBoundary.localTimeLabel||facts.nearestBoundary.boundaryKey);warning.hidden=!facts.nearBoundary||!facts.nearestBoundary;warning.textContent=warning.hidden?'':'当前日期遇 '+facts.nearestBoundary.term+' 交节（'+boundaryLabel+'）；'+(preciseBoundary?'交界前后两小时建议结合准确历表复核。':'旧版只精确到日期，请重点复核交接日。');
       renderEvents();renderAiHistory();updateAiButton();
     }
     function eventId(){return 'event-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6)}
@@ -807,17 +964,21 @@
       var text=document.getElementById('eventText').value.trim();if(!text){setStatus('请先写下事件内容。',true);return}
       var now=isoNow(),item={id:editingEntryId||eventId(),time:document.getElementById('eventTime').value,valence:event.currentTarget.elements.eventValence.value,category:document.getElementById('eventCategory').value,text:text,includeInAi:document.getElementById('eventIncludeAi').checked,updatedAt:now};
       if(editingEntryId){var index=activeDay.entries.findIndex(function(entry){return entry.id===editingEntryId});item.createdAt=activeDay.entries[index].createdAt;activeDay.entries[index]=item}else{item.createdAt=now;activeDay.entries.push(item);if(!activeDay.firstEntryAt)activeDay.firstEntryAt=now}
-      activeDay.entryRevision=(activeDay.entryRevision||0)+1;resetEventForm();await saveActiveDay();setStatus('事件已保存；原来的事前日运没有改写。',false);
+      activeDay.entryRevision=(activeDay.entryRevision||0)+1;resetEventForm();await saveActiveDay();setStatus('事件已保存；原来的事前日运没有改写。',false,'这件事已记下。');
     });
     document.getElementById('eventList').addEventListener('change',function(event){
       if(event.target.matches('input[data-entry-id]'))toggleEntryAi(event.target.dataset.entryId,event.target.checked);
     });
+    function eventDateNote(ctx){
+      return isDailyPlain()?(ctx.shifted?'23点后按次日计（归入 '+ctx.fortuneDate+'）':''):
+        '命理采用 '+ctx.fortuneDate+' '+ctx.dayGz+(ctx.shifted?' · 23点换日':'');
+    }
     function renderEvents(){
       var box=document.getElementById('eventList'),entries=activeDay.entries||[];
       if(!entries.length){box.innerHTML='<div class="empty-copy">还没有事件。先过生活，再回来记录。</div>';return}
       box.innerHTML=entries.slice().sort(function(a,b){return String(a.time).localeCompare(String(b.time))}).map(function(item){
-        var ctx=DailyFortuneEngine.eventContext(activeDay.date,item.time);
-        return '<article class="event-card" data-valence="'+esc(valenceKey(item.valence))+'"><div class="event-meta"><strong>'+esc(item.time||'未记时间')+'</strong><span>'+esc(FEELINGS[valenceKey(item.valence)])+'</span><span>'+esc(item.category)+'</span><span>命理采用 '+esc(ctx.fortuneDate)+' '+esc(ctx.dayGz)+(ctx.shifted?' · 23点换日':'')+'</span></div><p>'+esc(item.text)+'</p><div class="event-actions"><label class="check-line"><input type="checkbox" '+(item.includeInAi!==false?'checked':'')+' data-entry-id="'+esc(item.id)+'">发送给 AI</label><div class="tiny-actions"><button type="button" data-entry-action="edit" data-entry-id="'+esc(item.id)+'">编辑</button><button type="button" data-entry-action="delete" data-entry-id="'+esc(item.id)+'">删除</button></div></div></article>';
+        var note=eventDateNote(DailyFortuneEngine.eventContext(activeDay.date,item.time));
+        return '<article class="event-card" data-valence="'+esc(valenceKey(item.valence))+'"><div class="event-meta"><strong>'+esc(item.time||'未记时间')+'</strong><span>'+esc(FEELINGS[valenceKey(item.valence)])+'</span><span>'+esc(item.category)+'</span>'+(note?'<span>'+esc(note)+'</span>':'')+'</div><p>'+esc(item.text)+'</p><div class="event-actions"><label class="check-line"><input type="checkbox" '+(item.includeInAi!==false?'checked':'')+' data-entry-id="'+esc(item.id)+'">发送给 AI</label><div class="tiny-actions"><button type="button" data-entry-action="edit" data-entry-id="'+esc(item.id)+'">编辑</button><button type="button" data-entry-action="delete" data-entry-id="'+esc(item.id)+'">删除</button></div></div></article>';
       }).join('');
     }
     function editEntry(id){
@@ -833,12 +994,17 @@
     }
     function aiTypeLabel(type){return type==='forecast'?'事前日运':(type==='retroactive'?'补看日运':'事后复盘')}
     function updateAiButton(){
-      var type=activeDay?aiType():'forecast',button=document.getElementById('generateAiButton');button.textContent=type==='review'?'生成日记复盘':(type==='retroactive'?'生成补看详解':'生成事前详解');button.disabled=!!dailyAiRequest;
+      var type=activeDay?aiType():'forecast',button=document.getElementById('generateAiButton');button.textContent=type==='review'?'生成日记复盘':isDailyPlain()?'生成今日详解':(type==='retroactive'?'生成补看详解':'生成事前详解');button.disabled=!!dailyAiRequest;
     }
     function renderAiHistory(){
       var box=document.getElementById('aiHistory'),items=(activeDay.ai||[]).slice().reverse();
       if(!items.length){box.innerHTML='<div class="empty-copy">没有调用 AI。本地日运已经可以单独使用。</div>';return}
-      box.innerHTML=items.map(function(item){var diaryStale=item.type==='review'&&item.entryRevision!==(activeDay.entryRevision||0),engineStale=!!item.engineStale||item.promptVersion!==DailyFortuneEngine.promptVersion,stale=diaryStale||engineStale,reason=item.staleReason||(diaryStale?'日记内容后来有变化':'解释核心已升级');return '<details class="ai-card'+(stale?' stale':'')+'" '+(stale?'':'open')+'><summary><span><strong>'+aiTypeLabel(item.type)+'</strong> · 日记版本 '+item.entryRevision+(stale?' · 旧结果：'+esc(publicReading(reason)):'')+'</span><span>'+esc(new Date(item.createdAt).toLocaleString())+'</span></summary><div class="ai-answer">'+esc(publicReading(item.answer))+'</div></details>'}).join('');
+      box.innerHTML=items.map(function(item){
+        var diaryStale=item.type==='review'&&item.entryRevision!==(activeDay.entryRevision||0),engineStale=!!item.engineStale||item.promptVersion!==DailyFortuneEngine.promptVersion,stale=diaryStale||engineStale,reason=item.staleReason||(diaryStale?'日记内容后来有变化':'解释核心已升级');
+        var heading=isDailyPlain()?(item.type==='review'?'日记复盘':'今日详解')+(stale?' · 旧版解读':''):
+          aiTypeLabel(item.type)+' · 日记版本 '+item.entryRevision+(stale?' · 旧结果：'+publicReading(reason):'');
+        return '<details class="ai-card'+(stale?' stale':'')+'" '+(stale?'':'open')+'><summary><span><strong>'+esc(heading)+'</strong></span><span>'+esc(new Date(item.createdAt).toLocaleString())+'</span></summary><div class="ai-answer">'+esc(displayAiAnswer(item.answer))+'</div></details>';
+      }).join('');
     }
     var keyDialog=document.getElementById('dailyKeyDialog'),keyInput=document.getElementById('dailyKeyInput');
     function showKeyState(){document.getElementById('dailyKeyState').textContent=localStorage.getItem(API_KEY_STORAGE)?'当前浏览器已设置密钥。':'当前浏览器尚未设置密钥。'}
@@ -1001,27 +1167,68 @@
     function evidenceFold(node){var core=(node.topEvidence||node.evidence||[]).slice(0,2),relations=node.allRelations||[];return '<div><ul class="core-evidence">'+(core.length?core:['当前只有基础行动提醒']).map(function(item){return '<li>'+esc(publicReading(item))+'</li>'}).join('')+'</ul><details class="evidence-fold"><summary>展开全部盘面关系（'+relations.length+'）</summary><ul>'+(relations.length?relations.map(function(item){return item.text}):['未见需要展开的有效或受压制关系']).map(function(item){return '<li>'+esc(publicReading(item))+'</li>'}).join('')+'</ul></details></div>'}
     function timelineAiMarkup(node){
       var record=timelineAiByKey[timelineAiKey(node)],history=record&&record.history||[],latest=history[history.length-1],hash=DailyFortuneEngine.timelineFactsHash(node),stale=latest&&(latest.factsHash!==hash||latest.promptVersion!==DailyFortuneEngine.timelinePromptVersion);
+      const heading=isDailyPlain()?(stale?'旧版解读':'这段时间的详解'):
+        (stale?'旧版本解读':'本地保存的AI解读')+(history.length>1?' · 共'+history.length+'版':'');
       return '<div class="timeline-actions"><button class="primary" type="button" '+(dailyAiRequest?'disabled':'')+' data-daily-ai onclick="generateTimelineAi(\''+node.periodKey+'\')">'+(latest?'重新生成AI解读':'生成AI解读')+'</button>'+dailyTimelineClock(node.periodKey)+'</div>'+
-        (latest?'<details class="timeline-ai'+(stale?' stale':'')+'" '+(stale?'':'open')+'><summary><span>'+(stale?'旧版本解读':'本地保存的AI解读')+(history.length>1?' · 共'+history.length+'版':'')+'</span><span>'+esc(new Date(latest.createdAt).toLocaleString())+'</span></summary><div class="ai-answer">'+esc(publicReading(latest.answer))+'</div></details>':'');
+        (latest?timelineAiAnswer(node,latest,stale,heading):'');
     }
-    function timelineNodeDetail(node){return '<div class="timeline-detail"><div><p>'+esc(publicReading(node.annualGrade||node.summary))+'</p>'+(node.annualSummary?'<p class="daily-annual-summary'+(node.annualGrade==='多种可能待定'?' pending':'')+'">'+esc(publicReading(node.annualSummary))+'</p>':'')+lifeFocusMarkup(node.lifeFocus,node.primarySignal)+(node.boundaryWarning?'<div class="boundary-note">'+esc(node.boundaryWarning)+'</div>':'')+'</div>'+evidenceFold(node)+'</div>'+timelineAiMarkup(node)}
+    function timelineAiAnswer(node,latest,stale,heading){
+      return '<details class="timeline-ai'+(stale?' stale':'')+'" data-timeline-ai="'+esc(node.periodKey)+'" '+(stale?'':'open')+'><summary><span>'+esc(heading)+'</span><span>'+esc(new Date(latest.createdAt).toLocaleString())+'</span></summary><div class="ai-answer">'+esc(displayAiAnswer(latest.answer))+'</div></details>';
+    }
+    function plainYearGrade(node){
+      return ({
+        '缺少时辰 · 仅按前三柱节律参考':'未填出生时辰，全年只作大致参考',
+        '当前无年度裁决':'这一年暂无阶段提示'
+      })[node.annualGrade]||publicReading(node.annualGrade)||'这一年暂无阶段提示';
+    }
+    function timelineSummary(node,plain){
+      if(plain)return '<strong>'+esc(node.level==='year'?plainYearGrade(node):plain.title)+'</strong>'+
+        (node.level==='year'?'':'<small>'+esc(plain.tags.join('、'))+'</small>');
+      const summary=esc(publicReading(node.annualGrade||node.summary));
+      return signalBadges(node)+(node.level==='day'?'<small>'+summary+'</small>':
+        '<strong>'+summary+'</strong><small>'+esc(node.themes.join('、')||'平稳观察')+'</small>');
+    }
+    function timelineNodeDetail(node,plain){
+      if(plain){
+        const earlier=node.annualGrade==='多种可能待定'?'全年走向还不明朗，可以先按月看。':'';
+        return (node.level==='year'?(earlier?'<p>'+esc(earlier)+'</p>':''):
+          '<p class="timeline-plain-detail">'+esc(plain.narrative.join(''))+'</p>')+timelineAiMarkup(node);
+      }
+      return '<div class="timeline-detail"><div><p>'+esc(publicReading(node.annualGrade||node.summary))+'</p>'+(node.annualSummary?'<p class="daily-annual-summary'+(node.annualGrade==='多种可能待定'?' pending':'')+'">'+esc(publicReading(node.annualSummary))+'</p>':'')+lifeFocusMarkup(node.lifeFocus,node.primarySignal)+(node.boundaryWarning?'<div class="boundary-note">'+esc(publicReading(node.boundaryWarning))+'</div>':'')+'</div>'+evidenceFold(node)+'</div>'+timelineAiMarkup(node);
+    }
     function renderMonthNode(node,days){
       var open=timelineState.openMonth===node.periodKey;
-      return '<article class="timeline-node month'+(open?' open':'')+'"><button class="timeline-toggle" type="button" aria-expanded="'+open+'" data-timeline-focus="'+esc(node.periodKey)+'" onclick="toggleTimelineMonth(\''+node.periodKey+'\',this)"><span class="timeline-time"><b>'+esc(node.term+' · '+node.gz)+'</b><span>'+esc(chinaDateFromIso(node.startAt)+' 至 '+chinaDateFromIso(node.endAt))+'</span></span><span class="timeline-summary">'+signalBadges(node)+'<strong>'+esc(publicReading(node.annualGrade||node.summary))+'</strong><small>'+esc(node.themes.join('、')||'平稳观察')+'</small></span>'+timelineCount(node)+'<span class="timeline-chevron" aria-hidden="true">›</span></button>'+(open?'<div class="timeline-body">'+timelineNodeDetail(node)+'<div class="timeline-days">'+days.map(renderDayNode).join('')+'</div></div>':'')+'</article>';
+      const plain=isDailyPlain()?DailyPlain.describe(node,{},'month'):null;
+      const period=chinaDateFromIso(node.startAt)+' 至 '+chinaDateFromIso(node.endAt);
+      return '<article class="timeline-node month'+(open?' open':'')+'"><button class="timeline-toggle" type="button" aria-expanded="'+open+'" data-timeline-focus="'+esc(node.periodKey)+'" onclick="toggleTimelineMonth(\''+node.periodKey+'\',this)"><span class="timeline-time"><b>'+esc(plain?node.term+'起':node.term+' · '+node.gz)+'</b><span>'+esc(period)+'</span></span><span class="timeline-summary">'+timelineSummary(node,plain)+'</span>'+timelineCount(node)+'<span class="timeline-chevron" aria-hidden="true">›</span></button>'+
+        (open?'<div class="timeline-body">'+timelineNodeDetail(node,plain)+'<div class="timeline-days">'+days.map(renderDayNode).join('')+'</div></div>':'')+'</article>';
     }
     function renderDayNode(node){
       var open=timelineState.openDay===node.periodKey,day=timelineDaysByDate[node.date],today=node.date===localToday();
-      return '<article id="timeline-'+node.periodKey.replace(/:/g,'-')+'" class="timeline-day'+(today?' today':'')+'"><button class="timeline-day-button" type="button" aria-expanded="'+open+'" data-timeline-focus="'+esc(node.periodKey)+'" onclick="toggleTimelineDay(\''+node.periodKey+'\',this)"><span class="timeline-day-date"><b>'+esc(node.date.slice(5))+'</b><span>'+esc(node.weekday+' · '+node.gz)+'</span></span><span class="timeline-day-copy">'+signalBadges(node)+'<small>'+esc(publicReading(node.annualGrade||node.summary))+'</small></span>'+timelineCount(node)+'</button>'+(open?renderDayDetail(node,day):'')+'</article>';
+      const plain=isDailyPlain()?DailyPlain.describe(node,{timeUnknown:activeProfile?.bazi?.time?.timeUnknown}):null;
+      return '<article id="timeline-'+node.periodKey.replace(/:/g,'-')+'" class="timeline-day'+(today?' today':'')+'"><button class="timeline-day-button" type="button" aria-expanded="'+open+'" data-timeline-focus="'+esc(node.periodKey)+'" onclick="toggleTimelineDay(\''+node.periodKey+'\',this)"><span class="timeline-day-date"><b>'+esc(node.date.slice(5))+'</b><span>'+esc(plain?node.weekday:node.weekday+' · '+node.gz)+'</span></span><span class="timeline-day-copy">'+timelineSummary(node,plain)+'</span>'+timelineCount(node)+'</button>'+
+        (open?renderDayDetail(node,day,plain):'')+'</article>';
     }
-    function renderDayDetail(node,day){
+    function renderDayDetail(node,day,plain){
       var events=day&&day.entries||[],latest=day&&day.ai&&day.ai[day.ai.length-1],stale=latest&&(latest.engineStale||latest.promptVersion!==DailyFortuneEngine.promptVersion||(latest.type==='review'&&latest.entryRevision!==(day.entryRevision||0)));
-      var actual=events.length?events.slice().sort(function(a,b){return String(a.time).localeCompare(String(b.time))}).map(function(item){var ctx=DailyFortuneEngine.eventContext(node.date,item.time);return '<p><strong>'+esc(item.time+' · '+FEELINGS[valenceKey(item.valence)]+' · '+item.category)+'</strong><br>'+esc(item.text)+(ctx.shifted?'<br><small>23点换日：命理采用 '+esc(ctx.fortuneDate+' '+ctx.dayGz)+'</small>':'')+'</p>'}).join(''):'<p>尚无事实记录。</p>';
-      var eventText=(node.eventCandidates||[]).slice(0,2).map(function(item){return '<p><strong>'+esc(item.level)+'：</strong>'+esc(item.text)+'</p>'}).join('')||'<p>未达到多层同向条件，只保留行动提醒。</p>';
-      return '<div class="timeline-day-detail"><div class="prediction-fact-grid"><section class="prediction-fact"><h4>事前信号</h4><p>'+esc(publicReading(node.annualGrade||node.summary))+'</p>'+eventText+'<p>'+esc((node.topEvidence||node.evidence).slice(0,2).join('；')||'未见突出触发')+'</p>'+(node.boundaryWarning?'<p>'+esc(node.boundaryWarning)+'</p>':'')+'</section><section class="prediction-fact actual"><h4>实际记录</h4>'+actual+'</section></div><div class="timeline-actions"><button class="primary" type="button" '+(dailyAiRequest?'disabled':'')+' data-daily-ai onclick="generateTimelineDayAi(\''+node.date+'\')">'+(latest?'重新生成每日AI':'生成每日AI')+'</button>'+dailyTimelineClock(node.periodKey)+'<button type="button" onclick="openTimelineDay(\''+node.date+'\')">打开当天</button></div>'+(latest?'<details class="timeline-ai'+(stale?' stale':'')+'" '+(stale?'':'open')+'><summary><span>'+(stale?'日记后来有变化 · 旧结果':'每日AI解读')+'</span><span>'+esc(new Date(latest.createdAt).toLocaleString())+'</span></summary><div class="ai-answer">'+esc(publicReading(latest.answer))+'</div></details>':'')+'</div>';
+      var actual=events.length?events.slice().sort(function(a,b){return String(a.time).localeCompare(String(b.time))}).map(function(item){
+        const ctx=DailyFortuneEngine.eventContext(node.date,item.time);
+        const note=ctx.shifted?eventDateNote(ctx):'';
+        return '<p><strong>'+esc(item.time+' · '+FEELINGS[valenceKey(item.valence)]+' · '+item.category)+'</strong><br>'+esc(item.text)+(note?'<br><small>'+esc(note)+'</small>':'')+'</p>';
+      }).join(''):'<p>尚无事实记录。</p>';
+      var eventText=(node.eventCandidates||[]).slice(0,2).map(function(item){return '<p><strong>'+esc(item.level)+'：</strong>'+esc(publicReading(item.text))+'</p>'}).join('')||'<p>未达到多层同向条件，只保留行动提醒。</p>';
+      var evidence=publicReading((node.topEvidence||node.evidence||[]).slice(0,2).join('；')).trim()||'未见突出触发';
+      const heading=plain?'当日提示':'事前信号';
+      const reading=plain?'<p>'+esc(plain.narrative.join(''))+'</p><p>'+esc(plain.doNext)+'</p><p>'+esc(plain.watch)+'</p>':
+        '<p>'+esc(publicReading(node.annualGrade||node.summary))+'</p>'+eventText+'<p>'+esc(evidence)+'</p>'+(node.boundaryWarning?'<p>'+esc(publicReading(node.boundaryWarning))+'</p>':'');
+      const aiHeading=plain?(stale?'旧版解读':'今日详解'):(stale?'日记后来有变化 · 旧结果':'每日AI解读');
+      return '<div class="timeline-day-detail"><div class="prediction-fact-grid"><section class="prediction-fact"><h4>'+heading+'</h4>'+reading+'</section><section class="prediction-fact actual"><h4>实际记录</h4>'+actual+'</section></div><div class="timeline-actions"><button class="primary" type="button" '+(dailyAiRequest?'disabled':'')+' data-daily-ai onclick="generateTimelineDayAi(\''+node.date+'\')">'+(latest?'重新生成每日AI':'生成每日AI')+'</button>'+dailyTimelineClock(node.periodKey)+'<button type="button" onclick="openTimelineDay(\''+node.date+'\')">打开当天</button></div>'+
+        (latest?timelineAiAnswer(node,latest,stale,aiHeading):'')+'</div>';
     }
     function renderYearNode(node,months){
-      var open=timelineState.openYear===node.flowYear;
-      return '<article class="timeline-node'+(node.current?' current':'')+'"><button class="timeline-toggle" type="button" aria-expanded="'+open+'" data-timeline-focus="'+esc(node.periodKey)+'" onclick="toggleTimelineYear('+node.flowYear+',this)"><span class="timeline-time"><b>'+esc(node.flowYear+' · '+node.gz)+'</b><span>'+esc(node.age+'岁参考'+(node.current?' · 当前流年':''))+'</span></span><span class="timeline-summary">'+signalBadges(node)+'<strong>'+esc(publicReading(node.annualGrade||node.summary))+'</strong><small>'+esc(node.themes.join('、')||'平稳观察')+'</small></span>'+timelineCount(node)+'<span class="timeline-chevron" aria-hidden="true">›</span></button>'+(open?'<div class="timeline-body">'+timelineNodeDetail(node)+'<div class="timeline-children">'+months.map(function(month){return renderMonthNode(month,timelineChildrenMap[month.periodKey]||[])}).join('')+'</div></div>':'')+'</article>';
+      var open=timelineState.openYear===node.flowYear,plain=isDailyPlain();
+      return '<article class="timeline-node'+(node.current?' current':'')+'"><button class="timeline-toggle" type="button" aria-expanded="'+open+'" data-timeline-focus="'+esc(node.periodKey)+'" onclick="toggleTimelineYear('+node.flowYear+',this)"><span class="timeline-time"><b>'+esc(plain?node.flowYear+' 年':node.flowYear+' · '+node.gz)+'</b><span>'+esc(node.age+'岁参考'+(node.current?(plain?' · 今年':' · 当前流年'):''))+'</span></span><span class="timeline-summary">'+timelineSummary(node,plain)+'</span>'+timelineCount(node)+'<span class="timeline-chevron" aria-hidden="true">›</span></button>'+
+        (open?'<div class="timeline-body">'+timelineNodeDetail(node,plain)+'<div class="timeline-children">'+months.map(function(month){return renderMonthNode(month,timelineChildrenMap[month.periodKey]||[])}).join('')+'</div></div>':'')+'</article>';
     }
     var decadeCache=new Map(),pendingDecade=null;
     function getTimelineDecade(profile,selection){
@@ -1056,9 +1263,16 @@
     function renderTimelineControls(selection){
       var luck=document.getElementById('timelineLuck'),row=selection.row;
       var prefix=selection.beforeStart?'尚未起运 · ':'';
-      luck.textContent=selection.luck.timeUnknown?'缺少时辰 · 仅按前三柱节律参考':
-        row?prefix+(selection.index===selection.currentIndex?'当前大运 · ':'所选大运 · ')+row.gz+' · '+row.startYear+'—'+(row.startYear+9):
-        selection.beforeStart?'尚未起运。可浏览第一步大运。':'当前年份不在已列大运行程。';
+      if(isDailyPlain()){
+        luck.textContent=selection.luck.timeUnknown?'未填出生时辰，时间范围仅供参考':
+          row?(selection.beforeStart?'当年还没进入长期阶段 · ':'')+
+            (selection.index===selection.currentIndex?'当前阶段 · ':'所选阶段 · ')+row.startYear+'—'+(row.startYear+9):
+          selection.beforeStart?'当年还没进入长期阶段，可以查看下一段。':'当前年份没有长期阶段提示。';
+      }else{
+        luck.textContent=selection.luck.timeUnknown?'缺少时辰 · 仅按前三柱节律参考':
+          row?prefix+(selection.index===selection.currentIndex?'当前大运 · ':'所选大运 · ')+row.gz+' · '+row.startYear+'—'+(row.startYear+9):
+          selection.beforeStart?'尚未起运。可浏览第一步大运。':'当前年份不在已列大运行程。';
+      }
       document.getElementById('luckPrevious').disabled=selection.index<=0;
       document.getElementById('luckNext').disabled=!selection.luck.rows.length||selection.index>=selection.luck.rows.length-1;
       document.getElementById('luckCurrent').disabled=selection.luck.timeUnknown||selection.index===selection.currentIndex;
@@ -1086,6 +1300,32 @@
     document.getElementById('luckNext').onclick=function(){selectTimelineLuck(1)};
     document.getElementById('luckCurrent').onclick=function(){selectTimelineLuck(0)};
     document.getElementById('timelineJournalOnly').onchange=renderTimeline;
+    var paintedTimeline=null;
+    function paintTimelineTree(tree,years,months){
+      tree.innerHTML=years.map(function(year){return renderYearNode(year,year.flowYear===timelineState.openYear?months:[])}).join('')||
+        '<div class="empty-copy">这段时间没有已记日记。</div>';
+      syncDailyAi();
+    }
+    function getModeTimelineAnchor(){
+      const buttons=[...document.querySelectorAll('#timelineTree [data-timeline-focus]')];
+      const visible=buttons.filter(button=>{const rect=button.getBoundingClientRect();return rect.bottom>0&&rect.top<innerHeight});
+      const anchor=visible.filter(button=>button.getAttribute('aria-expanded')==='true').at(-1)||visible[0];
+      return anchor?{key:anchor.dataset.timelineFocus,top:anchor.getBoundingClientRect().top}:null;
+    }
+    function repaintModeTimeline(anchor){
+      const tree=document.getElementById('timelineTree');
+      if(!paintedTimeline||tree.inert||paintedTimeline.profile!==activeProfile||!tree.dataset.timelineView)return;
+      const open=new Map([...tree.querySelectorAll('[data-timeline-ai]')].map(item=>[item.dataset.timelineAi,item.open]));
+      renderTimelineControls(paintedTimeline.selection);
+      paintTimelineTree(tree,paintedTimeline.years,paintedTimeline.months);
+      tree.querySelectorAll('[data-timeline-ai]').forEach(item=>{
+        if(open.has(item.dataset.timelineAi))item.open=open.get(item.dataset.timelineAi);
+      });
+      if(anchor){
+        const next=tree.querySelector('[data-timeline-focus="'+CSS.escape(anchor.key)+'"]');
+        if(next)window.scrollBy({top:next.getBoundingClientRect().top-anchor.top,behavior:'instant'});
+      }
+    }
     async function renderTimeline(anchorButton){
       if(!activeProfile||activeView!=='timeline')return;
       var sequence=++timelineRenderSequence,tree=document.getElementById('timelineTree'),profile=activeProfile;
@@ -1119,9 +1359,9 @@
         years.concat(months,dayNodes).forEach(function(item){timelineNodeMap[item.periodKey]=item});
         if(timelineState.openYear!=null)timelineChildrenMap['year:'+timelineState.openYear]=months;
         if(openMonth)timelineChildrenMap[openMonth.periodKey]=dayNodes;
-        tree.innerHTML=years.map(function(year){return renderYearNode(year,year.flowYear===timelineState.openYear?months:[])}).join('')||
-          '<div class="empty-copy">这段时间没有已记日记。</div>';
-        tree.dataset.timelineView=viewKey;tree.inert=false;syncDailyAi();
+        paintedTimeline={profile,selection,years,months};
+        paintTimelineTree(tree,years,months);
+        tree.dataset.timelineView=viewKey;tree.inert=false;
         var findButton=function(key){return tree.querySelector('[data-timeline-focus="'+CSS.escape(key)+'"]')};
         if(restoreFocus)findButton(focus)?.focus({preventScroll:true});
         if(restoreAnchor){
@@ -1131,7 +1371,7 @@
       }catch(error){
         if(!isCurrent())return;
         if(!tree.dataset.timelineView||tree.inert){
-          tree.innerHTML='<div class="empty-copy">时间轴读取失败：'+esc(error.message)+'</div>';
+          tree.innerHTML='<div class="empty-copy">时间轴读取失败：'+esc(displayError(error.message))+'</div>';
           delete tree.dataset.timelineView;
         }else{setStatus('时间轴读取失败：'+error.message,true)}
       }finally{
@@ -1227,7 +1467,9 @@
           await storePut('days',day);
         }
         for(var k=0;k<incomingTimelineAi.length;k++)if(overwrite||!timelineKeys.has(incomingTimelineAi[k].key))await storePut('timelineAi',incomingTimelineAi[k]);
-        var upgrade=await upgradeStoredDailySnapshots();await loadProfiles();setStatus('导入完成：'+parsed.profiles.length+' 位命主，'+parsed.days.length+' 天日记，'+incomingTimelineAi.length+' 条时间轴解读；其中 '+upgrade.changed+' 天已复算为 新版。',false);
+        var upgrade=await upgradeStoredDailySnapshots();await loadProfiles();
+        const counts=parsed.profiles.length+' 份档案，'+parsed.days.length+' 天日记，'+incomingTimelineAi.length+' 条时间轴解读';
+        setStatus('导入完成：'+counts+'；其中 '+upgrade.changed+' 天已复算为新版。',false,'导入完成：'+counts+'。');
       }catch(error){setStatus('导入失败：'+error.message,true)}finally{input.value=''}
     }
     document.addEventListener('DOMContentLoaded',async function(){
@@ -1239,7 +1481,7 @@
         var upgrade=await upgradeStoredDailySnapshots(),syncWarning=await syncBaziProfiles(true);
         await loadProfiles();
         if(syncWarning)setStatus(syncWarning,true);
-        else if(upgrade.changed)setStatus('已保留原冻结时间、日记和 AI 历史，并将 '+upgrade.changed+' 天旧日运复算为 新版。',false);
+        else if(upgrade.changed)setStatus('已保留原冻结时间、日记和 AI 历史，并将 '+upgrade.changed+' 天旧日运复算为 新版。',false,'已更新 '+upgrade.changed+' 天的解读，原日记和 AI 历史仍已保留。');
       }catch(error){setStatus(error.message,true);renderNoProfile()}
       finally{delete document.getElementById('main').dataset.profileStartup}
     });

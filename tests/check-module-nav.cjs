@@ -11,8 +11,17 @@ module.exports = function checkModuleNav(html, currentPage) {
   assert.deepEqual(anchors.map(([,attrs,label])=>[/\bhref="([^"]+)"/.exec(attrs)?.[1],label.trim()]),links);
   assert.deepEqual(anchors.filter(([,attrs])=>attrs.includes('aria-current="page"')).map(([,attrs])=>/\bhref="([^"]+)"/.exec(attrs)[1]),[currentPage]);
   const names = {'index.html':'qimen','bazi.html':'bazi','liuyao.html':'liuyao-post','ziwei.html':'ziwei','daily.html':'daily'};
+  const versions = {
+    'qimen.bundle.css':'20261210.2','bazi.bundle.css':'20261210.2','liuyao-post.bundle.css':'20261210.2',
+    'ziwei.bundle.css':'20261211.1','daily.bundle.css':'20261211.1',
+    'shared-boot.bundle.js':'20261210.2','liuyao-boot.bundle.js':'20261210.2','shared-ui.bundle.js':'20261210.2',
+  };
   const css = names[currentPage]+'.bundle.css';
-  assert(html.includes('href="assets/dist/'+css+'?v=20261210.2"'));
+  const cssUrl='assets/dist/'+css+'?v='+versions[css];
+  assert(html.includes('rel="preload" as="style" href="'+cssUrl+'"'));
+  assert(html.includes('rel="stylesheet" href="'+cssUrl+'"'));
+  const boot=currentPage==='liuyao.html'?'liuyao-boot.bundle.js':'shared-boot.bundle.js';
+  assert(html.includes('src="assets/dist/'+boot+'?v='+versions[boot]+'"'));
   assert.equal(manifest[css].filter(file=>file==='module-nav.css').length,1);
   assert.equal(manifest[css].at(-1),currentPage==='daily.html'?'daily-premium.css':'module-nav.css');
   if (currentPage==='daily.html') {
@@ -20,7 +29,7 @@ module.exports = function checkModuleNav(html, currentPage) {
     assert.doesNotMatch(html,/src="assets\/dist\/shared-ui/);
   } else {
     assert.deepEqual(manifest['shared-ui.bundle.js'],['module-nav.js','premium-base.js']);
-    assert.match(html,/src="assets\/dist\/shared-ui\.bundle\.js\?v=20261210\.2"/);
+    assert(html.includes('src="assets/dist/shared-ui.bundle.js?v='+versions['shared-ui.bundle.js']+'"'));
     assert.doesNotMatch(html,/src="module-nav\.js/);
   }
   const geometry = fs.readFileSync(require.resolve('../module-nav.css'),'utf8');

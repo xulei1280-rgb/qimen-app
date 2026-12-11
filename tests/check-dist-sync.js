@@ -27,7 +27,13 @@ for (const file of engines) {
   }
 }
 const pages={index:'qimen',bazi:'bazi',liuyao:'liuyao-post',ziwei:'ziwei',daily:'daily'};
-const href=name=>'assets/dist/'+name+'?v=20261210.2';
+const versions={
+  'qimen.bundle.css':'20261210.2','bazi.bundle.css':'20261210.2','liuyao-post.bundle.css':'20261210.2',
+  'ziwei.bundle.css':'20261211.1','daily.bundle.css':'20261211.1',
+  'shared-boot.bundle.js':'20261210.2','liuyao-boot.bundle.js':'20261210.2','shared-ui.bundle.js':'20261210.2',
+};
+assert.deepEqual(Object.keys(versions).sort(),Object.keys(manifest).sort());
+const href=name=>'assets/dist/'+name+'?v='+versions[name];
 for (const [page,style] of Object.entries(pages)) {
   const html=fs.readFileSync(path.join(root,page+'.html'),'utf8');
   const links=[...html.matchAll(/<link rel="(preload|stylesheet)"[^>]*href="([^"]+)"/g)];

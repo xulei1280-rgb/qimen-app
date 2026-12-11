@@ -340,6 +340,26 @@ async function ziweiRefinement(browser) {
       const viewport=await page.locator('#chartViewport').boundingBox();
       assert(viewport.x>=0 && viewport.x+viewport.width<=width+1,`Ziwei chart viewport fits ${width}px`);
     }
+    await page.setViewportSize({width:1440,height:1000});
+    await paint(page);
+    assert(await page.evaluate(()=>{
+      const intro=document.querySelector('.page-intro').getBoundingClientRect(),main=document.querySelector('main').getBoundingClientRect();
+      const card=document.querySelector('#entryCard').getBoundingClientRect();
+      return Math.abs(intro.x-card.x)<=1&&Math.abs(main.width-1240)<=1&&Math.abs(card.width-1240)<=1;
+    }),'cast and edit keep the original 1240px alignment');
+    page.once('dialog',dialog=>dialog.accept());
+    const reset=page.locator('#resetBirth');
+    await reset.evaluate(button=>button.addEventListener('click',()=>{
+      const title=document.querySelector('#page-title').getBoundingClientRect();
+      const brand=document.querySelector('.app-brand').getBoundingClientRect();
+      window.stage10ResetHeading={title:title.left,brand:brand.left};
+    },{once:true}));
+    await reset.click();
+    const resetHeading=await page.evaluate(()=>window.stage10ResetHeading);
+    assert(Math.abs(resetHeading.title-resetHeading.brand)<=1,`Ziwei reset moved the title in its first frame: ${JSON.stringify(resetHeading)}`);
+    await visible(birth);
+    assert(await page.evaluate(()=>!document.body.classList.contains('zw-cast')));
+    assert(await page.evaluate(()=>Math.abs(document.querySelector('#page-title').getBoundingClientRect().left-document.querySelector('.app-brand').getBoundingClientRect().left)<=1));
     assert.deepEqual(errors,[]);
     console.log('PASS Edge 紫微首页 1440/850/760/680/390/320、键盘与问号、结果编辑、桌面双模式滚轮及 760/761 断点');
   } finally { await context.close(); }
@@ -945,7 +965,71 @@ async function navigationAlignment() {
       }
       console.log('PASS Edge '+width+' 五页导航 1px 对齐');
     }
+    await stage10ZiweiHeading(page);
   } finally { await browser.close(); }
+}
+
+async function stage10ZiweiHeading(page) {
+  const dir=process.env.STAGE10_SCREENSHOT_DIR;
+  const metrics=()=>page.evaluate(()=>{
+    const box=selector=>document.querySelector(selector).getBoundingClientRect();
+    const root=document.documentElement;
+    return {
+      main:box('main').width, mainX:box('main').left, title:box('#page-title').left,
+      info:box('#zwInfo').left, brand:box('.app-brand').left, ring:[box('.pm-hero-ring').left,box('.pm-hero-ring').right],
+      scroll:innerWidth-root.clientWidth, layout:root.clientWidth, contents:root.scrollWidth
+    };
+  });
+  for(const width of [320,390,760,761,800,1088,1280,1440]){
+    await page.setViewportSize({width,height:900});
+    await page.goto(url('ziwei.html'));
+    await page.locator('.pm-hero-ring').waitFor({state:'attached'});
+    await page.evaluate(()=>document.fonts.ready);
+    const info=page.locator('#zwInfoBtn');
+    for(const withScrollbar of [false,true]){
+      await page.locator('html').evaluate((root,show)=>root.style.overflowY=show?'scroll':'hidden',withScrollbar);
+      await paint(page);
+      const before=await metrics();
+      const expectedX=width>760?before.brand:before.mainX;
+      assert(Math.abs(before.title-expectedX)<=1,`${width}px homepage heading missed its alignment: ${JSON.stringify(before)}`);
+      assert(Math.abs(before.main-Math.min(1240,before.layout-(width>760?40:24)))<=1,`${width}px main width changed`);
+      assert(withScrollbar?before.scroll>=10:before.scroll===0,`${width}px classic scrollbar mode`);
+      assert(before.ring[0]>=-1&&before.ring[1]<=before.layout+1&&before.contents<=before.layout+1,`${width}px ring or document overflow: ${JSON.stringify(before)}`);
+      if(dir&&withScrollbar&&[390,1280,1440].includes(width))await page.screenshot({path:path.join(dir,`ziwei-home-${width}.png`),animations:'disabled'});
+      await info.click();
+      await paint(page);
+      const opened=await metrics();
+      assert.equal(await info.getAttribute('aria-expanded'),'true');
+      assert(Math.abs(opened.title-expectedX)<=1&&Math.abs(opened.info-expectedX)<=1,`${width}px opening explanation misaligned: ${JSON.stringify(opened)}`);
+      if(dir&&withScrollbar&&[390,1280,1440].includes(width))await page.screenshot({path:path.join(dir,`ziwei-info-${width}.png`),animations:'disabled'});
+      await info.click();
+      await paint(page);
+      assert.equal(await info.getAttribute('aria-expanded'),'false');
+      assert(Math.abs((await metrics()).title-expectedX)<=1);
+    }
+    await page.locator('html').evaluate(root=>root.style.overflowY='');
+  }
+  await page.locator('#zwBeijingOption input').check();
+  await page.locator('#zwBuildBirth').click();
+  await visible(page.locator('#zwTabs'));
+  if(dir){
+    await page.waitForFunction(()=>scrollY>0);
+    await page.evaluate(async()=>{
+      await document.fonts.ready;
+      // The page scrolls smoothly to the chart after casting. Wait for it to stop before returning to the heading.
+      let previous=scrollY,stableFrames=0;
+      while(stableFrames<4){
+        await new Promise(requestAnimationFrame);
+        stableFrames=scrollY===previous?stableFrames+1:0;
+        previous=scrollY;
+      }
+      window.scrollTo({top:0,behavior:'instant'});
+    });
+    await paint(page);
+    assert.equal(await page.evaluate(()=>window.scrollY),0,'cast screenshot must show the full heading');
+    await page.screenshot({path:path.join(dir,'ziwei-cast-1440.png'),animations:'disabled',fullPage:true});
+  }
+  console.log('PASS Edge 紫微题头 8 宽度、经典滚条、说明开合与星环边界');
 }
 
 async function recordRefinement(browser) {

@@ -16,7 +16,7 @@ Use a dedicated module worktree when work must happen in parallel.
 
 - Shared branch: `main`
 - 自用版八字年度引擎当前为 `luck-outlook-20261128.19`，轨 2 已收官。
-- 自用版八字双图资源版本为 `20261206.1`。第五至第九阶段已完成，覆盖五模块顶栏、八字与紫微记录互通去重、奇门公农历起盘、日运精修、全站手机端体验优化、DeepSeek 4.1 Flash 模型统一与界面隐藏模型名、六爻 AI 盘面校验根治与在卦论卦、AI 交互与实时计时统一、五页全站防闪旧页（Pre-JS 零跳变）及无长效缓存首屏提速与小文件合并打包（`assets/dist/*?v=20261210.2`、`solar-pillars.js`、`asset-loader.js`）；测试已统一收口到 `tests/`（入口 `node tests/run.js <module> [--browser]`）；打赏版仍为 `2401191`。
+- 自用版八字双图资源版本为 `20261206.1`。第五至第十阶段已完成，覆盖五模块顶栏、八字与紫微记录互通去重、奇门公农历起盘、日运精修与通俗实在化、紫微首页题头对齐、全站手机端体验优化、DeepSeek 4.1 Flash 模型统一与界面隐藏模型名、六爻 AI 盘面校验根治与在卦论卦、AI 交互与实时计时统一、五页全站防闪旧页（Pre-JS 零跳变）及无长效缓存首屏提速与小文件合并打包（`ziwei`/`daily.bundle.css?v=20261211.1`，其余 `assets/dist/*?v=20261210.2`、`solar-pillars.js`、`asset-loader.js`）；测试已统一收口到 `tests/`（入口 `node tests/run.js <module> [--browser]`）；打赏版仍为 `2401191`。
 - 2026-11-07 基线确认：后续从 I 盘最新 `main` 开始。确认时为 `8753c85`，包含新格局喜用引擎和夏令时校正；此提交号是记录点，不锁定后续基线。
 - 本地已清理旧格局喜用备份及已合入的历史分支；有独有提交或未提交改动的旧分支仅保留资料，不作开发基线。下方历史交接提到的备份或分支不代表仍在原位置。
 - Project pages: Qimen homepage `index.html`; Bazi page `bazi.html`; Liuyao page `liuyao.html`; Ziwei page `ziwei.html`
@@ -27,6 +27,14 @@ Use a dedicated module worktree when work must happen in parallel.
 - Module rules: `AGENTS.md` and `docs/codex/modules/`
 
 ## Active Handoff
+
+### 第十阶段 · 紫微首页题头对齐与日运通俗实在化 — 2026-12-11
+
+- 自用版完成第十阶段两项精修（**五大核心算理引擎逐字节冻结**，零新增 HTTP 请求，仅重建 `assets/dist/{ziwei,daily}.bundle.css` 并按产物独立升级为 `?v=20261211.1`，其余 3 个 CSS 与 3 个 JS 打包产物严格保留 `?v=20261210.2`）：
+  - **紫微首页题头左侧对齐（`ziwei-premium.css`、`ziwei.html`）**：桌面端（`>=761px`）仅在未起盘态 `.zw:not(.zw-cast)` 将 `.page-intro` 与 `.zw-info` 左缘精确对齐顶部导航 1048px 视口轨道（`--zw-intro-width` + `--module-scroll-inset`，纯 `left` 定位、零 `translate` 防止重置回首页瞬跳），`.zw main`、移动端（`<=760px`）24px 边距与起盘态（`.zw.zw-cast`）1240px 与命盘齐宽均保持不变；761–1312px 下收敛 `.pm-hero-ring` 防止横向溢流，Pre-JS 零跳变。
+  - **日运通俗模式精简去术语与具体实在化（`daily.html`、`daily-premium.css`）**：在 `daily.html` 内置纯函数 `DailyPlain`（不改冻结 `daily-engine.js`），基于 `weak` 与 `primarySignal.yiDirection`/`direction` 稳定映射 4 档基调（`open`/`cautious`/`mixed`/`steady`）并结合真实场景、主次事务与动静冲突生成具体不空泛的大白话正文与「顺手可做 / 多留个心」互补建议；`plain` 模式下彻底隐去一切内部术语、四柱卡片、把握标签、事件提示卡与原始盘面依据，同时 100% 完整保留 `pro` 专业模式；补齐首绘前模式同步（`daily_display_mode_v1`）、时间轴切模式无损保锚（`decadeWorkers=0`）、单日 `publicReading` 兜底脱敏（根治 `ZP-*` 泄露）及桌面时间轴展开日独占整行（消除相邻折叠卡拉伸留白）。
+- 验收与独立终审：Codex 实施并针对 Antigravity 独立复审揪出的 3 项问题（4 档基调被 `secondarySignals` 压扁、紫微重置瞬跳、1440px 时间轴展开相邻卡拉伸）完成定点补修（白板 `c24c63`：`c264da`、`c0e553`、`c176c3`，截图归档 `I:\codex-temp\qimen-stage10-ziwei-daily\`）；Antigravity 独立验证冻结引擎 SHA-256、60 天真实样本四档基调分布（`open:11 / cautious:14 / mixed:13 / steady:22`）、`shared` 5/5、`ziwei --browser` 3/3、`daily --browser` 2/2、`check-stage5-edge.cjs` 44/44 Edge 断言（0 跳过）与 17/17 实图视觉复核全部 PASS，复用已过验收集提交推送 `origin/main`。
+- 下一步：用户电脑与手机实机刷新确认紫微首页题头对齐与日运通俗表达质感；后续按用户节奏推进自用版向打赏版（`I:\奇门打赏版@2401191`）同步及远期国内近海静态线路迁移。
 
 ### 第九阶段（9A + 9B）· 全站五页防闪旧页 + 无长效缓存首屏提速与小文件打包 — 2026-12-10
 
