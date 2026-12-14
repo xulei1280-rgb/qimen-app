@@ -14,12 +14,13 @@ assert(html.includes('handleQimenAiKeydown(event)') && html.includes('handleQime
 assert(html.includes('function autoGrowQimenAiTextarea') && html.includes('max=164') && html.includes('function resetQimenAiTextarea'), 'Qimen question fields should auto-grow and reset after sending');
 assert(html.includes('function showQimenAiPending') && html.includes('id="qimenAiPending"') && html.includes('AI 正在分析 · 已用 '), 'Qimen AI should show an elapsed analysis status');
 assert(/async function analyzeWithAI\(\)[\s\S]*?showQimenAiPending\(aiRequestId\)[\s\S]*?clearQimenAiPending\(aiRequestId\)/.test(html), 'Qimen AI pending status should start and stop with each request');
-assert(html.includes('src="assets/dist/shared-boot.bundle.js?v=20261210.2"') && html.includes('DeepSeekClient.requestFinal({apiKey:apiKey,messages:messages,maxTokens:16384'), 'Qimen AI should use the shared DeepSeek final-answer fallback');
+assert(html.includes('src="assets/dist/shared-boot.bundle.js?v=20261214.1"') && html.includes('DeepSeekClient.requestFinal({apiKey:apiKey,messages:messages,maxTokens:16384'), 'Qimen AI should use the shared DeepSeek final-answer fallback');
 assert(!html.includes('src="bazi-engine.js') && html.includes("AssetLoader.load('qimenBazi')") && html.includes('id="qimenBaziRecord"') && html.includes('function createQimenBaziProfile'), 'Qimen linked Bazi should load on demand');
 assert(html.includes('BAZI_RECORDS_STORAGE') && html.includes('BaziEngine.createBaziProfile') && html.includes('清除关联'), 'new Qimen Bazi profiles should reuse the Bazi record store and allow clearing');
 assert(html.includes('plateData.linkedBazi=cloneQimenBazi(qimenLinkedBazi)') && html.includes('qimenLinkedBazi=cloneQimenBazi(plateData.linkedBazi)'), 'Qimen plate creation and history loading should retain a frozen Bazi snapshot');
 assert(html.includes('奇门是当前问题、决策与短期应期的主依据') && html.includes('八字只能补充长期趋势、所处阶段与个人倾向'), 'Qimen AI prompt should keep Qimen primary and Bazi supplemental');
 require('./check-module-nav.cjs')(html, 'index.html');
+assert(!html.includes('id="homeGuideCard"') && html.includes('class="site-guide-footer"') && html.includes('data-guide-open'), 'Homepage should use spotlight veil + footer guide replay instead of inline card');
 assert(!html.includes('record-alpha-index') && !html.includes('qm-example-grid'), 'Qimen keeps both history orders and removes the old example');
 assert(html.includes('class="qm-palace-demo"') && /qm-ming-sample">命<\/span> 天盘年命<\/div><\/div>'\+renderQimenPalaceDemo\(\)/.test(html), 'the static demo follows the right legend');
 assert(/id="longitude" value=""/.test(html) && !html.includes('103.99505'), 'longitude must not have an anonymous default');

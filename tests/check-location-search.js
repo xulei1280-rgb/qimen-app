@@ -9,13 +9,28 @@ for(const query of ['', '  ']) assert.deepEqual(places.search(query).map(place=>
 assert.ok(places.search('广东').filter(place=>place.district).length>5);
 for(const query of ['长汀县','温县','安溪县','香格里拉','海淀','师宗','麒麟','南山区','香港','澳门','台北'])assert.ok(places.search(query).length,query);
 assert.ok(places.search('广东 南山').every(place=>place.name.includes('广东')&&place.name.includes('南山')));
+for(const query of ['云南省曲靖市师宗县','云南曲靖师宗','云南师宗','云南省,曲靖市,师宗县'])assert.equal(places.search(query)[0]?.name,'云南省 曲靖市 师宗县',query);
+const qujing=places.search('曲靖市');
+assert.equal(qujing[0]?.name,'云南省 曲靖市');
+assert.ok(qujing.some(place=>place.name==='云南省 曲靖市 麒麟区')&&qujing.some(place=>place.name==='云南省 曲靖市 师宗县'));
+assert.ok(places.search('云林').some(place=>place.name.includes('雲林')));
+for(const query of ['台湾省','台灣','香港特别行政区','澳门特别行政区','澳門'])assert.ok(places.search(query).length,query);
+assert.equal(places.search('西安')[0]?.name,'陕西省 西安市');
+assert.equal(places.search('中山')[0]?.name,'广东省 中山市');
+assert.equal(places.search('海南')[0]?.province,'海南省');
+assert.equal(places.search('九龙')[0]?.name,'香港 九龙');
+assert.equal(places.findMatch({name:'云南省 曲靖市 师宗县（当前位置）',lng:103.99505})?.name,'云南省 曲靖市 师宗县');
+assert.equal(places.provinces().length,34);
+assert.equal(places.districts('北京市','朝阳区').length,0);
+assert.ok(places.cities('广东省').some(c=>c.value==='东莞市'&&c.leaf));
+assert.ok(places.districts('云南省','曲靖市').some(d=>d.value==='师宗县'));
 assert.ok(places.nearest(103.991556,24.827995).name.includes('师宗'));
 assert.equal(places.nearest(0,0),null);
 const loader=fs.readFileSync('asset-loader.js','utf8');
-assert.match(loader,/china-locations\.js\?v=20261122\.1/);
+assert.match(loader,/china-locations\.js\?v=20261214\.1/);
 for(const file of ['bazi.html','ziwei.html','index.html','daily.html']) {
   const html=fs.readFileSync(file,'utf8');
-  assert.match(html,/src="assets\/dist\/shared-boot\.bundle\.js\?v=20261210\.2"/);
+  assert.match(html,/src="assets\/dist\/shared-boot\.bundle\.js\?v=20261214\.1"/);
   assert.doesNotMatch(html,/src="china-locations\.js/);
   assert.doesNotMatch(html,/<input\b(?=[^>]*(?:customLongitude|qimenBaziLongitude))[^>]*>/);
 }

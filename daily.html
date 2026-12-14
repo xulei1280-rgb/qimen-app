@@ -5,15 +5,16 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f3eadb">
   <title>日运日记 · 每日命理记录</title>
-<link rel="preload" as="style" href="assets/dist/daily.bundle.css?v=20261211.1">
+<link rel="preload" as="style" href="assets/dist/daily.bundle.css?v=20261214.1">
 
-  <link rel="stylesheet" href="assets/dist/daily.bundle.css?v=20261211.1">
+  <link rel="stylesheet" href="assets/dist/daily.bundle.css?v=20261214.1">
 
   <style>
     .daily-main:not([data-profile-startup]) #dailyStartup { display:none }
+    .daily-main[data-profile-startup] { min-height: 48vh }
     .daily-main[data-profile-startup] #profileCreator { display:none }
   </style>
-  <script src="module-nav.js?v=20261207.1" defer></script>
+  <script src="module-nav.js?v=20261214.1" defer></script>
 </head>
 <body class="daily-page">
   <header class="top">
@@ -113,11 +114,11 @@
             <fieldset class="daily-basis field wide">
               <legend>时间校对</legend>
               <div class="daily-basis-options">
+                <div class="daily-basis-option"><label><input id="dailyBeijing" name="dailyTimeBasis" type="radio" checked> 北京时间</label></div>
                 <div class="daily-basis-option">
-                  <label><input id="dailyTrueSolar" name="dailyTimeBasis" type="radio" checked> 真太阳时</label>
+                  <label><input id="dailyTrueSolar" name="dailyTimeBasis" type="radio"> 真太阳时</label>
                   <button type="button" class="daily-help" data-term="真太阳时" aria-label="真太阳时说明">?</button>
                 </div>
-                <div class="daily-basis-option"><label><input id="dailyBeijing" name="dailyTimeBasis" type="radio"> 北京时间</label></div>
                 <div class="daily-basis-option">
                   <label><input id="dailyDaylight" type="checkbox"> 夏令时</label>
                   <button type="button" class="daily-help" data-term="夏令时" aria-label="夏令时说明">?</button>
@@ -125,9 +126,10 @@
               </div>
               <p id="dailyDaylightHint" aria-live="polite" hidden></p>
             </fieldset>
-            <div class="field wide">
+            <div class="field wide" id="dailyLocationField" hidden>
               <label for="dailyLocationSearch">出生地点</label>
-              <input id="dailyLocationSearch" type="search" autocomplete="off" placeholder="搜索省、市或县区" aria-controls="dailyLocationResults">
+              <div id="dailyLocationCascade"></div>
+              <input id="dailyLocationSearch" type="search" autocomplete="off" placeholder="搜索省、市或县区，如北京、上海、成都" aria-controls="dailyLocationResults">
               <div id="dailyLocationResults" class="daily-location-results" aria-label="出生地点搜索结果" hidden></div>
               <button id="dailyRecentLocation" type="button" hidden>使用上次地点</button>
               <p id="dailyLocationLabel" aria-live="polite"></p>
@@ -161,7 +163,7 @@
         <div id="todayView" role="tabpanel" aria-labelledby="todayTab">
         <section class="date-rail" aria-label="选择日记日期">
           <button type="button" aria-label="前一天" onclick="shiftDate(-1)">←</button>
-          <input id="activeDate" type="date" aria-label="日记日期" onchange="loadDay(this.value)">
+          <div class="cn-dt daily-active-dt" data-cn-dt="date"><input id="activeDate" type="hidden" onchange="loadDay(this.value)"><input class="cn-dt-year" type="number" min="1900" max="2099" inputmode="numeric" aria-label="日记年份" value="2026"><select class="cn-dt-month" aria-label="日记月份"><option value="1" selected>1月</option></select><select class="cn-dt-day" aria-label="日记日期"><option value="1" selected>1日</option></select></div>
           <button type="button" aria-label="后一天" onclick="shiftDate(1)">→</button>
           <button class="today-button" type="button" onclick="goToday()">回到今天</button>
           <div id="snapshotState" class="snapshot-state"></div>
@@ -187,7 +189,7 @@
           <section class="diary-sheet" aria-labelledby="diaryTitle">
             <div class="section-heading"><div><h2 id="diaryTitle" class="daily-section-title">今天发生了什么</h2><p class="pro-copy">一天可以记录多件事；23 点后会注明命理换日。</p><p class="plain-copy">一天可以记多件事，23 点后按次日计。</p></div></div>
             <form id="eventForm" class="event-form">
-              <div class="field"><label for="eventTime">发生时间</label><input id="eventTime" type="time" required></div>
+              <div class="field"><label for="eventTimeHour">发生时间</label><div class="cn-dt daily-event-dt" data-cn-dt="time"><input id="eventTime" type="hidden" value="12:00"><select id="eventTimeHour" class="cn-dt-hour" aria-label="发生小时"><option value="12" selected>12时</option></select><select class="cn-dt-minute" aria-label="发生分钟"><option value="0" selected>00分</option></select></div></div>
               <div class="field"><label for="eventCategory">事件类别</label><select id="eventCategory"><option>工作</option><option>财务</option><option>人际合作</option><option>亲密关系</option><option>学习文书</option><option>状态恢复</option><option>生活安排</option><option selected>其他</option></select></div>
               <fieldset class="field daily-feelings"><legend>个人感受</legend><div class="daily-feeling-options">
                 <label><input type="radio" name="eventValence" value="好事"> 顺心</label>
@@ -274,6 +276,7 @@
           </div>
         </form>
       </dialog>
+    <footer class="site-guide-footer"><button type="button" class="guide-replay-link" data-guide-open>不确定选哪个板块？重看新手引导</button></footer>
   </main>
 
   <script>
@@ -297,7 +300,7 @@
   });
 })();
 </script>
-<script src="assets/dist/shared-boot.bundle.js?v=20261210.2"></script>
+<script src="assets/dist/shared-boot.bundle.js?v=20261214.1"></script>
 <script src="qimen.js"></script>
   <script src="bazi-shensha.js?v=20261122.1"></script>
   <script src="bazi-engine.js?v=luck-20261128.19"></script>
@@ -440,19 +443,42 @@
       setProfileCreator(open);
       document.getElementById('profileCreateToggle').focus({preventScroll:true});
     }
-    var dailyLocation=null,dailyDateInput=null,previousSolar=true,dailyLocationRequest=0;
-    function selectDailyLocation(place){
+    var dailyLocation=null,dailyDateInput=null,previousSolar=false,dailyLocationRequest=0,dailyLocationPicker=null;
+    async function ensureDailyLocationPicker(){
+      var host=document.getElementById('dailyLocationCascade');
+      if(!host)return;
+      var data=window.ChinaLocations;
+      if(!data){
+        try{data=await AssetLoader.load('locations')}catch(_){return}
+      }
+      if(!dailyLocationPicker&&data.createPicker){
+        dailyLocationPicker=data.createPicker({
+          container:host,
+          ariaPrefix:'出生',
+          initialLocation:dailyLocation,
+          onSelect:function(place){selectDailyLocation(place,true)}
+        });
+      } else if(dailyLocationPicker){
+        dailyLocationPicker.syncFromLocation(dailyLocation);
+      }
+    }
+    function selectDailyLocation(place,fromCascade){
       dailyLocationRequest++;
       dailyLocation=place;
       document.getElementById('dailyLocationSearch').value=place.name;
       document.getElementById('dailyLocationResults').hidden=true;
       document.getElementById('dailyLocationLabel').textContent=place.name+' · 东经 '+place.lng+'°';
       document.getElementById('dailyRecentLocation').hidden=true;
-      document.getElementById('dailyLocationSearch').focus();
+      if(dailyLocationPicker)dailyLocationPicker.syncFromLocation(place);
+      if(!fromCascade)document.getElementById('dailyLocationSearch').focus();
       updateDailyBirthFields();
     }
     function updateDailyBirthFields(){
       var unknown=document.getElementById('dailyTimeUnknown').checked;
+      var solarOn=!unknown&&document.getElementById('dailyTrueSolar').checked;
+      var locField=document.getElementById('dailyLocationField');
+      if(locField)locField.hidden=!solarOn;
+      if(solarOn&&!document.getElementById('profileCreator').hidden)ensureDailyLocationPicker();
       var daylight=document.getElementById('dailyDaylight'),hint=document.getElementById('dailyDaylightHint');
       var echo=document.getElementById('dailyBirthEcho');
       try{
@@ -463,8 +489,8 @@
         else hint.textContent=BirthTime.hint(state)+(!daylight.disabled&&daylight.checked?' 已扣除一小时夏令时。':'');
         hint.hidden=!hint.textContent;
         var parts=dailyDateInput.calendarType==='lunar'?['对应公历 '+BirthDateInput.dateText(input)]:[];
-        if(!unknown&&dailyLocation&&document.getElementById('dailyTrueSolar').checked){
-          var used=BaziEngine.buildBirthTime(input,dailyLocation,true,!daylight.disabled&&daylight.checked).used;
+        if(!unknown&&((solarOn&&dailyLocation)||(!daylight.disabled&&daylight.checked))){
+          var used=BaziEngine.buildBirthTime(input,solarOn?dailyLocation:null,solarOn,!daylight.disabled&&daylight.checked).used;
           parts.push('校正后采用 '+BirthDateInput.dateText(used)+' '+String(used.hour).padStart(2,'0')+':'+String(used.minute).padStart(2,'0'));
         }
         echo.textContent=parts.join(' · ');
@@ -549,7 +575,7 @@
       if(enabled&&!dailyLocation)throw new Error('使用真太阳时请先选择出生地点。');
       if(unknown)input=Object.assign({},input,{hour:12,minute:0});
       var daylight=document.getElementById('dailyDaylight');
-      var time=BaziEngine.buildBirthTime(input,dailyLocation,enabled,!daylight.disabled&&daylight.checked);
+      var time=BaziEngine.buildBirthTime(input,enabled?dailyLocation:null,enabled,!daylight.disabled&&daylight.checked);
       Object.assign(time,{calendarType:dailyDateInput.calendarType,sourceDate:dailyDateInput.sourceDate()});
       if(unknown)time.timeUnknown=true;
       return BaziEngine.createBaziProfile({person:person,gender:gender,time:time});
@@ -563,7 +589,7 @@
         for(var id of profileAliases(existing||profile))setProfileDismissed(id,false);
         localStorage.setItem(ACTIVE_PROFILE_STORAGE,(existing||profile).id);
         await loadProfiles();
-        if(dailyLocation)SharedBirthProfiles.rememberLocation(localStorage,dailyLocation);
+        if(bazi.time.enabled&&dailyLocation)SharedBirthProfiles.rememberLocation(localStorage,dailyLocation);
         setProfileCreator(false);
         document.getElementById('profileSelect').focus();
         setStatus(existing?'这位命主已存在，已切换到原档案。':'已建立日运档案：'+profile.name+'。',false);
@@ -604,11 +630,18 @@
       if(!silent){await loadProfiles();setStatus(warning||'已同步 '+added+' 位新命主。',!!warning)}
       return warning;
     }
+    function formatProfileDisplayName(item){
+      var raw=String(item?.name||'').trim();
+      if(raw&&raw!=='未命名')return raw;
+      var u=item?.bazi?.time?.input||item?.bazi?.time?.used;
+      if(u&&u.year&&u.month&&u.day)return '未命名（'+u.year+'-'+String(u.month).padStart(2,'0')+'-'+String(u.day).padStart(2,'0')+'）';
+      return raw||'未命名';
+    }
     async function loadProfiles(){
       var profiles=(await storeAll('profiles')).sort(function(a,b){return String(a.name).localeCompare(String(b.name),'zh-CN-u-co-pinyin')});
       var select=document.getElementById('profileSelect'),saved;
       try{saved=localStorage.getItem(ACTIVE_PROFILE_STORAGE)}catch(_){}
-      select.innerHTML=profiles.length?profiles.map(function(item){return '<option value="'+esc(item.id)+'">'+esc(item.name)+'</option>'}).join(''):'<option value="">暂无命主</option>';
+      select.innerHTML=profiles.length?profiles.map(function(item){return '<option value="'+esc(item.id)+'">'+esc(formatProfileDisplayName(item))+'</option>'}).join(''):'<option value="">暂无命主</option>';
       if(!profiles.length){activeProfile=null;activeDay=null;renderNoProfile();return}
       var selected=profiles.find(function(item){return item.id===saved})||profiles[0];select.value=selected.id;await switchProfile(selected.id);
     }
@@ -638,8 +671,8 @@
       }catch(error){setStatus(error.message,true)}
     }
     function renderProfile(){
-      var b=activeProfile.bazi,p=b.pillars,labels=[['年',p.year],['月',p.month],['日',p.day],['时',b.time?.timeUnknown?'未知（前三柱参考）':p.hour]];
-      document.getElementById('profileIdentity').innerHTML='<div class="profile-monogram" aria-hidden="true">'+esc((activeProfile.name||'未')[0])+'</div><div class="profile-name">'+esc(activeProfile.name)+'</div><div class="pillars pro-copy">'+labels.map(function(item){return '<span class="pillar-chip">'+item[0]+' <b>'+esc(item[1])+'</b></span>'}).join('')+'</div>'+(b.time?.timeUnknown?'<span class="plain-copy profile-time-note">未填出生时辰</span>':'');
+      var b=activeProfile.bazi,p=b.pillars,labels=[['年',p.year],['月',p.month],['日',p.day],['时',b.time?.timeUnknown?'未知（前三柱参考）':p.hour]],displayName=formatProfileDisplayName(activeProfile);
+      document.getElementById('profileIdentity').innerHTML='<div class="profile-monogram" aria-hidden="true">'+esc((displayName||'未')[0])+'</div><div class="profile-name">'+esc(displayName)+'</div><div class="pillars pro-copy">'+labels.map(function(item){return '<span class="pillar-chip">'+item[0]+' <b>'+esc(item[1])+'</b></span>'}).join('')+'</div>'+(b.time?.timeUnknown?'<span class="plain-copy profile-time-note">未填出生时辰</span>':'');
     }
     async function switchDailyView(view){
       if(activeView!==view)stopDailyAi();
@@ -1428,7 +1461,7 @@
       var profile=activeProfile;
       try{
         var days=await profileDays(profile.id);
-        if(!confirm('删除命主“'+profile.name+'”以及 '+days.length+' 天日记？此操作不可撤销，建议先导出备份。'))return;
+        if(!confirm('删除命主“'+formatProfileDisplayName(profile)+'”以及 '+days.length+' 天日记？此操作不可撤销，建议先导出备份。'))return;
         stopDailyAi();
         var newDismissals=[...profileAliases(profile)].filter(function(id){return !setProfileDismissed(id,true)});
         try{await removeProfileAndDays(profile.id)}catch(error){newDismissals.forEach(function(id){setProfileDismissed(id,false)});throw error}
@@ -1474,6 +1507,7 @@
     }
     document.addEventListener('DOMContentLoaded',async function(){
       if(typeof BirthDateInput==='undefined'||typeof DailyFortuneEngine==='undefined')return;
+      if(window.ChineseDateTime)ChineseDateTime.mountAll(document);
       initDailyBirthFields();
       document.getElementById('activeDate').value=localToday();
       try{

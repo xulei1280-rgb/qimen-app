@@ -12,9 +12,9 @@ module.exports = function checkModuleNav(html, currentPage) {
   assert.deepEqual(anchors.filter(([,attrs])=>attrs.includes('aria-current="page"')).map(([,attrs])=>/\bhref="([^"]+)"/.exec(attrs)[1]),[currentPage]);
   const names = {'index.html':'qimen','bazi.html':'bazi','liuyao.html':'liuyao-post','ziwei.html':'ziwei','daily.html':'daily'};
   const versions = {
-    'qimen.bundle.css':'20261210.2','bazi.bundle.css':'20261210.2','liuyao-post.bundle.css':'20261210.2',
-    'ziwei.bundle.css':'20261211.1','daily.bundle.css':'20261211.1',
-    'shared-boot.bundle.js':'20261210.2','liuyao-boot.bundle.js':'20261210.2','shared-ui.bundle.js':'20261210.2',
+    'qimen.bundle.css':'20261214.1','bazi.bundle.css':'20261214.1','liuyao-post.bundle.css':'20261214.1',
+    'ziwei.bundle.css':'20261214.1','daily.bundle.css':'20261214.1',
+    'shared-boot.bundle.js':'20261214.1','liuyao-boot.bundle.js':'20261214.1','shared-ui.bundle.js':'20261214.1',
   };
   const css = names[currentPage]+'.bundle.css';
   const cssUrl='assets/dist/'+css+'?v='+versions[css];
@@ -32,8 +32,14 @@ module.exports = function checkModuleNav(html, currentPage) {
     assert(html.includes('src="assets/dist/shared-ui.bundle.js?v='+versions['shared-ui.bundle.js']+'"'));
     assert.doesNotMatch(html,/src="module-nav\.js/);
   }
+  assert.doesNotMatch(html, /class="nav-guide-btn"/, `${currentPage} must keep the top nav bar pure without extra guide pill`);
+  assert.match(html, /class="guide-replay-link"[^>]*data-guide-open[^>]*>/, `${currentPage} must expose footer guide replay trigger`);
+  assert.doesNotMatch(html, /<input\b[^>]*type="(?:date|time|datetime-local)"/, `${currentPage} must use unified Chinese date/time controls instead of native date/time inputs`);
   const geometry = fs.readFileSync(require.resolve('../module-nav.css'),'utf8');
   assert.match(geometry,/@media \(max-width:520px\)[\s\S]*grid-template-columns:\s*repeat\(5,minmax\(0,1fr\)\)/);
+  const navJs = fs.readFileSync(require.resolve('../module-nav.js'),'utf8');
+  assert.match(navJs, /siteGuideTour/);
+  assert.match(navJs, /不要既起奇门又起六爻/);
 };
 
 if (require.main === module) {

@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, maximum-scale=3.0">
 <title>奇门遁甲 - 时家转盘排盘</title>
-<link rel="preload" as="style" href="assets/dist/qimen.bundle.css?v=20261210.2">
+<link rel="preload" as="style" href="assets/dist/qimen.bundle.css?v=20261214.1">
 
-<link rel="stylesheet" href="assets/dist/qimen.bundle.css?v=20261210.2">
+<link rel="stylesheet" href="assets/dist/qimen.bundle.css?v=20261214.1">
 
 </head>
 <body>
@@ -83,9 +83,10 @@
               <button type="button" id="eventLocationDisplay" aria-expanded="false" aria-controls="eventLocationPanel" onclick="toggleQimenLocationPanel()">请选择起局地点（省 / 市 / 县区）</button>
               <button id="qimenGeolocate" type="button" onclick="useBrowserLocation()" title="使用浏览器定位读取经度，只保存在本机">定位</button>
               <div id="eventLocationPanel" class="qm-location-panel" hidden>
-                <label>事情发生地 / 此刻所在地 <input id="eventLocationSearch" type="search" autocomplete="off" placeholder="搜索省 / 市 / 县区" oninput="renderQimenLocations()"></label>
+                <div id="eventLocationCascade"></div>
+                <label>事情发生地 / 此刻所在地 <input id="eventLocationSearch" type="search" autocomplete="off" placeholder="搜索省 / 市 / 县区，如北京、曲靖、师宗" oninput="renderQimenLocations()"></label>
                 <div id="eventLocationList" class="qm-location-list"></div>
-                <small>输入地名筛选；查询仅在本机进行。</small>
+                <small>可按省/市/县点选，或直接输入地名匹配；查询仅在本机进行。</small>
               </div>
               <span class="solar-preview" id="solarPreview" role="status"></span>
             </div>
@@ -102,13 +103,14 @@
             <form class="bazi-link-form" id="qimenBaziForm" hidden onsubmit="createQimenBaziProfile(event)">
               <input type="text" id="qimenBaziName" placeholder="姓名/标记（可选）">
               <select id="qimenBaziGender" aria-label="八字性别"><option value="男">男</option><option value="女">女</option></select>
-              <label>出生日期 <input type="date" id="qimenBaziDate" required></label>
-              <label>出生时间 <input type="time" id="qimenBaziTime" required></label>
-              <div class="wide"><span id="qimenBaziLocationDisplay">选择出生地</span>
-                <input type="search" id="qimenBaziLocationSearch" placeholder="搜索出生省 / 市 / 县区" oninput="renderQimenLocations('birth')">
+              <label class="wide">出生日期 <span class="cn-dt" data-cn-dt="date"><input type="hidden" id="qimenBaziDate" value="1990-01-01"></span></label>
+              <label class="wide">出生时间 <span class="cn-dt" data-cn-dt="time"><input type="hidden" id="qimenBaziTime" value="12:00"></span></label>
+              <label><input type="checkbox" id="qimenBaziTrueSolar" onchange="syncQimenBaziSolar()"> 真太阳时</label>
+              <div class="wide" id="qimenBaziLocationWrap" hidden><span id="qimenBaziLocationDisplay">选择出生地</span>
+                <div id="qimenBaziLocationCascade"></div>
+                <input type="search" id="qimenBaziLocationSearch" placeholder="搜索出生省 / 市 / 县区，如北京、上海、成都" oninput="renderQimenLocations('birth')">
                 <div id="qimenBaziLocationList" class="qm-location-list"></div>
               </div>
-              <label><input type="checkbox" id="qimenBaziTrueSolar" checked> 真太阳时</label>
               <button type="submit">保存并关联</button>
             </form>
           </details>
@@ -221,6 +223,7 @@
     </div>
   </aside>
   </div>
+  <footer class="site-guide-footer"><button type="button" class="guide-replay-link" data-guide-open>不确定选哪个板块？重看新手引导</button></footer>
 </main>
 
 <script>
@@ -244,10 +247,10 @@
   });
 })();
 </script>
-<script src="assets/dist/shared-boot.bundle.js?v=20261210.2"></script>
+<script src="assets/dist/shared-boot.bundle.js?v=20261214.1"></script>
 <script src="qimen.js"></script>
 <script src="solar-pillars.js?v=20261210.2"></script>
-<script src="assets/dist/shared-ui.bundle.js?v=20261210.2" defer></script>
+<script src="assets/dist/shared-ui.bundle.js?v=20261214.1" defer></script>
 <script src="qimen-premium.js?v=20261207.2" defer></script>
 <script>
 var currentCal='solar',selectedPalace=null,plateData=null;
@@ -265,7 +268,7 @@ var LONGITUDE_STORAGE='qimen_longitude';
 var LOCATION_STORAGE='qimen_location';
 var qimenLocation=null,qimenBirthLocation=null;
 var qimenRememberedLocation=null,qimenHistoricalLocation=false,qimenLocationRequest=0;
-var qimenCalendarRequest=0,qimenBaziRequest=0,qimenPlaceSearch=[0,0];
+var qimenCalendarRequest=0,qimenBaziRequest=0,qimenPlaceSearch=[0,0],qimenPickers=[null,null];
 var BAZI_RECORDS_STORAGE='bazi_records';
 var plateInputFingerprint='';
 var qimenAiRequestSeq=0;
@@ -409,6 +412,11 @@ function clearQimenLinkedBazi(){
   cancelQimenBaziAction();
   qimenLinkedBazi=null;renderQimenBaziLink();markPlateDirty();
 }
+function syncQimenBaziSolar(){
+  var wrap=document.getElementById('qimenBaziLocationWrap'),checked=document.getElementById('qimenBaziTrueSolar')?.checked;
+  if(wrap)wrap.hidden=!checked;
+  if(checked&&!document.getElementById('qimenBaziForm').hidden)renderQimenLocations('birth');
+}
 function toggleQimenBaziForm(){
   var form=document.getElementById('qimenBaziForm');
   if(!form)return;
@@ -416,14 +424,18 @@ function toggleQimenBaziForm(){
   qimenPlaceSearch[1]++;
   cancelQimenBaziAction();
   if(form.hidden)renderQimenBaziLink();
-  else renderQimenLocations('birth');
+  else {
+    if(window.ChineseDateTime)ChineseDateTime.mountAll(form);
+    syncQimenBaziSolar();
+  }
 }
 function createQimenBaziProfile(event){
   event?.preventDefault();
   var date=document.getElementById('qimenBaziDate').value,time=document.getElementById('qimenBaziTime').value,match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(date),clock=/^(\d{2}):(\d{2})$/.exec(time);
   if(!match||!clock||(document.getElementById('qimenBaziTrueSolar').checked&&!qimenBirthLocation)){alert('请填写有效的出生日期、时间；真太阳时须选择出生地。');return}
   if(!window.QimenBirthLink||!window.BaziEngine)return waitForQimenBazi(createQimenBaziProfile);
-  var bazi=BaziEngine.createBaziProfile({person:document.getElementById('qimenBaziName').value.trim(),gender:document.getElementById('qimenBaziGender').value,input:{year:Number(match[1]),month:Number(match[2]),day:Number(match[3]),hour:Number(clock[1]),minute:Number(clock[2])},location:qimenBirthLocation,useTrueSolar:document.getElementById('qimenBaziTrueSolar').checked});
+  var useSolar=document.getElementById('qimenBaziTrueSolar').checked;
+  var bazi=BaziEngine.createBaziProfile({person:document.getElementById('qimenBaziName').value.trim(),gender:document.getElementById('qimenBaziGender').value,input:{year:Number(match[1]),month:Number(match[2]),day:Number(match[3]),hour:Number(clock[1]),minute:Number(clock[2])},location:useSolar?qimenBirthLocation:null,useTrueSolar:useSolar});
   var records=getRecords(BAZI_RECORDS_STORAGE),now=Date.now(),record={id:now.toString(36),name:(bazi.person||'未命名')+' '+bazi.pillars.day+'日',createdAt:new Date(now).toLocaleString(),createdTs:now,updatedTs:now,bazi:bazi,aiHistory:[],luckSelection:null};
   records.unshift(record);if(!setRecords(BAZI_RECORDS_STORAGE,records))return;
   qimenLinkedBazi=qimenBaziSnapshot(record);
@@ -780,6 +792,7 @@ function presentQimenLocation(location){
   qimenLocation=location;
   document.getElementById('longitude').value=location?String(location.lng):'';
   document.getElementById('eventLocationDisplay').textContent=location?.name||'请选择起局地点（省 / 市 / 县区）';
+  if(qimenPickers[0])qimenPickers[0].syncFromLocation(location);
 }
 function setQimenLocationPanel(open, focusSearch=true){
   qimenPlaceSearch[0]++;
@@ -828,6 +841,24 @@ async function renderQimenLocations(kind){
     catch(error){if(request===qimenPlaceSearch[slot]&&!panel.hidden)list.textContent='地点搜索暂不可用，请重新搜索。';return}
   }
   if(request!==qimenPlaceSearch[slot]||panel.hidden)return;
+  if(!qimenPickers[slot]&&data.createPicker){
+    qimenPickers[slot]=data.createPicker({
+      container:document.getElementById(prefix+'Cascade'),
+      ariaPrefix:birth?'出生':'起局',
+      initialLocation:birth?qimenBirthLocation:qimenLocation,
+      onSelect:function(place,meta){
+        if(birth){
+          qimenPlaceSearch[1]++;cancelQimenBaziAction();qimenBirthLocation=place;
+          document.getElementById('qimenBaziLocationDisplay').textContent=place.name;
+          if(!meta?.keepOpen)document.getElementById('qimenBaziLocationList').innerHTML='';
+          return;
+        }
+        setQimenLocation(place,Boolean(meta?.keepOpen));
+      }
+    });
+  } else if(qimenPickers[slot]){
+    qimenPickers[slot].syncFromLocation(birth?qimenBirthLocation:qimenLocation);
+  }
   var matches=data.search(document.getElementById(prefix+'Search').value);
   list.innerHTML=matches.map(function(loc){
     return '<button type="button" onclick="selectQimenLocation('+data.locations.indexOf(loc)+','+birth+')">'+esc(loc.name)+'</button>';
@@ -835,18 +866,26 @@ async function renderQimenLocations(kind){
 }
 function selectQimenLocation(index,kind){
   var loc=window.ChinaLocations?.locations[index];if(!loc)return;
-  if(kind===true){qimenPlaceSearch[1]++;cancelQimenBaziAction();qimenBirthLocation=loc;document.getElementById('qimenBaziLocationDisplay').textContent=loc.name;document.getElementById('qimenBaziLocationList').innerHTML='';return}
-  setQimenLocation(loc);
+  if(kind===true){
+    qimenPlaceSearch[1]++;cancelQimenBaziAction();qimenBirthLocation=loc;
+    document.getElementById('qimenBaziLocationDisplay').textContent=loc.name;
+    document.getElementById('qimenBaziLocationList').innerHTML='';
+    if(qimenPickers[1])qimenPickers[1].syncFromLocation(loc);
+    return;
+  }
+  setQimenLocation(loc,false);
 }
-function setQimenLocation(loc){
+function setQimenLocation(loc,keepOpen){
   var location=explicitQimenLocation(loc);
   if(!location||!document.getElementById('useTrueSolar').checked)return false;
   qimenLocationRequest++;
   qimenHistoricalLocation=false;
   qimenRememberedLocation=location;
   presentQimenLocation(location);
-  setQimenLocationPanel(false);
-  document.getElementById('eventLocationDisplay').focus({preventScroll:true});
+  if(!keepOpen){
+    setQimenLocationPanel(false);
+    document.getElementById('eventLocationDisplay').focus({preventScroll:true});
+  }
   saveSolarSettings();refreshSolarPreview();markPlateDirty();
   return true;
 }

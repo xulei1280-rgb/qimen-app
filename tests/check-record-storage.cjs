@@ -118,6 +118,7 @@ async function checkQimenLunarStorage(browser) {
   try {
     const page=await context.newPage();
     await context.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
+    await context.addInitScript(()=>{localStorage.setItem('qimen_guide_seen_v1','1')});
     await page.goto(url('index.html'));
     const expected={year:2025,month:6,day:3,isLeap:true,hour:9,minute:30};
     const auto='qimen_auto_history',saved='qimen_history';
@@ -196,7 +197,7 @@ async function run() {
           const page = await context.newPage(), errors = [];
           page.on('pageerror', e=>errors.push(e.message));
           await page.route('**/*', route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
-          await page.addInitScript(({key,raw})=>{if(raw!==null)localStorage.setItem(key,raw)}, {key:mod.key,raw});
+          await page.addInitScript(({key,raw})=>{localStorage.setItem('qimen_guide_seen_v1','1');if(raw!==null)localStorage.setItem(key,raw)}, {key:mod.key,raw});
           await page.goto(url(mod.page));
           // Count writes after initialization, including any refused direct mutation.
           await page.evaluate(key=>{

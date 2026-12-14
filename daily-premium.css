@@ -111,7 +111,7 @@
 .profile-name { font: 650 19px/1.35 var(--pm-serif); overflow-wrap: anywhere; }
 .pillar-chip { padding: 3px 7px; border-radius: 6px; background: var(--daily-paper); color: var(--pm-muted); font-size: 12px; }
 .pillar-chip b { color: var(--daily-pine); font-weight: 650; }
-.daily-main #profileSelect { width: clamp(145px, 15vw, 200px); font-size: 13px; }
+.daily-main #profileSelect { width: clamp(165px, 18vw, 225px); font-size: 13px; }
 .daily-main .profile-actions .danger { background: transparent; border-color: transparent; color: var(--pm-cinnabar); }
 .daily-main .profile-actions .danger:hover { background: var(--daily-red-wash); }
 .daily-main .profile-creator {
@@ -184,9 +184,13 @@
 .daily-modes { gap: 2px; margin-block: 3px; padding: 2px; border: 1px solid var(--pm-line-strong); border-radius: 8px; background: var(--pm-card); }
 .daily-main .daily-modes button { min-height: 29px; padding: 2px 8px; border: 0; border-radius: 5px; color: var(--pm-muted); }
 .daily-main .daily-modes button[aria-pressed="true"] { background: var(--daily-pine); color: #f3e0b2; }
-.date-rail { display: grid; grid-template-columns: 38px minmax(136px, 169px) 38px auto minmax(0,1fr); align-items: center; gap: 7px; padding: 7px; border: 1px solid var(--pm-line); border-radius: 12px; background: var(--pm-card-2); }
-.daily-main .date-rail :is(button,input) { min-height: 38px; border-radius: 10px; }
-.daily-main .date-rail input { font-variant-numeric: tabular-nums; }
+.date-rail { display: grid; grid-template-columns: 38px auto 38px auto minmax(0,1fr); align-items: center; gap: 7px; padding: 7px; border: 1px solid var(--pm-line); border-radius: 12px; background: var(--pm-card-2); }
+.daily-main .date-rail :is(button,input,select) { min-height: 38px; border-radius: 10px; }
+.daily-main .date-rail .daily-active-dt { flex-wrap: nowrap; gap: 4px; }
+.daily-main .date-rail .daily-active-dt input.cn-dt-year { flex: none; width: 72px; min-width: 72px; padding: 4px 5px; }
+.daily-main .date-rail .daily-active-dt select { flex: none; width: auto; padding: 4px 6px; }
+.daily-main .daily-event-dt { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.daily-main .daily-event-dt select { width: 100%; }
 .snapshot-state { color: var(--pm-muted); font-size: 12px; text-align: right; padding-inline: 5px; }
 .workspace-grid { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 15px; margin-top: 13px; }
 .fortune-sheet { display: grid; grid-template-columns: 64px minmax(0,1fr); overflow: hidden; }
@@ -351,8 +355,9 @@
   .daily-intro p { margin-top: 4px; font-size: 12px; }
   .daily-main .profile-deck { padding: 9px 11px; gap: 7px; }
   .profile-identity, .profile-actions { gap: 5px; }
+  .profile-actions { width: 100%; }
   .profile-name { font-size: 16px; }
-  .daily-main #profileSelect { width: 120px; }
+  .daily-main #profileSelect { flex: 1 1 200px; width: auto; min-width: 175px; max-width: 100%; }
   .profile-create-form { grid-template-columns: minmax(0,1fr) auto; gap: 9px 10px; }
   .daily-main .birth-date-controls { grid-template-columns: minmax(76px,1.2fr) repeat(2,minmax(0,1fr)); }
   .daily-main .birth-date-controls :is(input,select) { padding-inline: 4px; }
@@ -364,9 +369,12 @@
       linear-gradient(135deg,#756144 50%,transparent 50%) right 2px center / 4px 4px no-repeat,
       var(--pm-card);
   }
-  .date-rail { grid-template-columns: 34px minmax(111px,1fr) 34px minmax(65px,auto); gap: 3px; }
-  .daily-main .date-rail button { padding-inline: 3px; }
-  .daily-main .date-rail input { padding-inline: 4px; }
+  .date-rail { grid-template-columns: 34px minmax(0,1fr) 34px; gap: 5px; }
+  .daily-main .date-rail .daily-active-dt { justify-content: center; flex-wrap: nowrap; }
+  .daily-main .date-rail .daily-active-dt input.cn-dt-year { flex: none; width: 70px; min-width: 70px; padding: 4px 3px; }
+  .daily-main .date-rail .daily-active-dt select { flex: none; width: auto; padding: 4px 3px; }
+  .date-rail .today-button { grid-column: 1 / -1; justify-self: start; }
+  .daily-main .date-rail button { padding-inline: 8px; }
   .snapshot-state { grid-column: 1 / -1; text-align: left; }
   .fortune-sheet { display: block; padding: 10px; }
   .fortune-copy { padding: 0; }

@@ -182,6 +182,35 @@ h1{
   .pm-motion .pm-pop{animation:pm-pop .45s var(--pm-ease) both}
 }
 
+/* ---------- 共用省市县三级联动 & 中文日期时间控件 ---------- */
+.loc-cascade{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}
+.loc-cascade select{box-sizing:border-box;width:100%;min-width:0;min-height:38px;padding:6px 8px;border:1px solid var(--pm-line-strong,rgba(110,84,44,.26));border-radius:10px;background:#fffdf8;color:var(--pm-text,#24201a);font:inherit;font-size:13.5px}
+.loc-cascade select:disabled{opacity:.55;cursor:not-allowed}
+.loc-cascade select[hidden]{display:none}
+.loc-cascade:has(select[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
+html[data-theme="dark"] .loc-cascade select{background:rgba(19,24,50,.92);color:#eceef6;border-color:rgba(190,200,240,.22)}
+@media (max-width:520px){
+  .loc-cascade{grid-template-columns:1fr;gap:6px}
+  .loc-cascade:has(select[hidden]){grid-template-columns:1fr}
+}
+
+.cn-dt{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%;min-width:0}
+.cn-dt input.cn-dt-year,.cn-dt select{
+  box-sizing:border-box;min-width:0;min-height:38px;padding:6px 8px;
+  border:1px solid var(--pm-line-strong,rgba(110,84,44,.26));border-radius:10px;
+  background:#fffdf8;color:var(--pm-text,#24201a);font:inherit;font-size:14px;
+  font-variant-numeric:tabular-nums;
+}
+.cn-dt input.cn-dt-year{width:76px;text-align:center}
+.cn-dt select{width:auto;max-width:100%}
+.cn-dt button.cn-dt-clear{
+  min-height:34px;padding:0 10px;border:1px solid var(--pm-line-strong,rgba(110,84,44,.24));
+  border-radius:8px;background:transparent;color:var(--pm-muted,#7a6f62);font-size:12.5px;cursor:pointer;
+}
+.cn-dt button.cn-dt-clear:hover{color:var(--pm-text,#24201a);border-color:var(--pm-gold,#b08a46)}
+.cn-dt button.cn-dt-clear[hidden]{display:none}
+html[data-theme="dark"] .cn-dt input.cn-dt-year,html[data-theme="dark"] .cn-dt select{background:rgba(19,24,50,.92);color:#eceef6;border-color:rgba(190,200,240,.22)}
+
 /* ---------- 题头响应式 ---------- */
 @media (max-width:800px){
   h1{font-size:40px}

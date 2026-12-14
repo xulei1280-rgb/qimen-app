@@ -40,6 +40,7 @@ async function screenshot(page, name) {
       const preview = page.locator(kind === 'bazi' ? '#solarPreview' : '#daylightSavingPreview');
       assert.match(await preview.textContent(), /1990.*06.*30.*23:30/);
       await submit(page, kind);
+      await page.locator(kind === 'bazi' ? '#resultArea' : '#chartPanel').waitFor({ state: 'visible' });
       let rows = await records(page, kind);
       assert.equal(rows.length, 1);
       const id = rows[0].id;

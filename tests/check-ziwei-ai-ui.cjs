@@ -98,7 +98,7 @@ const {chromium, launchOptions, url} = require('./check-playwright-env.cjs');
 async function firstPaintAndBirthFlow(browser) {
   const screenshotDir = process.env.ZIWEI_FOUC_SCREENSHOT_DIR;
   const pageUrl = process.argv[2] || url("ziwei.html");
-  const viewportIds = ["#page-title", ".zw .sub", "#entryCard", "#birthYear", "#zwTimeOptions", "#locationTrigger"];
+  const viewportIds = ["#page-title", ".zw .sub", "#entryCard", "#birthYear", "#zwTimeOptions", "#zwBuildBirth"];
   const defaultValues = ["1990", "1", "1", "12", "0"];
   for (const width of [390, 1280]) {
     const page = await browser.newPage({viewport:{width,height:900},reducedMotion:"reduce"});
@@ -117,16 +117,16 @@ async function firstPaintAndBirthFlow(browser) {
         return [x,y,width,height];
       }));
       const assertHome = async () => {
-        for (const selector of [".zw-natal", ".zw-luck", "#birthLocationCoord"]) {
+        for (const selector of [".zw-natal", ".zw-luck", "#birthLocationCoord", "#longitudeField"]) {
           assert.equal(await page.locator(selector).isVisible(), false, selector);
         }
-        assert.equal(await page.locator("#zwBirthBasis > :first-child").getAttribute("id"), "zwSolarOption");
-        assert.equal(await page.locator("#zwSolarOption + #zwBeijingOption").count(), 1);
+        assert.equal(await page.locator("#zwBirthBasis > :first-child").getAttribute("id"), "zwBeijingOption");
+        assert.equal(await page.locator("#zwBeijingOption + #zwSolarOption").count(), 1);
         assert(await page.locator("#zwSolarOption #zwSolarHelp").isVisible());
-        assert(await page.locator("#zwSolarOption input").isChecked());
+        assert(await page.locator("#zwBeijingOption input").isChecked());
         assert(await page.locator("#zwTimeOptions > #zwSaveChoice:last-child").isVisible());
         assert.equal(await page.locator("#locationTrigger + #birthLocationCoord").count(), 1);
-        assert.equal(await page.locator("#birthLocationDisplay").innerText(), "请选择出生地（省 / 市 / 县区）");
+        assert.equal((await page.locator("#birthLocationDisplay").textContent()).trim(), "请选择出生地（省 / 市 / 县区）");
         assert.equal(await page.locator("#personLabel").getAttribute("placeholder"), "姓名或备注（选填）");
         assert.deepEqual(await page.locator("#birthYear,#birthMonth,#birthDay,#birthHour,#birthMinute").evaluateAll(inputs => inputs.map(input => input.value)), defaultValues);
         const eyebrow = page.locator(".page-intro .pm-eyebrow");

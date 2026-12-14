@@ -163,16 +163,16 @@ async function todayAndJournal(page, width, original) {
     assert(positions[0].y < positions[1].y, 'mobile must show summary before diary');
     await page.locator('.date-rail .today-button').focus();
     await page.keyboard.press('Tab');
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'eventTime');
-    // Native segmented time fields may take more than one Tab.
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'eventTimeHour');
+    // Unified Chinese time selects take hour -> minute -> category.
     const visited = [];
     for (let step = 0; step < 6; step++) {
       await page.keyboard.press('Tab');
-      visited.push(await page.evaluate(() => document.activeElement.id));
+      visited.push(await page.evaluate(() => document.activeElement.id || document.activeElement.className));
       if (visited.at(-1) === 'eventCategory') break;
     }
     assert.equal(visited.at(-1), 'eventCategory');
-    assert(visited.slice(0,-1).every(id=>id==='eventTime'));
+    assert(visited.slice(0,-1).every(token=>/cn-dt-/.test(token)));
   } else {
     assert(positions[0].x < positions[1].x && Math.abs(positions[0].y - positions[1].y) < 90, 'desktop diary is beside summary');
   }
@@ -187,7 +187,8 @@ async function todayAndJournal(page, width, original) {
   for (const key of ['x','width','height']) assert(Math.abs(navBefore[key]-navWithTerm[key])<=1,'dialog preserves nav '+key);
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.activeElement.matches('#layerStrip .daily-term'));
-  await page.locator('#eventTime').fill('23:00');
+  await page.locator('#eventTimeHour').selectOption('23');
+  await page.locator('.daily-event-dt .cn-dt-minute').selectOption('0');
   await page.locator('input[name="eventValence"][value="坏事"]').check();
   await page.locator('#eventText').fill('夜间新记');
   await page.locator('#eventIncludeAi').uncheck();
@@ -214,9 +215,9 @@ async function todayAndJournal(page, width, original) {
   if(width===1440) assert(calendar.x+calendar.width<entries.x,'desktop review divides the calendar and journal results');
   else assert(calendar.y<entries.y,'mobile has calendar before the journal results');
   await page.locator('#journalCalendar button').click();
-  await page.waitForFunction(() => document.activeElement.id==='activeDate');
+  await page.waitForFunction(() => document.activeElement && document.activeElement.matches('.daily-active-dt .cn-dt-year'));
   await assertFits(page, 'today viewport overflow');
-  await page.locator('#activeDate').evaluate(control=>control.blur());
+  await page.evaluate(()=>document.activeElement&&document.activeElement.blur());
   await screenshot(page, 'daily-'+width+'-plain');
 }
 
@@ -462,6 +463,9 @@ async function legacyAliases(page) {
 async function birthForm(page) {
   await page.locator('#profileCreateToggle').click();
   await page.locator('#profileName').fill('闰月离线样本');
+  assert(await page.locator('#dailyBeijing').isChecked());
+  assert.equal(await page.locator('#dailyLocationField').isVisible(),false);
+  await page.locator('#dailyTrueSolar').check();
   assert(await page.locator('#dailyTrueSolar').isChecked());
   await page.locator('#birthYear').fill('2025');
   await page.locator('#birthMonth').selectOption('7');

@@ -28,9 +28,9 @@ for (const file of engines) {
 }
 const pages={index:'qimen',bazi:'bazi',liuyao:'liuyao-post',ziwei:'ziwei',daily:'daily'};
 const versions={
-  'qimen.bundle.css':'20261210.2','bazi.bundle.css':'20261210.2','liuyao-post.bundle.css':'20261210.2',
-  'ziwei.bundle.css':'20261211.1','daily.bundle.css':'20261211.1',
-  'shared-boot.bundle.js':'20261210.2','liuyao-boot.bundle.js':'20261210.2','shared-ui.bundle.js':'20261210.2',
+  'qimen.bundle.css':'20261214.1','bazi.bundle.css':'20261214.1','liuyao-post.bundle.css':'20261214.1',
+  'ziwei.bundle.css':'20261214.1','daily.bundle.css':'20261214.1',
+  'shared-boot.bundle.js':'20261214.1','liuyao-boot.bundle.js':'20261214.1','shared-ui.bundle.js':'20261214.1',
 };
 assert.deepEqual(Object.keys(versions).sort(),Object.keys(manifest).sort());
 const href=name=>'assets/dist/'+name+'?v='+versions[name];
@@ -41,7 +41,7 @@ for (const [page,style] of Object.entries(pages)) {
   const css=style+'.bundle.css',boot=page==='liuyao'?'liuyao-boot.bundle.js':'shared-boot.bundle.js';
   assert.deepEqual(links.filter(item=>item[1]==='preload').map(item=>item[2]),[href(css)],page);
   assert.deepEqual(links.filter(item=>item[1]==='stylesheet').map(item=>item[2]),
-    page==='liuyao'?['premium-base.css?v=20261209.1',href(css)]:[href(css)],page);
+    page==='liuyao'?['premium-base.css?v=20261214.1',href(css)]:[href(css)],page);
   assert.equal(scripts.filter(item=>item[1]===href(boot)).length,1,page);
   const ui=scripts.filter(item=>item[1]===href('shared-ui.bundle.js'));
   assert.equal(ui.length,page==='daily'?0:1,page);

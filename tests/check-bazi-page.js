@@ -5,7 +5,7 @@ const crypto = require('crypto');
 const vm = require('vm');
 
 const html = fs.readFileSync('bazi.html', 'utf8');
-assert(html.includes('src="assets/dist/shared-boot.bundle.js?v=20261210.2"') && html.includes('DeepSeekClient.requestFinal({apiKey:key,messages:messages,maxTokens:16384'), 'Bazi AI should use the shared DeepSeek final-answer fallback');
+assert(html.includes('src="assets/dist/shared-boot.bundle.js?v=20261214.1"') && html.includes('DeepSeekClient.requestFinal({apiKey:key,messages:messages,maxTokens:16384'), 'Bazi AI should use the shared DeepSeek final-answer fallback');
 assert(!html.includes("model:'deepseek-chat'"), 'Bazi AI should not use the retired non-thinking model alias');
 require('./check-module-nav.cjs')(html, 'bazi.html');
 assert(!/id="baziRecordImport"|on(?:click|change)="(?:exportBaziRecords|importBaziRecords)\(/.test(html), 'record backup remains callable without page controls');
@@ -307,7 +307,7 @@ const shensha = fs.readFileSync('bazi-shensha.js', 'utf8');
 const engine = fs.readFileSync('bazi-engine.js', 'utf8');
 const loaderSource=fs.readFileSync('asset-loader.js','utf8');
 const {manifest}=require('../scripts/build-dist.cjs');
-assert(manifest['shared-boot.bundle.js'].includes('birth-time.js') && html.includes('src="assets/dist/shared-boot.bundle.js?v=20261210.2"'), 'bazi page should load the birth-time helper in the boot bundle');
+assert(manifest['shared-boot.bundle.js'].includes('birth-time.js') && html.includes('src="assets/dist/shared-boot.bundle.js?v=20261214.1"'), 'bazi page should load the birth-time helper in the boot bundle');
 assert(/baziEngine:\s*"baziShenSha"/.test(loaderSource) && !/src="bazi-(?:engine|shensha|visuals|glossary)\.js/.test(html), 'chart engine, rules, visuals and dictionary all load on demand');
 assert(loaderSource.includes('bazi-visuals.js?v=20261206.1') && manifest['bazi.bundle.css'].includes('bazi-visuals.css'), 'trend chart and styles use the frozen visual sources');
 assert(html.includes('<i aria-hidden="true">177 条</i>'), 'dictionary count must reserve its final width before JS');
@@ -346,9 +346,9 @@ assert(/function buildBazi\(\)[\s\S]*showBaziResult\(\)/.test(html), 'buildBazi 
 assert(/function buildBazi\(\)[\s\S]*autoSaveBuild[\s\S]*saveBaziRecord/.test(html), 'buildBazi should auto-save when the checkbox is enabled');
 assert(/id="autoSaveBuild" type="checkbox" checked/.test(html), 'auto-save should default on');
 assert(!html.includes('birthTimeDisplay'), 'birth time fields should have no duplicate summary');
-assert(/id="useTrueSolar" type="radio" name="birthTimeBasis" checked [^>]+> 真太阳时/.test(html) &&
-  html.indexOf('id="useTrueSolar"')<html.indexOf('id="useBeijingTime"') &&
-  !/id="useBeijingTime"[^>]+checked/.test(html) && html.includes('请选择出生地'), 'new form defaults to true solar time with unconfirmed location');
+assert(/id="useBeijingTime" type="radio" name="birthTimeBasis" checked [^>]+> 北京时间/.test(html) &&
+  html.indexOf('id="useBeijingTime"')<html.indexOf('id="useTrueSolar"') &&
+  !/id="useTrueSolar"[^>]+checked/.test(html) && html.includes('请选择出生地') && /id="birthLocationField" hidden/.test(html), 'new form defaults to Beijing time with location field hidden until true solar is chosen');
 assert(html.includes('id="birthLocationField"') && html.includes('locationField.hidden=!enabled'), 'birth address should only be shown for true solar time');
 assert(/function buildBazi\(\)[\s\S]*editingActiveRecord[\s\S]*saveBaziRecord/.test(html), 'editing a saved bazi should sync the saved record after rebuilding');
 assert(html.includes('修改时间和地址') && html.includes('onclick="editCurrentBaziInput()"'), 'basic info should expose an edit time/location action');
@@ -3121,7 +3121,9 @@ async function checkBaziRecordActions() {
 
   node('autoSaveBuild').checked=true;
   scriptContext.resetBaziFormToNow();
-  assert(node('useTrueSolar').checked && !node('birthLocationField').hidden && scriptContext.selectedLocation===null);
+  assert(node('useBeijingTime').checked && node('birthLocationField').hidden && scriptContext.selectedLocation===null);
+  node('useTrueSolar').checked=true; scriptContext.refreshSolarPreview();
+  assert(!node('birthLocationField').hidden);
   node('locationPanel').hidden=true;
   assertStrict.equal(scriptContext.buildBazi(),false);
   assertStrict.match(node('birthLocationError').textContent,/确认出生地/);

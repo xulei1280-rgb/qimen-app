@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>紫微斗数 · 本地原型</title>
-  <link rel="preload" as="style" href="assets/dist/ziwei.bundle.css?v=20261211.1">
+  <link rel="preload" as="style" href="assets/dist/ziwei.bundle.css?v=20261214.1">
 
   <script>
     (() => {
@@ -1093,7 +1093,7 @@
       *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
     }
   </style>
-  <link rel="stylesheet" href="assets/dist/ziwei.bundle.css?v=20261211.1">
+  <link rel="stylesheet" href="assets/dist/ziwei.bundle.css?v=20261214.1">
 
 </head>
 <body class="zw">
@@ -1184,8 +1184,8 @@
               <div class="radio-row" id="zwTimeOptions">
                 <span class="zw-home-copy zw-time-label" aria-hidden="true">时间校对：</span>
                 <div class="birth-basis" id="zwBirthBasis">
-                  <span class="zw-solar-option" id="zwSolarOption"><label><input class="chart-input" type="radio" name="timeBasis" value="trueSolar" checked> 真太阳时</label><button id="zwSolarHelp" type="button" class="zw-help zw-help-inline" data-zw-term="真太阳时" aria-label="真太阳时是什么意思">?</button></span>
-                  <label id="zwBeijingOption"><input class="chart-input" type="radio" name="timeBasis" value="beijing"> 北京时间</label>
+                  <label id="zwBeijingOption"><input class="chart-input" type="radio" name="timeBasis" value="beijing" checked> 北京时间</label>
+                  <span class="zw-solar-option" id="zwSolarOption"><label><input class="chart-input" type="radio" name="timeBasis" value="trueSolar"> 真太阳时</label><button id="zwSolarHelp" type="button" class="zw-help zw-help-inline" data-zw-term="真太阳时" aria-label="真太阳时是什么意思">?</button></span>
                 </div>
                 <span class="birth-dst"><label><input class="chart-input" id="useDaylightSaving" type="checkbox"> 夏令时</label><button type="button" class="zw-help zw-help-inline" data-zw-term="夏令时" aria-label="夏令时适用时间说明">?</button></span>
                 <label class="save-choice" id="zwSaveChoice"><input id="autoSaveBuild" type="checkbox" checked> 排盘后保存 <small>修改已保存命盘会更新原记录</small></label>
@@ -1193,7 +1193,7 @@
             </fieldset>
             <div class="solar-preview" id="daylightSavingPreview" role="status" aria-live="polite" hidden></div>
 
-            <div class="location-field" id="longitudeField">
+            <div class="location-field" id="longitudeField" hidden>
               <span class="zw-home-copy zw-birth-row-label">出生地址</span>
               <p class="zw-birth-basis-note">真太阳时按出生地校正钟表时间。不确定出生地时，可选北京时间。</p>
               <button class="location-trigger" id="locationTrigger" type="button" aria-expanded="false" aria-controls="locationPanel">
@@ -1203,9 +1203,10 @@
               </button>
               <small id="birthLocationCoord" hidden>开启真太阳时后必须选择地点</small>
               <div class="location-panel" id="locationPanel" hidden>
-                <label class="field"><span>搜索出生地</span><input id="locationSearch" type="search" autocomplete="off" placeholder="例如：长汀、温县、师宗"></label>
+                <div id="locationCascade"></div>
+                <label class="field"><span>搜索出生地</span><input id="locationSearch" type="search" autocomplete="off" placeholder="例如：北京、上海、成都"></label>
                 <div class="location-list" id="locationList" role="listbox" aria-label="出生地点"></div>
-                <div class="privacy-note">输入省、市或县区名筛选；查询仅在本机进行。</div>
+                <div class="privacy-note">可按省/市/县点选，或输入省、市、县区名筛选；查询仅在本机进行。</div>
               </div>
               <input class="chart-input" id="longitude" type="hidden" value="">
               <button type="button" id="zwRecentLocation" class="button" hidden></button>
@@ -1298,7 +1299,7 @@
         <section class="panel horoscope-card" aria-labelledby="horoscope-title">
           <h2 id="horoscope-title">大限与流年</h2>
           <div class="horoscope-controls">
-            <label class="field"><span>目标日期</span><input id="targetDate" type="date" min="1900-01-01" max="2099-12-31"></label>
+            <label class="field"><span>目标日期</span><span class="cn-dt" data-cn-dt="date"><input id="targetDate" type="hidden"></span></label>
             <button class="button secondary" id="horoscopeButton" type="button">查看运限</button>
           </div>
           <p class="horoscope-state" id="horoscopeState">选择日期后点击按钮，不会自动切换。</p>
@@ -1375,6 +1376,7 @@
       <p class="rule-note">固定规则：正月初一分年与切运、自然年虚岁、闰月十五日前后分月；大限宫干沿用本命原宫干；时辰按左闭右开区间，01:00 起丑、03:00 起寅、23:00 起晚子。真太阳时跨时辰须二次确认。</p>
       <p class="rule-note">宫干飞化按本盘同一套 iztro 默认十干四化表（与生年、大限、流年四化同源）计算，只作结构展示，不参与排盘。</p>
     </details>
+    <footer class="site-guide-footer"><button type="button" class="guide-replay-link" data-guide-open>不确定选哪个板块？重看新手引导</button></footer>
   </main>
 
   <dialog id="apiKeyDialog" aria-labelledby="api-key-title">
@@ -1404,11 +1406,11 @@
     </div>
   </dialog>
 
-  <script src="assets/dist/shared-boot.bundle.js?v=20261210.2"></script>
+  <script src="assets/dist/shared-boot.bundle.js?v=20261214.1"></script>
 <script src="vendor/iztro/2.5.8/iztro.min.js"></script>
   <script src="ziwei-engine.js?v=20261107.1"></script>
-  <script src="ziwei-page.js?v=20261210.1"></script>
-  <script src="assets/dist/shared-ui.bundle.js?v=20261210.2"></script>
+  <script src="ziwei-page.js?v=20261214.1"></script>
+  <script src="assets/dist/shared-ui.bundle.js?v=20261214.1"></script>
   <script src="ziwei-premium.js?v=20261207.1"></script>
   <script src="ziwei-glossary.js?v=20261209.1"></script>
 </body>

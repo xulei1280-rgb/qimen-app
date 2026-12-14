@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
   const assets = {
-    locations: ['china-locations.js?v=20261122.1', 'ChinaLocations'],
+    locations: ['china-locations.js?v=20261214.1', 'ChinaLocations'],
     lunar: ['vendor/iztro/2.5.8/iztro.min.js', 'iztro'],
     records: ['record-alpha-index.js?v=20261207.2', 'RecordAlphaIndex'],
     baziShenSha: ['bazi-shensha.js?v=20261122.1', 'BaziShenSha'],

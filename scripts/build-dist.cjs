@@ -11,9 +11,9 @@ const manifest = {
   'liuyao-post.bundle.css': ['liuyao-premium.css', 'record-alpha-index.css', 'module-nav.css'],
   'ziwei.bundle.css': ['premium-base.css', 'record-alpha-index.css', 'ziwei-premium.css', 'birth-date-input.css', 'module-nav.css'],
   'daily.bundle.css': ['premium-base.css', 'module-nav.css', 'birth-date-input.css', 'daily-premium.css'],
-  'shared-boot.bundle.js': ['asset-loader.js', 'birth-date-input.js', 'birth-time.js', 'shared-birth-profiles.js', 'deepseek-client.js'],
+  'shared-boot.bundle.js': ['asset-loader.js', 'birth-date-input.js', 'chinese-datetime.js', 'birth-time.js', 'shared-birth-profiles.js', 'deepseek-client.js'],
   'shared-ui.bundle.js': ['module-nav.js', 'premium-base.js'],
-  'liuyao-boot.bundle.js': ['asset-loader.js', 'solar-pillars.js', 'deepseek-client.js', 'liuyao-usegod.js', 'liuyao-verdict.js'],
+  'liuyao-boot.bundle.js': ['asset-loader.js', 'chinese-datetime.js', 'solar-pillars.js', 'deepseek-client.js', 'liuyao-usegod.js', 'liuyao-verdict.js'],
 };
 
 function buildManifest() {

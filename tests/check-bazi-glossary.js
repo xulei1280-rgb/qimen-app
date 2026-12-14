@@ -79,7 +79,7 @@ assert.ok(!html.includes('src="bazi-glossary.js') && fs.readFileSync(path.join(r
 for (const label of ['命格', '成格', '主用', '佐用', '忌', '五行', '喜用']) {
   assert.ok(g.search(label).includes(g.get(label)), label + ' remains searchable');
 }
-assert.match(html, /href="assets\/dist\/bazi\.bundle\.css\?v=20261210\.2"/);
+assert.match(html, /href="assets\/dist\/bazi\.bundle\.css\?v=20261214\.1"/);
 for (const reason of ['render', 'view', 'mode', 'reset']) assert.ok(html.includes(`dispatchBaziView('${reason}')`), reason + ' event');
 assert.ok(html.includes("dispatchBaziView('luck-'+part)"));
 assert.ok(html.includes("new CustomEvent('bazi:view',{detail:{snapshot:currentBazi,luckContext:luckContext,reason:reason}})"));

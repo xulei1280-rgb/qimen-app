@@ -307,7 +307,8 @@
     return `东经 ${Number(location.lng).toFixed(4)}°${latitude}`;
   }
 
-  function selectLocation(location, markDirty = true) {
+  let locationPicker = null;
+  function selectLocation(location, markDirty = true, keepOpen = false) {
     locationRequest++;
     state.selectedLocation = location ? {
       name: String(location.name || "自定义地点"),
@@ -316,8 +317,11 @@
     } : null;
     elements.longitude.value = state.selectedLocation ? String(state.selectedLocation.lng) : "";
     renderBirthLocationLabel();
-    elements.locationPanel.hidden = true;
-    elements.locationTrigger.setAttribute("aria-expanded", "false");
+    if (locationPicker) locationPicker.syncFromLocation(state.selectedLocation);
+    if (!keepOpen) {
+      elements.locationPanel.hidden = true;
+      elements.locationTrigger.setAttribute("aria-expanded", "false");
+    }
     if (markDirty && state.selectedLocation && window.SharedBirthProfiles) {
       window.SharedBirthProfiles.rememberLocation(localStorage, state.selectedLocation);
     }
@@ -365,6 +369,16 @@
       }
     }
     if (request !== locationRequest || elements.locationPanel.hidden) return;
+    if (!locationPicker && data.createPicker) {
+      locationPicker = data.createPicker({
+        container: $("locationCascade"),
+        ariaPrefix: "出生",
+        initialLocation: state.selectedLocation,
+        onSelect: (place, meta) => selectLocation(place, true, Boolean(meta?.keepOpen)),
+      });
+    } else if (locationPicker) {
+      locationPicker.syncFromLocation(state.selectedLocation);
+    }
     const matches = data.search(elements.locationSearch.value);
     elements.locationList.replaceChildren();
     if (!matches.length) {
@@ -1451,7 +1465,7 @@
       $("zwBirthActions").prepend(save);
       elements.locationTrigger.insertBefore(elements.birthLocationCoord, elements.locationTrigger.lastElementChild);
     } else {
-      basis.prepend(option);
+      basis.prepend(beijing);
       option.appendChild(help);
       $("zwTimeOptions").appendChild(save);
       elements.locationTrigger.after(elements.birthLocationCoord);
@@ -1811,6 +1825,7 @@
   applyDensity(state.density, false);
   state.records = loadRecords();
   birthDateInput.setDate("solar", { year: 1990, month: 1, day: 1 }, { hour: 12, minute: 0 });
+  if (window.ChineseDateTime) window.ChineseDateTime.mountAll(document);
   elements.targetDate.value = todayText();
   try { elements.apiKey.value = localStorage.getItem(API_KEY_STORAGE) || ""; } catch (_) { /* shown on save */ }
   syncConditionalFields();
