@@ -307,7 +307,7 @@ function runPageContracts() {
   const premiumCss = fs.readFileSync(path.join(ROOT, "ziwei-premium.css"), "utf8");
   const centerRule = html.match(/\.center-content\s*\{([^}]*)\}/)?.[1];
   assert(centerRule && !/min-height:\s*100%/.test(centerRule), "中心格仍存在循环百分比最小高度");
-  const styleOrder = ["assets/dist/ziwei.bundle.css?v=20261214.1"];
+  const styleOrder = ["assets/dist/ziwei.bundle.css?v=20261215.1"];
   assert(html.includes('rel="preload" as="style" href="'+styleOrder[0]+'"'), '紫微首屏 preload 与正式样式同版');
   assert(/@media\(min-width:761px\)\{[\s\S]*?\.zw:not\(\.zw-cast\) \.page-intro\{[^}]*--module-scroll-inset/.test(premiumCss) &&
     premiumCss.includes('.zw:not(.zw-cast) .pm-hero-ring{left:-20px;right:-20px}'), '紫微仅排盘前桌面题头采用顶栏坐标，星环两侧收 20px');

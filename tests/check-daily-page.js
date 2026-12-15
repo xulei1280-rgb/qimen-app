@@ -255,7 +255,7 @@ assert((dailyHtml.match(/<h1>/g) || []).length === 1 && !dailyHtml.includes('cla
 [...dailyHtml.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].filter((match) => match[1].trim()).forEach((match) => new Function(match[1]));
 assert(!dailyHtml.includes('prompt(') && !dailyHtml.includes('BaziGlossary.mount(') && !dailyHtml.includes('class="page-intro"'), 'shared glossary and inline secrets must stay isolated');
 assert(dailyHtml.indexOf('id="fortuneTitle"')<dailyHtml.indexOf('id="eventForm"') && dailyHtml.indexOf('id="eventForm"')<dailyHtml.indexOf('id="dailyEvidence"'), 'summary, diary, then optional evidence in document order');
-const sheetOrder=['assets/dist/daily.bundle.css?v=20261214.1'];
+const sheetOrder=['assets/dist/daily.bundle.css?v=20261215.1'];
 const styles=[...dailyHtml.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(match=>match[1]);
 const preloads=[...dailyHtml.matchAll(/<link rel="preload" as="style" href="([^"]+)"/g)].map(match=>match[1]);
 assert(JSON.stringify(styles)===JSON.stringify(sheetOrder) && JSON.stringify(preloads)===JSON.stringify(sheetOrder), 'daily uses the scoped styles and preloads in order');

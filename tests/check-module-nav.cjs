@@ -12,9 +12,9 @@ module.exports = function checkModuleNav(html, currentPage) {
   assert.deepEqual(anchors.filter(([,attrs])=>attrs.includes('aria-current="page"')).map(([,attrs])=>/\bhref="([^"]+)"/.exec(attrs)[1]),[currentPage]);
   const names = {'index.html':'qimen','bazi.html':'bazi','liuyao.html':'liuyao-post','ziwei.html':'ziwei','daily.html':'daily'};
   const versions = {
-    'qimen.bundle.css':'20261214.1','bazi.bundle.css':'20261214.1','liuyao-post.bundle.css':'20261214.1',
-    'ziwei.bundle.css':'20261214.1','daily.bundle.css':'20261214.1',
-    'shared-boot.bundle.js':'20261214.1','liuyao-boot.bundle.js':'20261214.1','shared-ui.bundle.js':'20261214.1',
+    'qimen.bundle.css':'20261215.1','bazi.bundle.css':'20261215.1','liuyao-post.bundle.css':'20261215.1',
+    'ziwei.bundle.css':'20261215.1','daily.bundle.css':'20261215.1',
+    'shared-boot.bundle.js':'20261214.1','liuyao-boot.bundle.js':'20261214.1','shared-ui.bundle.js':'20261215.1',
   };
   const css = names[currentPage]+'.bundle.css';
   const cssUrl='assets/dist/'+css+'?v='+versions[css];

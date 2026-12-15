@@ -1359,6 +1359,12 @@ async function stage7Mobile(browser) {
       await fits(page,"Qimen birth profile");
       await page.goto(url("liuyao.html"));
       await textControls("#castTimePicker .cn-dt-year, #castTimePicker select");
+      assert(await page.locator("#castTimePicker").evaluate(el=>{
+        const boxes=['.cn-dt-year','.cn-dt-month','.cn-dt-day','.cn-dt-hour','.cn-dt-minute','.cast-now-btn'].map(s=>el.querySelector(s).getBoundingClientRect());
+        return Math.abs(boxes[0].top-boxes[1].top)<=2 && Math.abs(boxes[1].top-boxes[2].top)<=2
+          && boxes[3].top>=boxes[0].bottom-1
+          && Math.abs(boxes[3].top-boxes[4].top)<=2 && Math.abs(boxes[4].top-boxes[5].top)<=2;
+      }),"Liuyao mobile time grid puts Y/M/D on row 1 and H/M/Now on row 2");
       await page.locator("#question").fill("朋友欠我的钱能要回来吗");
       await page.evaluate(()=>finishCast("manual",[7,8,7,8,7,8],collectMeta()));
       await page.locator("#whyDetails > summary").click();
@@ -1727,7 +1733,7 @@ async function stage12ExperienceFlow(browser) {
       assert(await replay.evaluate(el=>el===document.activeElement),name+' footer replay restores focus on Escape');
     }
 
-    // 2. Homepage first-visit 3-step spotlight tour (1A + 2B) on desktop + mobile + persistence
+    // 2. Homepage first-visit 3-step spotlight tour (1A + 2B) on desktop + mobile + scroll lock + persistence
     await page.evaluate(()=>localStorage.removeItem('qimen_guide_seen_v1'));
     await page.goto(url('index.html'));
     const tour=page.locator('#siteGuideTour');
@@ -1735,6 +1741,12 @@ async function stage12ExperienceFlow(browser) {
     assert.equal(await tour.getAttribute('data-step'),'1');
     assert.match(await tour.textContent(),/不要既起奇门又起六爻/);
     assert.deepEqual(await page.locator('.appbar .module-nav a.sgt-lit').evaluateAll(a=>a.map(n=>n.getAttribute('href'))),['index.html','liuyao.html']);
+    // Verify scroll lock while spotlight tour is open (wheel + programmatic scroll stay pinned at top)
+    assert(await page.evaluate(()=>document.documentElement.classList.contains('sgt-lock')),'html.sgt-lock active during tour');
+    await page.mouse.wheel(0,600);
+    await page.evaluate(()=>window.scrollTo(0,500));
+    await paint(page);
+    assert.equal(await page.evaluate(()=>window.scrollY),0,'page must stay locked at top while spotlight tour is open');
     // Clicking dim veil advances Step 1 -> Step 2 (八字 · 紫微)
     await page.mouse.click(20,500);
     assert.equal(await tour.getAttribute('data-step'),'2');
@@ -1743,9 +1755,10 @@ async function stage12ExperienceFlow(browser) {
     await tour.locator('.sgt-next').click();
     assert.equal(await tour.getAttribute('data-step'),'3');
     assert.deepEqual(await page.locator('.appbar .module-nav a.sgt-lit').evaluateAll(a=>a.map(n=>n.getAttribute('href'))),['daily.html']);
-    // Clicking 开始使用 closes & persists seen flag
+    // Clicking 开始使用 closes & releases scroll lock & persists seen flag
     await tour.locator('.sgt-next').click();
     await hidden(tour);
+    assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('sgt-lock')),false,'html.sgt-lock released after tour');
     assert.equal(await page.locator('.appbar .module-nav a.sgt-lit').count(),0);
     assert.equal(await page.evaluate(()=>localStorage.getItem('qimen_guide_seen_v1')),'1');
     await page.reload();

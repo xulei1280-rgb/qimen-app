@@ -456,7 +456,7 @@ assert.doesNotMatch(html,/用神与初判留痕/);
 assert.match(html,/function showTerm\(term,position,kind\)/);
 assert.match(html,/id="termDialog"/);
 assert.match(html,/function copySharePlate\(\)/);
-for(const needle of ['liuyao-share-image.js?v=20261117.1','assets/dist/liuyao-post.bundle.css?v=20261214.1','class="ly-save-image"','ly-copy-full','function copyFallback','function copyText'])assert.ok(html.includes(needle),needle);
+for(const needle of ['liuyao-share-image.js?v=20261117.1','assets/dist/liuyao-post.bundle.css?v=20261215.1','class="ly-save-image"','ly-copy-full','function copyFallback','function copyText'])assert.ok(html.includes(needle),needle);
 const shareImage=fs.readFileSync('./liuyao-share-image.js','utf8');
 for(const needle of ['window.drawLiuyaoShareImage','navigator.canShare','MicroMessenger','长按图片保存','qimenbazi.cn','toDataURL','规则初断仅供参考 · 已隐藏姓名与性别'])assert.ok(shareImage.includes(needle),needle);
 const premiumCss=fs.readFileSync('./liuyao-premium.css','utf8');
@@ -529,8 +529,8 @@ assert.doesNotMatch(html,/id="recordImport"|on(?:click|change)="(?:exportRecords
 for(const name of ['exportRecords','importRecords','validImportedRecord'])assert.ok(html.includes(`function ${name}(`));
 // 2026-11-01 墨金视觉与三步起卦流程：共用题头、铜钱摇卦、其他方式、换日开关、手机底部操作条
 assert.match(html,/<link rel="stylesheet" href="premium-base\.css\?v=20261214\.1">/);
-assert.match(html,/<link rel="stylesheet" href="assets\/dist\/liuyao-post\.bundle\.css\?v=20261214\.1">/);
-assert.match(html,/<script src="assets\/dist\/shared-ui\.bundle\.js\?v=20261214\.1" defer><\/script>/);
+assert.match(html,/<link rel="stylesheet" href="assets\/dist\/liuyao-post\.bundle\.css\?v=20261215\.1">/);
+assert.match(html,/<script src="assets\/dist\/shared-ui\.bundle\.js\?v=20261215\.1" defer><\/script>/);
 assert.match(html,/<script src="liuyao-premium\.js\?v=20261101\.1" defer><\/script>/);
 assert.match(html,/<header class="top">[\s\S]*class="appbar"[\s\S]*class="page-intro"/);
 assert.match(html,/id="lySteps"[\s\S]*问事[\s\S]*摇卦[\s\S]*盘面与解读/);

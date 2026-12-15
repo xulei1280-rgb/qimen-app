@@ -107,12 +107,17 @@ html[data-theme="dark"] .site-guide-footer .guide-replay-link { color: #c7cee6; 
 html[data-theme="dark"] .site-guide-footer .guide-replay-link:hover { color: #f6e7c3; background: rgba(216,180,108,.14); }
 
 /* 3-step spotlight onboarding veil (desktop & mobile) */
+html.sgt-lock,
+html.sgt-lock body {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
 .sgt-root {
   position: fixed;
   inset: 0;
   z-index: 9999;
   cursor: pointer;
-  touch-action: manipulation;
+  touch-action: none;
   overscroll-behavior: contain;
 }
 .sgt-veil {

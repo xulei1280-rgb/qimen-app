@@ -134,6 +134,19 @@
     positionTour();
   }
 
+  function blockTourScroll(event) {
+    if (!tourEl) return;
+    event.preventDefault();
+  }
+
+  function pinTourScroll() {
+    if (!tourEl) return;
+    if (window.scrollY !== 0 || window.scrollX !== 0) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    }
+    positionTour();
+  }
+
   function onTourKeydown(event) {
     if (!tourEl) return;
     if (event.key === 'Escape') {
@@ -153,6 +166,8 @@
         const nextFocus = document.activeElement === focusables[0] ? focusables[1] : focusables[0];
         nextFocus.focus({ preventScroll: true });
       }
+    } else if (event.key === 'PageDown' || event.key === 'PageUp' || event.key === 'Home' || event.key === 'End' || event.key === 'ArrowDown' || event.key === 'ArrowUp' || (event.key === ' ' && !event.target?.closest?.('#siteGuideTour button'))) {
+      event.preventDefault();
     }
   }
 
@@ -160,8 +175,11 @@
     if (!tourEl) return;
     markGuideSeen();
     clearLitLinks();
+    root.classList.remove('sgt-lock');
     window.removeEventListener('resize', positionTour);
-    window.removeEventListener('scroll', positionTour, true);
+    window.removeEventListener('scroll', pinTourScroll, true);
+    window.removeEventListener('wheel', blockTourScroll, true);
+    window.removeEventListener('touchmove', blockTourScroll, true);
     document.removeEventListener('keydown', onTourKeydown, true);
     tourEl.remove();
     tourEl = null;
@@ -193,7 +211,9 @@
     if (!document.querySelector('.appbar > .module-nav > a')) return;
     lastTrigger = opts?.trigger || null;
     restoreScrollY = opts?.restoreScroll ? window.scrollY : null;
-    if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'instant' });
+    if (window.scrollY > 0 || window.scrollX > 0) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    root.classList.add('sgt-lock');
+    centerNavigation();
     stepIndex = 0;
 
     const el = document.createElement('div');
@@ -239,7 +259,9 @@
     tourEl = el;
     renderStep();
     window.addEventListener('resize', positionTour);
-    window.addEventListener('scroll', positionTour, true);
+    window.addEventListener('scroll', pinTourScroll, true);
+    window.addEventListener('wheel', blockTourScroll, { passive: false, capture: true });
+    window.addEventListener('touchmove', blockTourScroll, { passive: false, capture: true });
     document.addEventListener('keydown', onTourKeydown, true);
 
     const nextBtn = el.querySelector('.sgt-next');

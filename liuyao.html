@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>六爻问事 - 纳甲排盘</title>
-<link rel="preload" as="style" href="assets/dist/liuyao-post.bundle.css?v=20261214.1">
+<link rel="preload" as="style" href="assets/dist/liuyao-post.bundle.css?v=20261215.1">
 
 <link rel="stylesheet" href="premium-base.css?v=20261214.1">
 <style>
@@ -109,6 +109,7 @@ textarea{resize:vertical;line-height:1.65}.hint{font-size:12px;color:var(--muted
   .summary{grid-template-columns:1fr 38px 1fr}.gua-name{font-size:17px}.gua-symbol{font-size:34px}
   .plate{overflow-x:auto}.research-grid,.review-grid,.kernel-grid{grid-template-columns:1fr}.research-grid .full,.review-grid .full{grid-column:auto}.plate-tools{align-items:flex-start}.focus-switch{width:100%}.focus-switch button{flex:1}.plate-actions{width:100%}.plate-actions button{flex:1}.reading-path{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:3px}.reading-path li{flex:0 0 150px;scroll-snap-align:start}.relation-map{padding:8px}.relation-legend{justify-content:flex-start;padding:0 6px}.relation-orbit-scroll{scroll-snap-type:x proximity}.relation-orbit{min-width:720px;scroll-snap-align:center}.relation-orbit-canvas{min-height:557px}.orbit-mobile-hint{display:block}
   .history-tools{grid-template-columns:1fr 1fr}.history-tools input{grid-column:1/-1}.history-filter-grid{grid-template-columns:1fr 1fr}.history-item{grid-template-columns:1fr}.history-actions{justify-content:flex-end}
+  .time-row{display:block}.time-row .cn-dt{display:grid;width:100%;grid-template-columns:minmax(78px,1.15fr) repeat(2,minmax(0,1fr));gap:6px;align-items:stretch}.time-row .cn-dt input.cn-dt-year,.time-row .cn-dt select,.time-row .cn-dt .cast-now-btn{width:100%;min-width:0;padding:8px 6px}
 }
 @media(max-width:900px) and (orientation:portrait){
   .plate{overflow-x:auto}.plate-head,.line-row{min-width:690px}
@@ -119,7 +120,7 @@ textarea{resize:vertical;line-height:1.65}.hint{font-size:12px;color:var(--muted
   body{background:#fff}.shell{width:100%;padding:0}.masthead,.home-tabs,#historyHome,.plate-tools,.summary-actions,.research-actions,.ai-actions,.review-actions{display:none!important}.grid,.grid.has-plate{display:block}.card{box-shadow:none;border:0;background:#fff;padding:0}#questionCard{margin-bottom:18px}.question-details{display:none}.plate{overflow:visible}.plate-head,.line-row,.standard .plate-head,.standard .line-row{min-width:0;grid-template-columns:50px minmax(150px,1.5fr) 82px 46px minmax(135px,1.2fr)}.pro-only{display:none!important}.result-card{animation:none}.ai-turn{break-inside:avoid}.research-box,.ai-box,.review-box{break-inside:avoid}
 }
 </style>
-<link rel="stylesheet" href="assets/dist/liuyao-post.bundle.css?v=20261214.1">
+<link rel="stylesheet" href="assets/dist/liuyao-post.bundle.css?v=20261215.1">
 
 </head>
 <body class="professional">
@@ -169,7 +170,7 @@ textarea{resize:vertical;line-height:1.65}.hint{font-size:12px;color:var(--muted
                 <div id="questionGuidance" class="question-guidance" role="status" aria-live="polite" hidden><div id="questionGuidanceText"></div><label id="questionScopeConfirmWrap" class="scope-confirm"><input id="questionScopeConfirm" type="checkbox">我确认仍然只以其中一件具体事情起卦</label></div>
               </div>
               <div class="field"><label for="questionType">问事类型</label><select id="questionType" onchange="renderQuestionTemplates();syncGenderHint();renderTypeHint()"><option value="career">事业工作</option><option value="wealth">财运交易</option><option value="love">感情关系</option><option value="cooperation">合作谈判</option><option value="travel">出行迁动</option><option value="lost">寻找失物</option><option value="other">其他具体事项</option></select><div id="typeHint" class="type-hint" role="status" aria-live="polite" hidden></div></div>
-              <div class="field full"><label for="castTimeYear">起卦时间（北京时间）</label><div class="time-row"><div class="cn-dt" id="castTimePicker" data-cn-dt="datetime"><input id="castTime" type="hidden" oninput="markCastTimeEdited()"><input id="castTimeYear" class="cn-dt-year" type="number" min="1900" max="2100" inputmode="numeric" aria-label="起卦年份" value="2026"><select class="cn-dt-month" aria-label="起卦月份"><option value="1" selected>1月</option></select><select class="cn-dt-day" aria-label="起卦日期"><option value="1" selected>1日</option></select><select class="cn-dt-hour" aria-label="起卦小时"><option value="0" selected>00时</option></select><select class="cn-dt-minute" aria-label="起卦分钟"><option value="0" selected>00分</option></select></div><button class="secondary" type="button" onclick="useCurrentTime()" aria-label="使用当前北京时间">现在</button></div></div>
+              <div class="field full"><label for="castTimeYear">起卦时间（北京时间）</label><div class="time-row"><div class="cn-dt" id="castTimePicker" data-cn-dt="datetime"><input id="castTime" type="hidden" oninput="markCastTimeEdited()"><input id="castTimeYear" class="cn-dt-year" type="number" min="1900" max="2100" inputmode="numeric" aria-label="起卦年份" value="2026"><select class="cn-dt-month" aria-label="起卦月份"><option value="1" selected>1月</option></select><select class="cn-dt-day" aria-label="起卦日期"><option value="1" selected>1日</option></select><select class="cn-dt-hour" aria-label="起卦小时"><option value="0" selected>00时</option></select><select class="cn-dt-minute" aria-label="起卦分钟"><option value="0" selected>00分</option></select><button class="secondary cast-now-btn" type="button" onclick="useCurrentTime()" aria-label="使用当前北京时间">现在</button></div></div></div>
               <div class="field full cast-time-info"><div id="castTimeInfo" class="time-info" aria-live="polite"></div><p id="castTimeHint" class="hint">未手动改时间时，开始摇卦会自动取当时的北京时间。 晚上 23:00 起按次日日辰。</p></div>
             </div>
           </fieldset>
@@ -1201,7 +1202,7 @@ resetCoinStage();syncGenderHint();updateFlow();
 setInterval(function(){if(!castTimeEdited&&!stepMeta&&!document.getElementById('castFields').disabled&&!document.getElementById('questionEditor').hidden)useCurrentTime()},20000);
 window.addEventListener('resize',centerRelationOrbit);
 </script>
-<script src="assets/dist/shared-ui.bundle.js?v=20261214.1" defer></script>
+<script src="assets/dist/shared-ui.bundle.js?v=20261215.1" defer></script>
 <script src="liuyao-premium.js?v=20261101.1" defer></script>
 <script src="liuyao-share-image.js?v=20261117.1" defer></script>
 </body>

@@ -28,9 +28,9 @@ for (const file of engines) {
 }
 const pages={index:'qimen',bazi:'bazi',liuyao:'liuyao-post',ziwei:'ziwei',daily:'daily'};
 const versions={
-  'qimen.bundle.css':'20261214.1','bazi.bundle.css':'20261214.1','liuyao-post.bundle.css':'20261214.1',
-  'ziwei.bundle.css':'20261214.1','daily.bundle.css':'20261214.1',
-  'shared-boot.bundle.js':'20261214.1','liuyao-boot.bundle.js':'20261214.1','shared-ui.bundle.js':'20261214.1',
+  'qimen.bundle.css':'20261215.1','bazi.bundle.css':'20261215.1','liuyao-post.bundle.css':'20261215.1',
+  'ziwei.bundle.css':'20261215.1','daily.bundle.css':'20261215.1',
+  'shared-boot.bundle.js':'20261214.1','liuyao-boot.bundle.js':'20261214.1','shared-ui.bundle.js':'20261215.1',
 };
 assert.deepEqual(Object.keys(versions).sort(),Object.keys(manifest).sort());
 const href=name=>'assets/dist/'+name+'?v='+versions[name];
