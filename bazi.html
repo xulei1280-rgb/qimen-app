@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, maximum-scale=3.0">
 <title>八字分析 - 四柱排盘</title>
-<link rel="preload" as="style" href="assets/dist/bazi.bundle.css?v=20261215.2">
+<link rel="preload" as="style" href="assets/dist/bazi.bundle.css?v=20261215.3">
 
 <style>
-#solarPreview{min-height:calc(2lh + 20px)}
+.solar-preview[hidden],.solar-preview:empty{display:none!important}
 :root{
   --bg:#f4f3ee;
   --card:#fff;
@@ -958,7 +958,7 @@ body.keyboard-input .result-area,body.keyboard-input .editor-panel{animation:non
 @media(max-width:375px){
 }
 </style>
-<link rel="stylesheet" href="assets/dist/bazi.bundle.css?v=20261215.2">
+<link rel="stylesheet" href="assets/dist/bazi.bundle.css?v=20261215.3">
 
 </head>
 <body>
@@ -1052,7 +1052,7 @@ body.keyboard-input .result-area,body.keyboard-input .editor-panel{animation:non
     </div>
 
     <p class="birth-basis-note">默认按北京时间即可直接排盘；若知道出生地，可切「真太阳时」按当地太阳位置校正。</p>
-    <div id="solarPreview" class="solar-preview">按输入的北京时间排盘</div>
+    <div id="solarPreview" class="solar-preview" hidden></div>
     <button id="baziDraftRetry" type="button" class="small-action" hidden onclick="consumeZiweiBirthDraft()">重试带入紫微出生资料</button>
     <button id="btnBuild" class="build-btn" type="button" onclick="buildBazi()">开始排盘</button>
     </div><aside class="entry-guide" aria-label="排盘使用说明">
@@ -1102,7 +1102,7 @@ body.keyboard-input .result-area,body.keyboard-input .editor-panel{animation:non
   });
 })();
 </script>
-<script src="assets/dist/shared-boot.bundle.js?v=20261215.2"></script>
+<script src="assets/dist/shared-boot.bundle.js?v=20261215.3"></script>
 <script src="qimen.js"></script>
 <script src="assets/dist/shared-ui.bundle.js?v=20261215.1" defer></script>
 <script src="bazi-premium.js?v=20261108.6-standard-copy" defer></script>
@@ -1475,6 +1475,14 @@ function getUsedTime(){
   if(unknown)time.timeUnknown=true;
   return time;
 }
+function setSolarPreview(content,isHtml){
+  var preview=document.getElementById('solarPreview');
+  if(!preview)return;
+  var text=String(content||'');
+  if(isHtml)preview.innerHTML=text;
+  else preview.textContent=text;
+  preview.hidden=!text.trim();
+}
 function refreshSolarPreview(){
   var unknown=birthUnknownChecked(),enabled=!unknown&&document.getElementById('useTrueSolar').checked;
   var locationField=document.getElementById('birthLocationField');
@@ -1487,27 +1495,28 @@ function refreshSolarPreview(){
     if(document.getElementById('birthLocationError')?.textContent)syncBirthLocation();
   }
   if(!document.getElementById('birthYear'))return;
-  var option=document.getElementById('useDaylightSaving'),preview=document.getElementById('solarPreview'),status;
+  var option=document.getElementById('useDaylightSaving'),status;
   if(unknown){
     option.checked=false;option.disabled=true;
-    preview.textContent='本次试算采用北京时间 12:00，无需填写出生地点。';
+    setSolarPreview('本次试算采用北京时间 12:00，无需填写出生地点。',false);
     return;
   }
-  try{status=BirthTime.daylightStatus(getInputTime())}catch(error){option.disabled=true;preview.textContent=error.message;return}
+  try{status=BirthTime.daylightStatus(getInputTime())}catch(error){option.disabled=true;setSolarPreview(error.message,false);return}
   var cleared=option.checked&&!status.applicable;
   if(cleared)option.checked=false;
   option.disabled=!status.applicable;
   var note=cleared?'日期已离开适用时段，已取消夏令时。':BirthTime.hint(status);
   if(enabled&&!confirmedBirthLocation(selectedLocation)){
-    preview.innerHTML=(note?esc(note)+'<br>':'')+'请确认出生地后查看真太阳时，或改选北京时间。';
+    setSolarPreview(note?esc(note):'',true);
     return;
   }
   try{
     var data=getUsedTime();
-    preview.innerHTML=(note?esc(note)+'<br>':'')+(data.daylightSaving?'夏令时已校正 −1小时；标准北京时间：'+formatTime(data.standard)+'<br>':'')+(data.enabled
+    var body=(note?esc(note)+'<br>':'')+(data.daylightSaving?'夏令时已校正 −1小时；标准北京时间：'+formatTime(data.standard)+'<br>':'')+(data.enabled
       ? '真太阳时：<strong>'+formatTime(data.used)+'</strong><br>'+formatSolarCorrection(data)+'<br>地址经纬：'+locationCoordText(data.location)
-      : data.daylightSaving?'排盘时间：<strong>'+formatTime(data.used)+'</strong>':'按输入的北京时间排盘');
-  }catch(error){preview.textContent=error.message}
+      : data.daylightSaving?'排盘时间：<strong>'+formatTime(data.used)+'</strong>':'');
+    setSolarPreview(body.replace(/<br>$/,''),true);
+  }catch(error){setSolarPreview(error.message,false)}
 }
 function resetBaziFormToNow(){
   cancelBaziChartAction();
@@ -1723,7 +1732,7 @@ function waitForBaziChart(needsLunar,resume){
     if(request!==baziBirthRequest)return false;
     setBaziChartWaiting(false);
     if(history)showBaziRecordStatus('排盘资源暂不可用，请重试。',true);
-    else document.getElementById('solarPreview').textContent='排盘资源暂不可用，请重试。';
+    else setSolarPreview('排盘资源暂不可用，请重试。',false);
     return false;
   });
 }
@@ -1788,18 +1797,19 @@ function newBaziChart(){
   document.getElementById('homeTabs').scrollIntoView({block:'start'});
 }
 async function prepareBaziLunar(){
-  var request=++baziBirthRequest,preview=document.getElementById('solarPreview');
+  var request=++baziBirthRequest;
   showBaziRecordStatus('正在准备农历换算…',false);
-  preview.textContent='正在准备农历换算…';
+  setSolarPreview('正在准备农历换算…',false);
   try{
     await AssetLoader.load('lunar');
     if(request!==baziBirthRequest)return false;
     showBaziRecordStatus('',false);
+    refreshSolarPreview();
     return true;
   }catch(error){
     if(request===baziBirthRequest){
       showBaziRecordStatus('农历换算暂不可用，请重试。',true);
-      preview.textContent='农历换算暂不可用，请重试。';
+      setSolarPreview('农历换算暂不可用，请重试。',false);
     }
     return false;
   }
@@ -1822,7 +1832,7 @@ async function consumeZiweiBirthDraft(){
       input:solar,calendarType:draft.calendarType,sourceDate:draft.sourceDate,timeUnknown:true,enabled:false
     }});
     baziBirthDraftFromZiwei=true;
-  }catch(error){retry.hidden=!draft;document.getElementById('solarPreview').textContent='无法带入紫微出生资料，请核对后重试。'}
+  }catch(error){retry.hidden=!draft;setSolarPreview('无法带入紫微出生资料，请核对后重试。',false)}
 }
 function loadZiweiBirthProfile(sourceId){
   var profile=SharedBirthProfiles.incoming(localStorage,'bazi').find(function(item){return item.sourceId===sourceId});

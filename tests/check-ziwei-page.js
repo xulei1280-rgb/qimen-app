@@ -337,7 +337,7 @@ function runPageContracts() {
   assert(mobileClear.includes('.palace-layer-support .minor-stars-key{display:flex;flex-wrap:wrap;gap:0 .25rem;max-height:2.7em;overflow:hidden}'), "手机简洁关键辅煞显示规则缺失");
   assert(mobileClear.includes('.palace-layer-major .star-badge[class*="brightness-"]{display:inline;') && mobileClear.includes('font-size:9px;line-height:1;vertical-align:super;'), "手机简洁主星亮度小字缺失");
   assert(html.includes('src="vendor/iztro/2.5.8/iztro.min.js"'), "页面未使用本地 iztro");
-  assert(html.includes('src="assets/dist/shared-boot.bundle.js?v=20261215.2"') && html.includes('src="ziwei-engine.js?v=20261107.1"') && html.includes('src="ziwei-page.js?v=20261214.1"'), "紫微改动脚本缺少本地预览缓存版本");
+  assert(html.includes('src="assets/dist/shared-boot.bundle.js?v=20261215.3"') && html.includes('src="ziwei-engine.js?v=20261107.1"') && html.includes('src="ziwei-page.js?v=20261214.1"'), "紫微改动脚本缺少本地预览缓存版本");
   assert((html.match(/id="recordList"/g) || []).length === 1 && html.includes('id="zwHomeTabs"'), "首页与排盘后须共用一份记录 DOM");
   assert(/value="beijing" checked/.test(html) && /id="longitudeField" hidden/.test(html) && /id="emptyState" hidden/.test(html) && html.includes('id="zwBirthTimeUnknown"'), "首页默认北京时间、地点隐藏或未知时辰入口缺失");
   assert(html.includes('>紫微排盘</button>') && html.includes('class="zw-entry-guide"') && premiumCss.includes('.zw:not(.zw-cast) :is(#zwHomeTabs,#entryCard,#zwHomeRecords){max-width:1048px') && premiumCss.includes('.zw:not(.zw-cast) #zwHomeTabs button.active{color:var(--zw-indigo);background:transparent;'), "首页布局或底线页签透明底样式缺失");
@@ -347,7 +347,7 @@ function runPageContracts() {
   assert(html.includes("[hidden] { display: none !important; }"), "缺少 hidden 样式修复");
   assert(html.includes("@media (prefers-reduced-motion: reduce)"), "缺少减少动态效果支持");
   require('./check-module-nav.cjs')(html, 'ziwei.html');
-  assert(html.includes('src="assets/dist/shared-boot.bundle.js?v=20261215.2"') && pageSource.includes("window.DeepSeekClient.requestFinal"), "紫微 AI 未使用共享最终回答兜底");
+  assert(html.includes('src="assets/dist/shared-boot.bundle.js?v=20261215.3"') && pageSource.includes("window.DeepSeekClient.requestFinal"), "紫微 AI 未使用共享最终回答兜底");
   assert(pageSource.includes("const AI_MODEL = window.DeepSeekClient.MODEL"), "紫微 AI 模型未使用共享配置");
   assert(pageSource.includes('const STORAGE_KEY = "ziwei_records_v1"'), "记录存储键错误");
   assert(html.includes('id="autoSaveBuild"') && html.includes('id="newBirth"') && html.includes('id="entrySave"'), "缺少自动保存、新建或手动保存命盘入口");

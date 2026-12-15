@@ -495,7 +495,7 @@ assert.match(html,/@media\(max-width:900px\) and \(orientation:landscape\)/);
 assert.doesNotMatch(html,/document\.body\.className=mode/);
 assert.match(html,/liuyao_records_v1/);
 assert.strictEqual(deepseekClient.MODEL,'deepseek-flash');
-assert.match(html,/src="assets\/dist\/liuyao-boot\.bundle\.js\?v=20261215\.2"/);
+assert.match(html,/src="assets\/dist\/liuyao-boot\.bundle\.js\?v=20261215\.3"/);
 assert.match(html,/DeepSeekClient\.requestFinal\(\{apiKey:key,messages:messages,maxTokens:16384/);
 assert.match(html,/liuyaoPending===request&&request.id===aiRequestSeq/);
 assert.match(html,/useGodKey=useGodSnapshotKey\(kernel\.fixedUseGod\)/);
@@ -655,7 +655,7 @@ for(const tag of ['卦变反吟','六合变六冲','六冲变六合','独发','�
   const hiddenChoice=resolveForPlate(hiddenCase.plate,engine)({kind:'relative',value:hiddenCase.relative,reason:'测试'},{origin:'guide',source:'引导问答'});
   assert.strictEqual(hiddenChoice.hidden,true);assert.strictEqual(hiddenChoice.relative,hiddenCase.relative);assert.match(hiddenChoice.reason,/用神不上卦/);
   // 页面：为什么取这个用神、来源、引导与 AI 入口
-  assert.match(html,/<script src="assets\/dist\/liuyao-boot\.bundle\.js\?v=20261215\.2"><\/script>/);
+  assert.match(html,/<script src="assets\/dist\/liuyao-boot\.bundle\.js\?v=20261215\.3"><\/script>/);
   assert.match(html,/renderUseGodWhy\(\)\+/);
   assert.match(html,/为什么取这个用神：/);
   assert.match(html,/var USE_GOD_ORIGIN_LABELS=\{library:'对照库',type:'问事类型',guide:'引导问答',ai:'AI 建议',manual:'手动'\}/);
@@ -902,7 +902,7 @@ assert.ok(/卦变反吟/.test(fs.readFileSync('./liuyao-engine.js','utf8')));
   assert.equal(existence.v.rule,byType.v.rule);assert.deepEqual(existence.v.scores,byType.v.scores);
   assert.match(existence.v.answer,/实象|实形|虚实/);assert.doesNotMatch(existence.v.answer,/办成|多半能成/);
   // 页面：结论卡、用神条、盘面与关系图常显、依据明细与复盘默认折叠、对照库只在抽屉里
-  assert.match(html,/<script src="assets\/dist\/liuyao-boot\.bundle\.js\?v=20261215\.2"><\/script>/);
+  assert.match(html,/<script src="assets\/dist\/liuyao-boot\.bundle\.js\?v=20261215\.3"><\/script>/);
   const plateBody=html.match(/function renderPlate\(\)\{[\s\S]*?\n\}/)[0];
   const order=['renderVerdict()','renderUseGodWhy()','id="plateRows"','relation-box">'+"'"+'+relationHtml','id="whyDetails"','renderLiuyaoAiBox()','id="reviewBox"'].map(token=>plateBody.indexOf(token));
   order.forEach((pos,index)=>assert.ok(pos>0,'renderPlate 缺少第 '+index+' 段'));

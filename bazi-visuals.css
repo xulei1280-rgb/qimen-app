@@ -1378,14 +1378,95 @@
 .bzv-follow-result { padding-inline-start: 1.25rem; }
 .bzv-follow-result li + li { margin-top: 0.5rem; }
 
+.bzv-luck-panel > .bzv-block-title .bzv-block-title-main {
+  gap: 3px 8px;
+}
 .bzv-luck-panel > .bzv-block-title .bzv-block-title-main > span {
   flex: 1 0 100%;
   min-width: 0;
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
-.bzv-luck-scopes { display: grid; gap: 6px; min-width: 0; }
-.bzv-luck-scopes [hidden] { display: none; }
+.bzv-luck-toolbar {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.bzv-luck-toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-width: 0;
+}
+.bzv-luck-scopes { display: flex; align-items: center; min-width: 0; }
+.bzv-luck-scopes [hidden] { display: none !important; }
+.bzv-scope-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.bzv-seg-group {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: rgba(110, 84, 44, 0.07);
+  border: 1px solid rgba(110, 84, 44, 0.16);
+}
+.bzv-seg-group .bzv-btn {
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  padding: 5px 11px;
+  min-height: 30px;
+  font-size: 12.5px;
+  color: var(--pm-muted, #6f6250);
+  box-shadow: none;
+}
+.bzv-seg-group .bzv-btn:hover:not(:disabled):not(.is-active) {
+  background: rgba(255, 253, 248, 0.72);
+  color: var(--pm-ink, #24201a);
+}
+.bzv-seg-group .bzv-btn.is-active {
+  background: linear-gradient(135deg, #29231b, #17140f);
+  color: #f3e2b8;
+  box-shadow: 0 2px 6px -2px rgba(24, 18, 10, 0.35);
+}
+.bzv-step-group {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 0;
+  border-radius: 9px;
+  border: 1px solid rgba(110, 84, 44, 0.22);
+  background: #fffdf8;
+  overflow: hidden;
+}
+.bzv-step-group .bzv-btn {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 5px 10px;
+  min-height: 32px;
+  font-size: 12.5px;
+}
+.bzv-step-group .bzv-btn + .bzv-btn {
+  border-left: 1px solid rgba(110, 84, 44, 0.16);
+}
+.bzv-luck-scope-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-width: 0;
+}
 .bzv-luck-scope-description,
 .bzv-luck-scope-note {
   display: flex;
@@ -1422,13 +1503,15 @@
 #baziRelationVisual .bzv-relation-shares li .bzv-role-badge { white-space: normal; }
 
 .bzv-luck-reassure {
+  flex: 1 0 100%;
+  min-width: 0;
   margin: 0;
-  padding: 8px 11px;
-  border-left: 3px solid #dcc391;
-  border-radius: 0 8px 8px 0;
-  background: #f8f0e0;
-  color: #645239;
-  font-size: 13px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--pm-muted, var(--muted, #647269));
+  font-size: 12px;
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
@@ -1462,5 +1545,8 @@
   font-size: 12px;
 }
 @media (max-width: 640px) {
-  .bzv-luck-reassure { margin-inline: 8px; }
+  .bzv-luck-reassure { margin-inline: 0; }
+  .bzv-scope-actions { gap: 6px; }
+  .bzv-seg-group .bzv-btn { padding: 5px 9px; font-size: 12px; }
+  .bzv-step-group .bzv-btn { padding: 5px 9px; font-size: 12px; }
 }

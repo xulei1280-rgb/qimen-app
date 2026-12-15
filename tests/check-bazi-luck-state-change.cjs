@@ -943,8 +943,8 @@ async function run() {
   assert.deepEqual(geometry(), exactGeometry);
   assert.deepEqual(state.compare, { a: 2003, b: 2005 });
   assert.equal(state.selectedYear, 2005);
-  assert.match(container.innerHTML, /黑线看整体顺遂与体感起伏，色柱看当年顺逆<\/span>/);
-  assert.match(container.innerHTML, /<p class="bzv-luck-reassure">看图提示：曲线高低主要反映各阶段的顺遂度与精力耗费，走低多代表这几年更费心、宜稳步应对，并不直接等同于财富多少（具体财路见下方明细）。<\/p>\s*<div class="bzv-luck-stage">/);
+  assert.match(container.innerHTML, /黑线看整体顺遂与体感起伏，色柱看当年顺逆。<\/span>/);
+  assert.match(container.innerHTML, /<p class="bzv-luck-reassure">曲线高低主要反映各阶段的顺遂度与精力耗费，走低多代表这几年更费心、宜稳步应对，并不直接等同于财富多少（具体财路见下方明细）。<\/p>/);
   const hoveredPoint=main()._bzvCtx.pts.find(point=>point.yr.y===2004);
   main().dispatch('pointermove',{clientX:hoveredPoint.x,clientY:hoveredPoint.y,pointerType:'mouse'});
   assert.equal(state.hoverYear,2004);

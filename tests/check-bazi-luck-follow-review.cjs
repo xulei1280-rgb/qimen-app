@@ -200,7 +200,8 @@ async function checkBrowser() {
     const storageKey = 'bazi_follow_review_v1';
     const errors = [];
     const renderChart = (page, input, name, solar, location) =>
-      page.evaluate(args => {
+      page.evaluate(async args => {
+        if (window.AssetLoader) await Promise.all([AssetLoader.load('baziEngine'), AssetLoader.load('baziVisuals')]);
         resetLuckSelection();
         renderBazi(BaziEngine.createBaziProfile(args));
         showBaziResult();
@@ -335,8 +336,13 @@ async function checkBrowser() {
       const search = page.locator('#locationSearch'), build = page.locator('#btnBuild');
       const year = page.locator('#birthYear'), month = page.locator('#birthMonth'), day = page.locator('#birthDay');
       const hour = page.locator('#birthHour'), minute = page.locator('#birthMinute'), unknown = page.locator('#birthTimeUnknown');
+      assert(await beijing.isChecked());
+      assert(!await page.locator('#birthLocationField').isVisible());
+      assert(!await page.locator('#solarPreview').isVisible());
+      await solar.check();
       assert(await solar.isChecked());
       assert(await page.locator('#birthLocationField').isVisible());
+      assert(!await page.locator('#solarPreview').isVisible());
       assert.match(await page.locator('#birthLocationDisplay').innerText(), /请选择出生地/);
       await build.click();
       assert(await search.evaluate(el => el === document.activeElement));
@@ -387,7 +393,9 @@ async function checkBrowser() {
         await conclusion.screenshot({ path: path.join(process.env.BAZI_BROWSER_ARTIFACTS, 'conclusion-' + mode + '-' + width + '.png') });
       }
       await page.locator('#btnNewBazi').click();
-      assert(await solar.isChecked() && !await unknown.isChecked());
+      assert(await beijing.isChecked() && !await unknown.isChecked());
+      await solar.check();
+      assert(await solar.isChecked());
       assert.match(await page.locator('#birthLocationDisplay').innerText(),/请选择出生地/);
       assert.match(await page.locator('#birthRecentLocation').innerText(),/南京/);
       await page.locator('#birthRecentLocation').click();
@@ -555,16 +563,18 @@ async function checkBrowser() {
       assert.equal(await overview.getAttribute('aria-pressed'),'true');
       assert.equal(await page.locator('#bzvLuckMainSvg').evaluate(svg=>svg._bzvCtx.n),100);
       const subtitle=page.locator('.bzv-luck-panel > .bzv-block-title .bzv-block-title-main > span');
-      assert.equal(await subtitle.innerText(),technical?'主线为已知年度推动累计，副柱为当年净力度':'黑线看整体顺遂与体感起伏，色柱看当年顺逆');
+      assert.equal(await subtitle.innerText(),technical?'主线为已知年度推动累计，副柱为当年净力度。':'黑线看整体顺遂与体感起伏，色柱看当年顺逆。');
       const reassurance=page.locator('.bzv-luck-reassure');
       assert.equal(await reassurance.innerText(),technical?
-        '看图提示：主线反映各阶段结构顺逆与承压起伏（综合年度推动含既有财路加权），走低多代表结构承压偏重，不等同于单一财富高低；具体财路与双边来源见下方明细。':
-        '看图提示：曲线高低主要反映各阶段的顺遂度与精力耗费，走低多代表这几年更费心、宜稳步应对，并不直接等同于财富多少（具体财路见下方明细）。');
+        '主线反映各阶段结构顺逆与承压起伏（综合年度推动含既有财路加权），走低多代表结构承压偏重，不等同于单一财富高低；具体财路与双边来源见下方明细。':
+        '曲线高低主要反映各阶段的顺遂度与精力耗费，走低多代表这几年更费心、宜稳步应对，并不直接等同于财富多少（具体财路见下方明细）。');
       assert(await reassurance.evaluate(el=>{
+        const title=el.closest('.bzv-luck-panel').querySelector('.bzv-block-title').getBoundingClientRect();
         const toolbar=el.closest('.bzv-luck-panel').querySelector('.bzv-toolbar').getBoundingClientRect();
-        const label=el.getBoundingClientRect(),canvas=el.nextElementSibling.querySelector('#bzvLuckScroll').getBoundingClientRect();
-        return label.top>=toolbar.bottom && label.bottom<=canvas.top && el.tabIndex===-1
-          && el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1;
+        const label=el.getBoundingClientRect();
+        const bg=getComputedStyle(el).backgroundColor;
+        return label.top>=title.top && label.bottom<=toolbar.top+1 && (bg==='rgba(0, 0, 0, 0)'||bg==='transparent')
+          && el.tabIndex===-1 && el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1;
       }));
       if(process.env.BAZI_BROWSER_ARTIFACTS)await reassurance.screenshot({
         path:path.join(process.env.BAZI_BROWSER_ARTIFACTS,'reassurance-'+mode+'-'+width+'.png')
@@ -809,7 +819,8 @@ async function checkBrowser() {
 
     const undecided = await browser.newPage();
     await go(undecided);
-    await undecided.evaluate(() => {
+    await undecided.evaluate(async () => {
+      if (window.AssetLoader) await AssetLoader.load('baziEngine');
       const original = BaziEngine.evaluateLuckOutlook;
       BaziEngine.evaluateLuckOutlook = (...args) => {
         const outlook = original(...args);

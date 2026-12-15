@@ -30,7 +30,7 @@ const loader=fs.readFileSync('asset-loader.js','utf8');
 assert.match(loader,/china-locations\.js\?v=20261214\.1/);
 for(const file of ['bazi.html','ziwei.html','index.html','daily.html']) {
   const html=fs.readFileSync(file,'utf8');
-  assert.match(html,/src="assets\/dist\/shared-boot\.bundle\.js\?v=20261215\.2"/);
+  assert.match(html,/src="assets\/dist\/shared-boot\.bundle\.js\?v=20261215\.3"/);
   assert.doesNotMatch(html,/src="china-locations\.js/);
   assert.doesNotMatch(html,/<input\b(?=[^>]*(?:customLongitude|qimenBaziLongitude))[^>]*>/);
 }

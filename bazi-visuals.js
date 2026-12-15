@@ -4161,12 +4161,12 @@
   }
 
   const LUCK_SUBTITLE = {
-    standard: '黑线看整体顺遂与体感起伏，色柱看当年顺逆',
-    professional: '主线为已知年度推动累计，副柱为当年净力度'
+    standard: '黑线看整体顺遂与体感起伏，色柱看当年顺逆。',
+    professional: '主线为已知年度推动累计，副柱为当年净力度。'
   };
   const LUCK_REASSURANCE = {
-    standard: '看图提示：曲线高低主要反映各阶段的顺遂度与精力耗费，走低多代表这几年更费心、宜稳步应对，并不直接等同于财富多少（具体财路见下方明细）。',
-    professional: '看图提示：主线反映各阶段结构顺逆与承压起伏（综合年度推动含既有财路加权），走低多代表结构承压偏重，不等同于单一财富高低；具体财路与双边来源见下方明细。'
+    standard: '曲线高低主要反映各阶段的顺遂度与精力耗费，走低多代表这几年更费心、宜稳步应对，并不直接等同于财富多少（具体财路见下方明细）。',
+    professional: '主线反映各阶段结构顺逆与承压起伏（综合年度推动含既有财路加权），走低多代表结构承压偏重，不等同于单一财富高低；具体财路与双边来源见下方明细。'
   };
   const LUCK_DELTA_LABEL = {
     standard: '当年顺逆（绿偏顺 · 红承压 · 点平稳 · × 暂难定论）',
@@ -4585,20 +4585,39 @@
         <div class="bzv-block-title">
           <div class="bzv-block-title-main">
             <strong>大运流年运势走势</strong>
-              ${gated ? '' : `<span>${LUCK_SUBTITLE[mode]}</span>`}
+            ${gated ? '' : `<span>${LUCK_SUBTITLE[mode]}</span>`}
+            ${gated || blindReviewOpen ? '' : `<p class="bzv-luck-reassure">${LUCK_REASSURANCE[mode]}</p>`}
           </div>
         </div>
-        <div class="bzv-toolbar">
-          ${gated ? '' : `<div class="bzv-luck-scopes">
-            <div class="bzv-btn-group" role="group" aria-label="走势图视野">
-              <button type="button" class="bzv-btn" id="bzvScopeNear">近30年</button>
-              <button type="button" class="bzv-btn" id="bzvScopeDecade">10年大运</button>
-              <button type="button" class="bzv-btn" id="bzvScopeOverview">百年总览</button>
+        <div class="bzv-toolbar bzv-luck-toolbar">
+          <div class="bzv-luck-toolbar-row">
+            ${gated ? '' : `<div class="bzv-luck-scopes">
+              <div class="bzv-scope-actions">
+                <div class="bzv-btn-group bzv-seg-group" role="group" aria-label="走势图视野">
+                  <button type="button" class="bzv-btn" id="bzvScopeNear">近30年</button>
+                  <button type="button" class="bzv-btn" id="bzvScopeDecade">10年大运</button>
+                  <button type="button" class="bzv-btn" id="bzvScopeOverview">百年总览</button>
+                </div>
+                <div class="bzv-btn-group bzv-step-group" role="group" aria-label="近30年翻窗" ${uiState.luckScope !== 'near' ? 'hidden' : ''}>
+                  <button type="button" class="bzv-btn" id="bzvWindowEarlier">‹ 早10年</button>
+                  <button type="button" class="bzv-btn" id="bzvWindowLater">晚10年 ›</button>
+                </div>
+              </div>
+            </div>`}
+            <div class="bzv-btn-group bzv-luck-controls">
+              <div class="bzv-switch-help">
+                <button type="button" class="bzv-btn" id="bzvWickBtn"></button>
+                <button type="button" id="bzvWickHelpBtn" class="bzv-help-dot" aria-label="${technical ? '包络开关说明' : '波动带说明'}" aria-controls="bzvWickPopover" aria-expanded="false">?</button>
+                <div id="bzvWickPopover" class="bzv-help-popover" role="tooltip" hidden>${technical ? '黑线上下这层靛青蓝波动带，用来表示这一年背后正反两股力量的拉扯幅度。有些年份净变化接近零、黑线看起来走平，但背后动静其实很大，阴影带就会变宽；关闭后只保留干净的主线。' : '黑线上下的靛青蓝波动带表示这一年正反力量的拉扯。有些年份黑线走平，波动带却很宽，背后的起伏仍然较多。关掉后只看主线。'}</div>
+              </div>
+              <div class="bzv-switch-help">
+                <button type="button" class="bzv-btn" id="bzvFadeInBtn"></button>
+                <button type="button" id="bzvFadeInHelpBtn" class="bzv-help-dot" aria-label="${fadeLabel}说明" aria-controls="bzvFadeInPopover" aria-expanded="false">?</button>
+                <div id="bzvFadeInPopover" class="bzv-help-popover" role="tooltip" hidden>${technical ? '「天时客观强弱」和「人在不同年纪的个人体感」是两层事。孩子几岁时走差运，自己确实不会亏钱破产，个人体感较弱；但家庭变故、父母承压、搬家、生病依然可能发生——能量不是不存在，而是小时候多半由家庭环境替你扛着。因此底层客观账本保持原样（不会把“小时候真的家里出大事”的命盘抹平），只在看图展示层把第一步大运按年份从 10% 逐年淡入到 100%，线条也由浅淡虚线渐变到正常实线；随时关闭「起步体感淡入」开关，即可一键还原 100% 原始客观走势。' : '小时候的变化多半先反映在家庭环境，个人直接感受可能较轻。开启后，第一步大运由浅渐深，只影响看图观感。关闭后恢复未淡入的走势。'}</div>
+              </div>
             </div>
-            <div class="bzv-btn-group" role="group" aria-label="近30年翻窗" ${uiState.luckScope !== 'near' ? 'hidden' : ''}>
-              <button type="button" class="bzv-btn" id="bzvWindowEarlier">‹ 早10年</button>
-              <button type="button" class="bzv-btn" id="bzvWindowLater">晚10年 ›</button>
-            </div>
+          </div>
+          ${gated ? '' : `<div class="bzv-luck-scope-meta">
             <div class="bzv-luck-scope-description">
               <strong class="bzv-serif" id="bzvLuckScopeLabel"></strong>
               <span id="bzvLuckScopeHint"></span>
@@ -4608,23 +4627,10 @@
               <button type="button" class="bzv-btn" id="bzvWindowSelected" hidden>回到选中年</button>
             </div>
           </div>`}
-          <div class="bzv-btn-group bzv-luck-controls">
-            <div class="bzv-switch-help">
-              <button type="button" class="bzv-btn" id="bzvWickBtn"></button>
-              <button type="button" id="bzvWickHelpBtn" class="bzv-help-dot" aria-label="${technical ? '包络开关说明' : '波动带说明'}" aria-controls="bzvWickPopover" aria-expanded="false">?</button>
-              <div id="bzvWickPopover" class="bzv-help-popover" role="tooltip" hidden>${technical ? '黑线上下这层靛青蓝波动带，用来表示这一年背后正反两股力量的拉扯幅度。有些年份净变化接近零、黑线看起来走平，但背后动静其实很大，阴影带就会变宽；关闭后只保留干净的主线。' : '黑线上下的靛青蓝波动带表示这一年正反力量的拉扯。有些年份黑线走平，波动带却很宽，背后的起伏仍然较多。关掉后只看主线。'}</div>
-            </div>
-            <div class="bzv-switch-help">
-              <button type="button" class="bzv-btn" id="bzvFadeInBtn"></button>
-              <button type="button" id="bzvFadeInHelpBtn" class="bzv-help-dot" aria-label="${fadeLabel}说明" aria-controls="bzvFadeInPopover" aria-expanded="false">?</button>
-              <div id="bzvFadeInPopover" class="bzv-help-popover" role="tooltip" hidden>${technical ? '「天时客观强弱」和「人在不同年纪的个人体感」是两层事。孩子几岁时走差运，自己确实不会亏钱破产，个人体感较弱；但家庭变故、父母承压、搬家、生病依然可能发生——能量不是不存在，而是小时候多半由家庭环境替你扛着。因此底层客观账本保持原样（不会把“小时候真的家里出大事”的命盘抹平），只在看图展示层把第一步大运按年份从 10% 逐年淡入到 100%，线条也由浅淡虚线渐变到正常实线；随时关闭「起步体感淡入」开关，即可一键还原 100% 原始客观走势。' : '小时候的变化多半先反映在家庭环境，个人直接感受可能较轻。开启后，第一步大运由浅渐深，只影响看图观感。关闭后恢复未淡入的走势。'}</div>
-            </div>
-          </div>
         </div>
         ${!gated && branch !== 'dual' ? '<div class="bzv-follow-summary" id="bzvFollowSummary"></div>' : ''}
         <div class="bzv-luck-body">
           ${gated ? '<div id="baziFollowGate" class="bzv-follow-gate"></div>' : `
-          ${blindReviewOpen ? '' : `<p class="bzv-luck-reassure">${LUCK_REASSURANCE[mode]}</p>`}
           <div class="bzv-luck-stage">
             <div class="bzv-luck-scroll" id="bzvLuckScroll">
               <div class="bzv-luck-track" id="bzvLuckTrack">
