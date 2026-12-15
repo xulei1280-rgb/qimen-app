@@ -1861,14 +1861,120 @@ async function stage12ExperienceFlow(browser) {
       return [document.getElementById('eventTime').value,document.getElementById('eventTimeHour').value,document.querySelector('.daily-event-dt .cn-dt-minute').value];
     });
     assert.deepEqual(afterReset,['17:45','17','45'],'synchronous .value assignment after form.reset() must not be clobbered by reset microtask');
-    // Verify mobile 390px Daily year input & profileSelect never clip
+    // Verify mobile 390px Daily year input & profileSelect never clip + 320px left alignment + Daily wheel row height isolation
     await page.setViewportSize({width:390,height:844});
     await paint(page);
     const mobYear=await page.locator('.daily-active-dt .cn-dt-year').boundingBox();
     const mobProfile=await page.locator('#profileSelect').boundingBox();
-    assert(mobYear && mobYear.width>=66,'Mobile Daily year input >= 66px: '+JSON.stringify(mobYear));
+    assert(mobYear && mobYear.width>=70,'Mobile Daily year input >= 70px: '+JSON.stringify(mobYear));
     assert(mobProfile && mobProfile.width>=170,'Mobile Daily #profileSelect >= 170px: '+JSON.stringify(mobProfile));
+    assert.equal(await page.locator('.daily-active-dt .cn-dt-year').evaluate(el=>getComputedStyle(el).textAlign),'left');
+    await page.locator('.daily-active-dt .cn-dt-year').click();
+    await visible(page.locator('#yearWheelOverlay .yw-panel'));
+    const dailyWheel=await page.evaluate(()=>{
+      const overlay=document.getElementById('yearWheelOverlay');
+      const vp=overlay.querySelector('.yw-viewport');
+      const item=overlay.querySelector('.yw-item');
+      return { itemH:item.offsetHeight, rows:Math.round(vp.clientHeight/(item.offsetHeight||36)), border:getComputedStyle(item).borderTopWidth };
+    });
+    assert.equal(dailyWheel.itemH,36,'Daily page button rules must not inflate wheel row height: '+JSON.stringify(dailyWheel));
+    assert.equal(dailyWheel.rows,9);
+    assert.equal(dailyWheel.border,'0px');
+    await page.locator('#yearWheelOverlay .yw-cancel').click();
+    await hidden(page.locator('#yearWheelOverlay'));
     await fits(page,'Daily Stage 12 mobile');
+    await page.setViewportSize({width:320,height:667});
+    await paint(page);
+    await fits(page,'Daily Stage 12 320px');
+
+    // 6. Full-site left alignment + Apple single-column 9-row year wheel (desktop popover & mobile sheet, solar pre-1900 & lunar guard)
+    await page.setViewportSize({width:1440,height:900});
+    await page.goto(url('bazi.html'));
+    assert.equal(await page.locator('#birthYear').evaluate(el=>getComputedStyle(el).textAlign),'left');
+    assert.match(await page.locator('#birthYear').evaluate(el=>getComputedStyle(el).backgroundImage),/data:image\/svg\+xml/);
+    await page.locator('#birthYear').click();
+    await visible(page.locator('#yearWheelOverlay .yw-panel'));
+    const deskWheel=await page.evaluate(()=>{
+      const overlay=document.getElementById('yearWheelOverlay');
+      const vp=overlay.querySelector('.yw-viewport');
+      const item=overlay.querySelector('.yw-item');
+      const direct=overlay.querySelector('.yw-direct-input');
+      return {
+        isPopover:overlay.classList.contains('yw-popover')&&overlay.classList.contains('yw-open'),
+        rows:Math.round(vp.clientHeight/(item.offsetHeight||34)),
+        directFocused:document.activeElement===direct,
+        itemCount:overlay.querySelectorAll('.yw-item').length,
+      };
+    });
+    assert.equal(deskWheel.isPopover,true);
+    assert.equal(deskWheel.rows,9,'Desktop year wheel must show 9 visible rows: '+JSON.stringify(deskWheel));
+    assert.equal(deskWheel.directFocused,false,'Opening wheel must not auto-focus direct numeric input');
+    assert(deskWheel.itemCount>=200);
+    await page.locator('#yearWheelOverlay .yw-item[data-year="1988"]').click();
+    await page.locator('#yearWheelOverlay .yw-confirm').click();
+    await hidden(page.locator('#yearWheelOverlay'));
+    assert.equal(await page.locator('#birthYear').inputValue(),'1988');
+    // Pre-1900 solar year via top direct input
+    await page.locator('#birthYear').click();
+    await visible(page.locator('#yearWheelOverlay .yw-panel'));
+    await page.locator('#yearWheelOverlay .yw-direct-input').fill('1860');
+    assert.match(await page.locator('#yearWheelOverlay .yw-status').textContent(),/1860/);
+    await page.locator('#yearWheelOverlay .yw-confirm').click();
+    await hidden(page.locator('#yearWheelOverlay'));
+    assert.equal(await page.locator('#birthYear').inputValue(),'1860');
+    // Lunar range validation in wheel
+    await page.locator('#birthYear').fill('1990');
+    await page.locator('input[name="calendarType"][value="lunar"]').check({force:true});
+    await page.locator('#birthYear').click();
+    await visible(page.locator('#yearWheelOverlay .yw-panel'));
+    await page.locator('#yearWheelOverlay .yw-direct-input').fill('1860');
+    await page.locator('#yearWheelOverlay .yw-confirm').click();
+    await visible(page.locator('#yearWheelOverlay .yw-panel'));
+    assert.match(await page.locator('#yearWheelOverlay .yw-status').textContent(),/农历仅支持 1900 至 2099/);
+    await page.locator('#yearWheelOverlay .yw-direct-input').fill('1995');
+    await page.locator('#yearWheelOverlay .yw-confirm').click();
+    await hidden(page.locator('#yearWheelOverlay'));
+    assert.equal(await page.locator('#birthYear').inputValue(),'1995');
+
+    // Qimen desktop year wheel + left alignment
+    await page.goto(url('index.html'));
+    assert.equal(await page.locator('#year').evaluate(el=>getComputedStyle(el).textAlign),'left');
+    await page.locator('#year').click();
+    await visible(page.locator('#yearWheelOverlay .yw-panel'));
+    await page.locator('#yearWheelOverlay .yw-item[data-year="2024"]').click();
+    await page.locator('#yearWheelOverlay .yw-confirm').click();
+    await hidden(page.locator('#yearWheelOverlay'));
+    assert.equal(await page.locator('#year').inputValue(),'2024');
+
+    // Liuyao mobile 390px: unified left alignment + 9-row bottom sheet + pre-1900 direct input + scroll lock
+    await page.setViewportSize({width:390,height:844});
+    await page.goto(url('liuyao.html'));
+    const lyAlign=await page.locator('#castTimePicker').evaluate(el=>['.cn-dt-year','.cn-dt-month','.cn-dt-day','.cn-dt-hour','.cn-dt-minute'].map(s=>getComputedStyle(el.querySelector(s)).textAlign));
+    assert.deepEqual(lyAlign,['left','left','left','left','left'],'Liuyao year/month/day/hour/minute must all be left-aligned');
+    await page.locator('#castTimeYear').click();
+    await visible(page.locator('#yearWheelOverlay .yw-panel'));
+    const mobWheel=await page.evaluate(()=>{
+      const overlay=document.getElementById('yearWheelOverlay');
+      const vp=overlay.querySelector('.yw-viewport');
+      const item=overlay.querySelector('.yw-item');
+      return {
+        isSheet:overlay.classList.contains('yw-sheet')&&overlay.classList.contains('yw-open'),
+        locked:document.documentElement.classList.contains('yw-lock'),
+        rows:Math.round(vp.clientHeight/(item.offsetHeight||36)),
+        directFocused:document.activeElement===overlay.querySelector('.yw-direct-input'),
+      };
+    });
+    assert.equal(mobWheel.isSheet,true);
+    assert.equal(mobWheel.locked,true);
+    assert.equal(mobWheel.rows,9,'Mobile year wheel must show 9 visible rows: '+JSON.stringify(mobWheel));
+    assert.equal(mobWheel.directFocused,false);
+    await page.locator('#yearWheelOverlay .yw-direct-input').fill('1860');
+    await page.locator('#yearWheelOverlay .yw-confirm').click();
+    await hidden(page.locator('#yearWheelOverlay'));
+    assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('yw-lock')),false);
+    assert.equal(await page.locator('#castTimeYear').inputValue(),'1860');
+    assert.match(await page.locator('#castTime').inputValue(),/^1860-/);
+    await fits(page,'Liuyao Stage 12 mobile wheel');
 
     assert.deepEqual(errors,[]);
     console.log('PASS Edge Stage 12 怎么用、省市县联动、中文时间、紫微中宫与日运未命名');

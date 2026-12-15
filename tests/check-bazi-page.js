@@ -5,7 +5,7 @@ const crypto = require('crypto');
 const vm = require('vm');
 
 const html = fs.readFileSync('bazi.html', 'utf8');
-assert(html.includes('src="assets/dist/shared-boot.bundle.js?v=20261214.1"') && html.includes('DeepSeekClient.requestFinal({apiKey:key,messages:messages,maxTokens:16384'), 'Bazi AI should use the shared DeepSeek final-answer fallback');
+assert(html.includes('src="assets/dist/shared-boot.bundle.js?v=20261215.2"') && html.includes('DeepSeekClient.requestFinal({apiKey:key,messages:messages,maxTokens:16384'), 'Bazi AI should use the shared DeepSeek final-answer fallback');
 assert(!html.includes("model:'deepseek-chat'"), 'Bazi AI should not use the retired non-thinking model alias');
 require('./check-module-nav.cjs')(html, 'bazi.html');
 assert(!/id="baziRecordImport"|on(?:click|change)="(?:exportBaziRecords|importBaziRecords)\(/.test(html), 'record backup remains callable without page controls');
@@ -307,7 +307,7 @@ const shensha = fs.readFileSync('bazi-shensha.js', 'utf8');
 const engine = fs.readFileSync('bazi-engine.js', 'utf8');
 const loaderSource=fs.readFileSync('asset-loader.js','utf8');
 const {manifest}=require('../scripts/build-dist.cjs');
-assert(manifest['shared-boot.bundle.js'].includes('birth-time.js') && html.includes('src="assets/dist/shared-boot.bundle.js?v=20261214.1"'), 'bazi page should load the birth-time helper in the boot bundle');
+assert(manifest['shared-boot.bundle.js'].includes('birth-time.js') && html.includes('src="assets/dist/shared-boot.bundle.js?v=20261215.2"'), 'bazi page should load the birth-time helper in the boot bundle');
 assert(/baziEngine:\s*"baziShenSha"/.test(loaderSource) && !/src="bazi-(?:engine|shensha|visuals|glossary)\.js/.test(html), 'chart engine, rules, visuals and dictionary all load on demand');
 assert(loaderSource.includes('bazi-visuals.js?v=20261206.1') && manifest['bazi.bundle.css'].includes('bazi-visuals.css'), 'trend chart and styles use the frozen visual sources');
 assert(html.includes('<i aria-hidden="true">177 条</i>'), 'dictionary count must reserve its final width before JS');

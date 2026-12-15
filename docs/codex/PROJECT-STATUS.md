@@ -16,7 +16,7 @@ Use a dedicated module worktree when work must happen in parallel.
 
 - Shared branch: `main`
 - 自用版八字年度引擎当前为 `luck-outlook-20261128.19`，轨 2 已收官。
-- 自用版八字双图资源版本为 `20261206.1`。第五至第十二阶段已完成，覆盖五模块顶栏、八字与紫微记录互通去重、奇门公农历起盘、日运精修与通俗实在化、紫微首页题头对齐、全站手机端体验优化、DeepSeek 4.1 Flash 模型统一与界面隐藏模型名、六爻 AI 盘面校验根治与在卦论卦、AI 交互与实时计时统一、五页全站防闪旧页与小文件合并打包、以及第十二阶段三步聚光灯新手引导（含引导期锁滚动）、省市县三级联动与全路径搜索、全站统一中文年月日时分控件（含手机端六爻 2×3 排布）、默认北京时间排盘与紫微中宫优化（改动打包产物与日运 `module-nav.js` 为 `?v=20261215.1`，未改动启动包与 `china-locations.js` 保持 `?v=20261214.1`）；测试已统一收口到 `tests/`（入口 `node tests/run.js <module> [--browser]`）；打赏版当前为 `bde42ac`（本轮自用版暂未向打赏版同步）。
+- 自用版八字双图资源版本为 `20261206.1`。第五至第十二阶段已完成，覆盖五模块顶栏、八字与紫微记录互通去重、奇门公农历起盘、日运精修与通俗实在化、紫微首页题头对齐、全站手机端体验优化、DeepSeek 4.1 Flash 模型统一与界面隐藏模型名、六爻 AI 盘面校验根治与在卦论卦、AI 交互与实时计时统一、五页全站防闪旧页与小文件合并打包、以及第十二阶段三步聚光灯新手引导（含引导期锁滚动）、省市县三级联动与全路径搜索、全站统一左对齐中文年月日时分控件（含 9 行单列苹果式年份滚轮＋顶栏直输任意公历年份、手机端六爻 2×3 排布与奇门时间格分隔线）、默认北京时间排盘与紫微中宫优化（样式打包产物、启动脚本包与六爻 `premium-base.css` 为 `?v=20261215.2`，`shared-ui.bundle.js` 与日运 `module-nav.js` 为 `?v=20261215.1`，`china-locations.js` 保持 `?v=20261214.1`）；测试已统一收口到 `tests/`（入口 `node tests/run.js <module> [--browser]`）；打赏版当前为 `bde42ac`（本轮自用版暂未向打赏版同步）。
 - 2026-11-07 基线确认：后续从 I 盘最新 `main` 开始。确认时为 `8753c85`，包含新格局喜用引擎和夏令时校正；此提交号是记录点，不锁定后续基线。
 - 本地已清理旧格局喜用备份及已合入的历史分支；有独有提交或未提交改动的旧分支仅保留资料，不作开发基线。下方历史交接提到的备份或分支不代表仍在原位置。
 - Project pages: Qimen homepage `index.html`; Bazi page `bazi.html`; Liuyao page `liuyao.html`; Ziwei page `ziwei.html`
@@ -30,13 +30,13 @@ Use a dedicated module worktree when work must happen in parallel.
 
 ### 第十二阶段 · 自用版新手聚光灯引导、省市县联动、统一中文时间与体验打磨 — 2026-12-15
 
-- 自用版完成第十二阶段体验精修及实机回修（**五大核心算理引擎逐字节冻结**，**保留全站原有浮现／落墨／展开动效**，6 个改动打包产物与日运 `module-nav.js` 升级至 `?v=20261215.1`，未改动启动包与 `china-locations.js` 保持 `?v=20261214.1`，`I:\奇门打赏版` 与 `八字古籍参考/` 零改动）：
+- 自用版完成第十二阶段体验精修及两轮实机回修（**五大核心算理引擎逐字节冻结**，**保留全站原有浮现／落墨／展开动效**，样式打包产物、启动脚本包与六爻 `premium-base.css` 升级至 `?v=20261215.2`，`shared-ui.bundle.js` 与日运 `module-nav.js` 为 `?v=20261215.1`，`china-locations.js` 保持 `?v=20261214.1`，`I:\奇门打赏版` 与 `八字古籍参考/` 零改动）：
   - **1A + 2B 三步聚光灯新手引导（`module-nav.js`、`module-nav.css`、五页页脚）**：顶栏恢复纯粹 5 板块布局（无多余按钮），仅在首页首次访问时自动启动三步半透明 SVG 镂空蒙版引导（桌面端与手机端通用），依次点亮「奇门 · 六爻」（强调同一件事只选一个起盘、不要既起奇门又起六爻）→「八字 · 紫微」→「日运」；引导开启期间完全锁定页面滚轮、触屏滑动与键盘翻页（`html.sgt-lock` 并钉住顶栏视口），防止页面在蒙版下滑动错位；点蒙版任意处或按钮逐步推进，完成后记入 `qimen_guide_seen_v1` 不再弹出，五页页脚均保留低调「重看新手引导」入口，重放后自动恢复原滚动位与焦点。
   - **省 / 市 / 县三级联动 + 全路径地名搜索（`china-locations.js`、`index.html`、`bazi.html`、`ziwei.html`/`ziwei-page.js`、`daily.html`）**：四页五处地点入口接入共享 `createPicker` 三级联动（兼容 4 直辖市、4 不设区地级市、省直辖县、港澳台及 GPS 当前位置）；修复连续输入全路径/跨级简写（`云南省曲靖市师宗县`、`云南师宗`、`台湾省`、`澳門` 等）命中、搜地级市（`曲靖市`）顺带列出下属全部区县以及城市／省份优先级（`西安`/`中山`/`海南`/`九龙`）；示例占位改为「北京、上海、成都」。
-  - **全站统一中文年月日时分控件（新增 `chinese-datetime.js`、`scripts/build-dist.cjs`、`liuyao.html`）**：彻底替换五页全部浏览器原生 `date`/`time`/`datetime-local` 控件（含六爻起卦/筛选/复盘、日运切日/记事、紫微目标日期、奇门关联八字），支持隐藏 canonical `<input>` 双向同步、大小月与闰年二月自动校验、非法年份失焦回退、`blur` 兜底提交及 `form.reset()` 同步赋值防覆写；手机端六爻起卦时间收口为 2×3 网格（第一行「年 · 月 · 日」，第二行「时 · 分 · 现在」），桌面保持单行横排。
+  - **全站统一左对齐中文年月日时分控件 + 9 行单列苹果式年份滚轮（`chinese-datetime.js`、`premium-base.css`、`birth-date-input.css`、`qimen-premium.css`、`daily-premium.css`、`ziwei-premium.css`、`liuyao-premium.css`、五页 HTML）**：彻底替换五页全部浏览器原生 `date`/`time`/`datetime-local` 控件并统一全站五页年月日时分左对齐与同款右侧双箭头（奇门时间格补细竖分隔线），手机端六爻起卦时间收口为 2×3 网格（第一行「年 · 月 · 日」，第二行「时 · 分 · 现在」）；所有年份框接入共享单列苹果式 9 行滚轮（手机底部抽屉锁背景滚动、桌面就近浮层，默认不弹软键盘，兼容浅色宣纸与紫微深色主题及 `prefers-reduced-motion`），顶栏正中内置可点击数字框支持直接输入 1900 以前等任意公历年份（`1–9999`）并在农历模式自动校验提示 `1900–2099`。
   - **默认北京时间与四项细节打磨**：八字、紫微、日运与奇门关联八字默认走北京时间（勾选真太阳时才展开地点，旧真太阳时档案打开完整保留、1986–1991 夏令时照常生效）；紫微 `.zw-tabs` 改为 `position: relative` 不再遮挡顶排宫位，中宫平时衬底置顶（`z-index: 6`）避开三方四正金线、飞星态自动淡退（`z-index: 2`）；日运启动加 `min-height` 防页脚上窜、未填姓名同步档案仅在视图层显示「未命名（YYYY-MM-DD）」不改写库内原名。
-- 验收与独立终审：通过全套 `node tests/run.js smoke`（13/13，含 `check-dist-sync.js` 冻结引擎 SHA-256 与 8 打包产物一致性）、`tests/check-stage5-edge.cjs`（1440/801/800/768/521/520/390/320px，含 Pre-JS 0px 跳变、聚光灯锁滚动与手机端六爻 2×3 时间网格断言），以及此前覆盖未改文件的专项回归（`check-location-search.js`、`check-record-storage.cjs`、`check-daily-edge.cjs`、`check-ziwei-ai-ui.cjs`、`check-ziwei-record-flow.cjs`、`check-birth-time-ui.cjs`）和独立视觉复查（`I:\codex-temp\qimen-stage12-fix2\` 3/3 PASS，全绿零跳过）。
-- 下一步：用户电脑与手机刷新确认两项回修效果；待自用版全部细节确认后，再统一向打赏版（`I:\奇门打赏版@bde42ac`）同步本阶段优化及打赏弹窗右上角关闭键、柔和额度文案与社交分享图。
+- 验收与独立终审：通过全套 `node tests/run.js smoke`（13/13，含 `check-dist-sync.js` 冻结引擎 SHA-256 与 8 打包产物一致性）、`node tests/check-location-search.js`、`tests/check-stage5-edge.cjs`（45/45，含 6 项 Pre-JS 0px 跳变、8 宽度五页导航 1px 对齐、五页左对齐与 9 行单列苹果年份滚轮桌面/手机/早年公历/农历边界/日运样式隔离）、`check-birth-time-ui.cjs`、`check-daily-edge.cjs`（6/6）、`check-record-storage.cjs`（3/3）、`check-ziwei-ai-ui.cjs`（3/3）、`check-ziwei-record-flow.cjs`，以及独立代码 diff 复审（`PASS`，0 P0/P1）与独立 8/8 桌面／手机／深浅色实图视觉复查（`I:\codex-temp\qimen-stage12-yearwheel\` 8/8 PASS，0 P0/P1，全绿零跳过）。
+- 下一步：用户电脑与手机刷新实机体验全站左对齐与 9 行单列年份滚轮；待自用版全部细节确认后，再统一向打赏版（`I:\奇门打赏版@bde42ac`）同步本阶段优化及打赏弹窗右上角关闭键、柔和额度文案与社交分享图。
 
 ### 第十阶段 · 紫微首页题头对齐与日运通俗实在化 — 2026-12-11
 

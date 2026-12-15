@@ -11,7 +11,15 @@
 .birth-calendar-switch>label:has(input:focus-visible){outline:2px solid var(--gold);outline-offset:2px}
 .birth-calendar-switch input{position:absolute;width:1px!important;height:1px;padding:0;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
 .birth-date-controls{display:grid;grid-template-columns:minmax(90px,1.3fr) repeat(4,minmax(64px,1fr));gap:8px;min-width:0}
-.birth-date-controls input,.birth-date-controls select{width:100%;min-width:0;min-height:44px;font:inherit;font-size:16px;font-variant-numeric:tabular-nums;box-sizing:border-box;padding:8px;border:1px solid var(--zw-indigo-line,var(--pm-line,var(--line,#ddd6c8)));border-radius:6px;background:var(--zw-card,var(--pm-surface,#fffefb));color:var(--zw-text,var(--pm-ink,var(--ink,#222)))}
+.birth-date-controls input,.birth-date-controls select{width:100%;min-width:0;min-height:44px;font:inherit;font-size:16px;font-variant-numeric:tabular-nums;text-align:left;box-sizing:border-box;padding:8px;border:1px solid var(--zw-indigo-line,var(--pm-line,var(--line,#ddd6c8)));border-radius:6px;background-color:var(--zw-card,var(--pm-surface,#fffefb));color:var(--zw-text,var(--pm-ink,var(--ink,#222)))}
+.birth-date-controls input#birthYear{
+  padding-right:24px;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='16' viewBox='0 0 12 16' fill='none'%3E%3Cpath d='M3 6l3-3 3 3M3 10l3 3 3-3' stroke='%236f5b3e' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 7px center;background-size:11px 15px;
+}
+html[data-theme="dark"] .birth-date-controls input#birthYear{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='16' viewBox='0 0 12 16' fill='none'%3E%3Cpath d='M3 6l3-3 3 3M3 10l3 3 3-3' stroke='%23d9c598' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
 .birth-date-controls input:focus,.birth-date-controls select:focus{outline:2px solid var(--gold,#ad8951);outline-offset:1px}
 .birth-date-controls input[type=number]{appearance:textfield;-moz-appearance:textfield}
 .birth-date-controls input::-webkit-inner-spin-button,.birth-date-controls input::-webkit-outer-spin-button{appearance:none;margin:0}

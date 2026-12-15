@@ -46,7 +46,7 @@ h1,h2,h3,.card-title h2,.card-title h3,.gua-name,.question-clamp,.blank strong,.
 .grid:not(.has-plate){grid-template-columns:1fr}
 .grid:not(.has-plate) #plateCard{display:none}
 .field label{color:var(--pm-muted);font-weight:600;letter-spacing:.04em}
-.field input,.field select,.field textarea,.history-tools input,.history-tools select,.review-grid input,.review-grid select,.review-grid textarea,.ai-box textarea,.research-grid input,.research-grid select,.research-grid textarea,.manual-grid select,.hex-pick select,.number-row input{border:1px solid var(--pm-line-strong);background:#fffdf9;border-radius:10px;transition:border-color .2s,box-shadow .2s}
+.field input,.field select,.field textarea,.history-tools input,.history-tools select,.review-grid input,.review-grid select,.review-grid textarea,.ai-box textarea,.research-grid input,.research-grid select,.research-grid textarea,.manual-grid select,.hex-pick select,.number-row input{border:1px solid var(--pm-line-strong);background-color:#fffdf9;border-radius:10px;transition:border-color .2s,box-shadow .2s}
 .field input:focus,.field select:focus,.field textarea:focus,.manual-grid select:focus,.hex-pick select:focus,.number-row input:focus{border-color:var(--pm-gold)!important;box-shadow:0 0 0 3px rgba(176,138,70,.16)}
 .question-helper{border:1px solid var(--pm-line);border-radius:12px;background:var(--pm-gold-wash)}
 .time-info{display:flex;gap:6px;flex-wrap:wrap}

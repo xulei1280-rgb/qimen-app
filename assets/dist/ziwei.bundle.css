@@ -199,9 +199,16 @@ html[data-theme="dark"] .loc-cascade select{background:rgba(19,24,50,.92);color:
   box-sizing:border-box;min-width:0;min-height:38px;padding:6px 8px;
   border:1px solid var(--pm-line-strong,rgba(110,84,44,.26));border-radius:10px;
   background:#fffdf8;color:var(--pm-text,#24201a);font:inherit;font-size:14px;
-  font-variant-numeric:tabular-nums;
+  font-variant-numeric:tabular-nums;text-align:left;
 }
-.cn-dt input.cn-dt-year{width:76px;text-align:center}
+.cn-dt input.cn-dt-year{
+  width:84px;padding:6px 24px 6px 10px;text-align:left;cursor:pointer;
+  appearance:textfield;-moz-appearance:textfield;
+  background-color:#fffdf8;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='16' viewBox='0 0 12 16' fill='none'%3E%3Cpath d='M3 6l3-3 3 3M3 10l3 3 3-3' stroke='%236f5b3e' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 7px center;background-size:11px 15px;
+}
+.cn-dt input.cn-dt-year::-webkit-inner-spin-button,.cn-dt input.cn-dt-year::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .cn-dt select{width:auto;max-width:100%}
 .cn-dt button.cn-dt-clear{
   min-height:34px;padding:0 10px;border:1px solid var(--pm-line-strong,rgba(110,84,44,.24));
@@ -209,7 +216,154 @@ html[data-theme="dark"] .loc-cascade select{background:rgba(19,24,50,.92);color:
 }
 .cn-dt button.cn-dt-clear:hover{color:var(--pm-text,#24201a);border-color:var(--pm-gold,#b08a46)}
 .cn-dt button.cn-dt-clear[hidden]{display:none}
-html[data-theme="dark"] .cn-dt input.cn-dt-year,html[data-theme="dark"] .cn-dt select{background:rgba(19,24,50,.92);color:#eceef6;border-color:rgba(190,200,240,.22)}
+html[data-theme="dark"] .cn-dt input.cn-dt-year,html[data-theme="dark"] .cn-dt select{background-color:rgba(19,24,50,.92);color:#eceef6;border-color:rgba(190,200,240,.22)}
+html[data-theme="dark"] .cn-dt input.cn-dt-year{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='16' viewBox='0 0 12 16' fill='none'%3E%3Cpath d='M3 6l3-3 3 3M3 10l3 3 3-3' stroke='%23d9c598' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* ---------- 共享苹果式单列年份滚轮 ---------- */
+html.yw-lock,html.yw-lock body{overflow:hidden!important;overscroll-behavior:none}
+#yearWheelOverlay.yw-overlay{position:fixed;inset:0;z-index:12000;pointer-events:auto}
+#yearWheelOverlay.yw-overlay[hidden]{display:none!important}
+#yearWheelOverlay .yw-backdrop{position:fixed;inset:0;background:transparent;touch-action:none;transition:background .18s ease}
+#yearWheelOverlay.yw-sheet .yw-backdrop{background:rgba(20,16,12,.38);backdrop-filter:blur(2px)}
+#yearWheelOverlay .yw-panel{
+  position:fixed;z-index:1;box-sizing:border-box;
+  background:#fffdf8;color:var(--pm-text,#24201a);
+  border:1px solid rgba(120,92,48,.24);
+  box-shadow:0 18px 44px -16px rgba(24,18,10,.34),0 2px 8px rgba(24,18,10,.08);
+  font-family:var(--pm-sans,"PingFang SC","Microsoft YaHei",sans-serif);
+  user-select:none;-webkit-user-select:none;
+  outline:none;overflow:hidden;
+  --yw-surface:#fffdf8;
+  --yw-row:36px;
+  --yw-rows:9;
+  --yw-kb:0px;
+}
+#yearWheelOverlay.yw-popover .yw-panel{
+  border-radius:14px;opacity:0;transform:translateY(-4px);
+  transition:opacity .15s ease,transform .15s ease;
+}
+#yearWheelOverlay.yw-popover.yw-open .yw-panel{opacity:1;transform:translateY(0)}
+#yearWheelOverlay.yw-sheet .yw-panel{
+  display:flex;flex-direction:column;
+  left:0;right:0;bottom:var(--yw-kb,0px);width:100%;max-width:560px;max-height:calc(var(--yw-vvh,100dvh) - 20px);margin:0 auto;
+  border-radius:18px 18px 0 0;border-bottom:0;
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  transform:translateY(100%);transition:transform .22s cubic-bezier(.22,1,.36,1),bottom .18s ease;
+}
+#yearWheelOverlay.yw-sheet.yw-open .yw-panel{transform:translateY(0)}
+#yearWheelOverlay .yw-bar{
+  flex:none;touch-action:none;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:10px 14px;border-bottom:1px solid rgba(120,92,48,.14);
+  background:rgba(247,240,226,.55);
+}
+#yearWheelOverlay .yw-bar-left{display:flex;align-items:center;gap:4px;min-width:0}
+#yearWheelOverlay button.yw-btn{
+  appearance:none;border:0!important;background:transparent!important;box-shadow:none!important;
+  font:inherit;font-size:14.5px;line-height:1.2;letter-spacing:0;
+  min-width:0;min-height:36px!important;height:auto;padding:0 10px!important;margin:0;
+  border-radius:8px!important;cursor:pointer;white-space:nowrap;
+  color:var(--pm-muted,#7a6f62);transition:background-color .15s ease,color .15s ease;
+}
+#yearWheelOverlay button.yw-btn:hover{background-color:rgba(176,138,70,.1)!important;color:var(--pm-text,#24201a)}
+#yearWheelOverlay button.yw-btn.yw-clear{color:#8c6334;font-size:13.5px;padding:0 8px!important}
+#yearWheelOverlay button.yw-btn.yw-clear[hidden]{display:none!important}
+#yearWheelOverlay button.yw-btn.yw-confirm{
+  background:var(--pm-ink,#24201a)!important;color:#f6ead2!important;font-weight:600;padding:0 15px!important;
+}
+#yearWheelOverlay button.yw-btn.yw-confirm:hover{background:#3a3126!important;color:#fff7e6!important}
+#yearWheelOverlay .yw-input-wrap{
+  position:relative;display:inline-flex;align-items:center;justify-content:center;
+  background:#fffefb;border:1px solid rgba(154,116,56,.38);border-radius:9px;
+  padding:0 10px;min-height:36px;min-width:96px;
+  transition:border-color .15s ease,box-shadow .15s ease;
+}
+#yearWheelOverlay .yw-input-wrap:focus-within{
+  border-color:var(--pm-gold,#b08a46);
+  box-shadow:0 0 0 2px rgba(176,138,70,.18);
+}
+#yearWheelOverlay .yw-panel input.yw-direct-input,#yearWheelOverlay .yw-panel input.yw-direct-input:focus{
+  width:56px;min-width:0;min-height:0!important;border:0!important;background:transparent!important;
+  outline:0!important;box-shadow:none!important;padding:4px 0!important;margin:0;border-radius:0!important;
+  font:inherit;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;
+  text-align:center;color:var(--pm-ink,#24201a);user-select:text;-webkit-user-select:text;
+}
+#yearWheelOverlay .yw-panel input.yw-direct-input::placeholder{font-weight:400;font-size:13px;color:rgba(122,111,98,.65)}
+#yearWheelOverlay .yw-input-unit{font-size:13.5px;color:var(--pm-muted,#7a6f62);margin-left:2px;pointer-events:none}
+#yearWheelOverlay .yw-status{
+  padding:6px 14px;font-size:12.5px;line-height:1.45;text-align:center;
+  color:#7c5b2b;background:rgba(176,138,70,.09);border-bottom:1px solid rgba(120,92,48,.1);
+}
+#yearWheelOverlay .yw-status.is-error{color:#a83329;background:rgba(180,55,44,.08)}
+#yearWheelOverlay .yw-status[hidden]{display:none}
+#yearWheelOverlay .yw-wheel-wrap{position:relative;flex:0 1 auto;min-height:0;overflow:hidden;background:var(--yw-surface)}
+#yearWheelOverlay .yw-band{
+  position:absolute;left:12px;right:12px;top:50%;height:var(--yw-row,36px);
+  transform:translateY(-50%);pointer-events:none;z-index:1;
+  border-radius:10px;
+  background:rgba(176,138,70,.11);
+  border-top:1px solid rgba(176,138,70,.32);
+  border-bottom:1px solid rgba(176,138,70,.32);
+}
+#yearWheelOverlay .yw-fade{position:absolute;left:0;right:0;height:14%;pointer-events:none;z-index:2}
+#yearWheelOverlay .yw-fade-top{top:0;background:linear-gradient(180deg,rgba(255,253,248,.68) 0%,rgba(255,253,248,0) 100%)}
+#yearWheelOverlay .yw-fade-bottom{bottom:0;background:linear-gradient(0deg,rgba(255,253,248,.68) 0%,rgba(255,253,248,0) 100%)}
+#yearWheelOverlay .yw-viewport{
+  position:relative;z-index:1;overflow-y:auto;overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  scroll-snap-type:y proximity;
+  scrollbar-width:none;-ms-overflow-style:none;
+  outline:none;cursor:grab;
+}
+#yearWheelOverlay .yw-viewport.is-dragging{cursor:grabbing;scroll-snap-type:none}
+#yearWheelOverlay .yw-viewport::-webkit-scrollbar{display:none}
+@media (pointer:coarse){
+  #yearWheelOverlay .yw-viewport{scroll-snap-type:y mandatory}
+}
+#yearWheelOverlay .yw-spacer{flex:none}
+#yearWheelOverlay .yw-list{display:flex;flex-direction:column}
+#yearWheelOverlay button.yw-item{
+  appearance:none;display:block;width:100%;min-width:0;
+  border:0!important;background:transparent!important;box-shadow:none!important;border-radius:0!important;
+  min-height:0!important;height:var(--yw-row,36px)!important;line-height:var(--yw-row,36px)!important;
+  padding:0!important;margin:0!important;text-align:center;cursor:pointer;letter-spacing:0;
+  scroll-snap-align:center;
+  font:inherit;font-size:14px;font-weight:400;font-variant-numeric:tabular-nums;
+  color:var(--pm-text,#24201a);opacity:.58;
+  transition:opacity .12s ease,font-size .12s ease,color .12s ease;
+}
+#yearWheelOverlay button.yw-item:hover{background:transparent!important}
+#yearWheelOverlay button.yw-item.is-near-2{font-size:15px;opacity:.74}
+#yearWheelOverlay button.yw-item.is-near-1{font-size:16.5px;font-weight:500;opacity:.88}
+#yearWheelOverlay button.yw-item.is-active{font-size:19px;font-weight:700;opacity:1;color:var(--pm-ink,#1c160f)}
+#yearWheelOverlay .yw-panel.yw-custom-mode .yw-wheel-wrap{opacity:.42;transition:opacity .15s ease}
+
+html[data-theme="dark"] #yearWheelOverlay .yw-panel{
+  --yw-surface:#141935;
+  background:#141935;color:#eceef6;border-color:rgba(190,200,240,.22);
+  box-shadow:0 22px 54px -16px rgba(0,0,0,.72);
+}
+html[data-theme="dark"] #yearWheelOverlay .yw-bar{background:rgba(28,35,68,.75);border-bottom-color:rgba(190,200,240,.14)}
+html[data-theme="dark"] #yearWheelOverlay button.yw-btn{color:#b6bfd8}
+html[data-theme="dark"] #yearWheelOverlay button.yw-btn:hover{background-color:rgba(220,192,128,.12)!important;color:#f3e6c2}
+html[data-theme="dark"] #yearWheelOverlay button.yw-btn.yw-confirm{background:linear-gradient(180deg,#e6c983,#c9a45d)!important;color:#141a3c!important}
+html[data-theme="dark"] #yearWheelOverlay .yw-input-wrap{background:rgba(10,14,34,.82);border-color:rgba(220,192,128,.38)}
+html[data-theme="dark"] #yearWheelOverlay .yw-panel input.yw-direct-input{color:#f5ebd0}
+html[data-theme="dark"] #yearWheelOverlay .yw-input-unit{color:#b6bfd8}
+html[data-theme="dark"] #yearWheelOverlay .yw-status{background:rgba(220,192,128,.12);color:#e6c983;border-bottom-color:rgba(190,200,240,.12)}
+html[data-theme="dark"] #yearWheelOverlay .yw-status.is-error{background:rgba(220,90,80,.18);color:#ffb4a8}
+html[data-theme="dark"] #yearWheelOverlay .yw-band{background:rgba(220,192,128,.13);border-top-color:rgba(220,192,128,.34);border-bottom-color:rgba(220,192,128,.34)}
+html[data-theme="dark"] #yearWheelOverlay .yw-fade-top{background:linear-gradient(180deg,rgba(20,25,53,.72) 0%,rgba(20,25,53,0) 100%)}
+html[data-theme="dark"] #yearWheelOverlay .yw-fade-bottom{background:linear-gradient(0deg,rgba(20,25,53,.72) 0%,rgba(20,25,53,0) 100%)}
+html[data-theme="dark"] #yearWheelOverlay button.yw-item{color:#d8dff2;opacity:.62}
+html[data-theme="dark"] #yearWheelOverlay button.yw-item.is-near-2{opacity:.76}
+html[data-theme="dark"] #yearWheelOverlay button.yw-item.is-near-1{opacity:.9}
+html[data-theme="dark"] #yearWheelOverlay button.yw-item.is-active{color:#f5e5ba;opacity:1}
+@media (prefers-reduced-motion:reduce){
+  #yearWheelOverlay .yw-panel,#yearWheelOverlay .yw-backdrop,#yearWheelOverlay button.yw-item{transition:none!important}
+}
 
 /* ---------- 题头响应式 ---------- */
 @media (max-width:800px){
@@ -410,8 +564,8 @@ html[data-theme="dark"] .zw .panel{box-shadow:0 22px 48px -30px rgba(0,0,0,.7),i
 .zw .notice.error{color:var(--zw-ji);box-shadow:0 18px 40px -18px rgba(20,26,70,.45),inset 3px 0 0 var(--zw-ji),inset 0 0 0 1px var(--zw-indigo-line)}
 
 /* ---------- 表单控件 ---------- */
-.zw input,.zw select,.zw textarea{border:1px solid var(--zw-indigo-line);border-radius:10px;color:var(--zw-text);background:var(--zw-card);box-shadow:none}
-html[data-theme="dark"] .zw input,html[data-theme="dark"] .zw select,html[data-theme="dark"] .zw textarea{background:rgba(10,14,34,.7)}
+.zw input,.zw select,.zw textarea{border:1px solid var(--zw-indigo-line);border-radius:10px;color:var(--zw-text);background-color:var(--zw-card);box-shadow:none}
+html[data-theme="dark"] .zw input,html[data-theme="dark"] .zw select,html[data-theme="dark"] .zw textarea{background-color:rgba(10,14,34,.7)}
 .zw input:focus,.zw select:focus,.zw textarea:focus{border-color:var(--zw-gold);box-shadow:0 0 0 3px var(--zw-gold-soft)}
 .zw input[type="radio"],.zw input[type="checkbox"]{accent-color:var(--zw-indigo-2)}
 .zw .field>span,.zw fieldset legend{color:var(--zw-muted);font-size:12px;letter-spacing:.04em}
@@ -1268,7 +1422,15 @@ html[data-theme="dark"] .zw .zw-dict-groups button[aria-current] i{color:inherit
 .birth-calendar-switch>label:has(input:focus-visible){outline:2px solid var(--gold);outline-offset:2px}
 .birth-calendar-switch input{position:absolute;width:1px!important;height:1px;padding:0;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
 .birth-date-controls{display:grid;grid-template-columns:minmax(90px,1.3fr) repeat(4,minmax(64px,1fr));gap:8px;min-width:0}
-.birth-date-controls input,.birth-date-controls select{width:100%;min-width:0;min-height:44px;font:inherit;font-size:16px;font-variant-numeric:tabular-nums;box-sizing:border-box;padding:8px;border:1px solid var(--zw-indigo-line,var(--pm-line,var(--line,#ddd6c8)));border-radius:6px;background:var(--zw-card,var(--pm-surface,#fffefb));color:var(--zw-text,var(--pm-ink,var(--ink,#222)))}
+.birth-date-controls input,.birth-date-controls select{width:100%;min-width:0;min-height:44px;font:inherit;font-size:16px;font-variant-numeric:tabular-nums;text-align:left;box-sizing:border-box;padding:8px;border:1px solid var(--zw-indigo-line,var(--pm-line,var(--line,#ddd6c8)));border-radius:6px;background-color:var(--zw-card,var(--pm-surface,#fffefb));color:var(--zw-text,var(--pm-ink,var(--ink,#222)))}
+.birth-date-controls input#birthYear{
+  padding-right:24px;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='16' viewBox='0 0 12 16' fill='none'%3E%3Cpath d='M3 6l3-3 3 3M3 10l3 3 3-3' stroke='%236f5b3e' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 7px center;background-size:11px 15px;
+}
+html[data-theme="dark"] .birth-date-controls input#birthYear{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='16' viewBox='0 0 12 16' fill='none'%3E%3Cpath d='M3 6l3-3 3 3M3 10l3 3 3-3' stroke='%23d9c598' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
 .birth-date-controls input:focus,.birth-date-controls select:focus{outline:2px solid var(--gold,#ad8951);outline-offset:1px}
 .birth-date-controls input[type=number]{appearance:textfield;-moz-appearance:textfield}
 .birth-date-controls input::-webkit-inner-spin-button,.birth-date-controls input::-webkit-outer-spin-button{appearance:none;margin:0}
